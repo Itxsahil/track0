@@ -76,8 +76,9 @@ services:
       POSTGRES_DB: track0
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-    ports:
-      - "5432:5432"
+    # No published port: only the server reaches Postgres, over the compose
+    # network. Published ports bypass host firewalls like UFW. For local
+    # development use docker-compose.dev.yml (bun run db:start).
     volumes:
       - track0_postgres_data:/var/lib/postgresql
     healthcheck:

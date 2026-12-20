@@ -1,0 +1,33 @@
+# Local development services. The apps themselves run on your machine with
+# `bun run dev`; only their dependencies run here.
+#
+#   bun run db:start   start Postgres and wait until it is healthy
+#   bun run db:psql    open a psql shell
+#   bun run db:reset   delete all local data and start fresh
+#
+# docker-compose.yml is the full self-hosted deployment (web + server + db).
+name: track0-dev
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: track0
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    ports:
+      # Bound to localhost only. If 5432 is taken, set POSTGRES_PORT and
+      # change the port in DATABASE_URL in apps/server/.env to match.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      # Runs only when the data volume is first created (see db:reset).
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d track0"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres_data:
