@@ -1,0 +1,44 @@
+import type { Database } from "@track0/db";
+import { member } from "@track0/db/schema/auth";
+import { and, eq } from "drizzle-orm";
+
+/** The database, or a transaction inside it. */
+export type Executor =
+  Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+const WORKSPACE_ROLES = ["owner", "admin", "member"] as const;
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+
+function isWorkspaceRole(role: string): role is WorkspaceRole {
+  return WORKSPACE_ROLES.some((candidate) => candidate === role);
+}
+
+/** The user's role in the workspace, or undefined if they aren't a member. */
+export async function getMemberRole(
+  db: Executor,
+  workspaceId: string,
+  userId: string
+): Promise<WorkspaceRole | undefined> {
+  const [row] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(
+      and(eq(member.organizationId, workspaceId), eq(member.userId, userId))
+    )
+    .limit(1);
+  if (!row) {
+    return;
+  }
+  // Better Auth stores several roles as "admin,member"; the first is enough
+  // to tell a member from a non-member, which is all Phase 0 needs.
+  const [role = ""] = row.role.split(",");
+  return isWorkspaceRole(role) ? role : "member";
+}
+
+export async function isMember(
+  db: Executor,
+  workspaceId: string,
+  userId: string
+): Promise<boolean> {
+  return (await getMemberRole(db, workspaceId, userId)) !== undefined;
+}

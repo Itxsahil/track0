@@ -1,20 +1,22 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { authClient } from "@/lib/auth-client";
 
-import type { authClient } from "@/lib/auth-client";
-import { orpc } from "@/utils/orpc";
+// Placeholder until the Phase 1 UI: lists the workspaces you belong to.
+export default function Dashboard() {
+  const workspaces = authClient.useListOrganizations();
 
-export default function Dashboard({
-  session,
-}: {
-  session: typeof authClient.$Infer.Session;
-}) {
-  const privateData = useQuery(orpc.privateData.queryOptions());
-
+  if (workspaces.isPending) {
+    return <p>Loading workspaces…</p>;
+  }
+  if (!workspaces.data?.length) {
+    return <p>You aren't in any workspace yet.</p>;
+  }
   return (
-    <>
-      <p>API: {privateData.data?.message}</p>
-    </>
+    <ul>
+      {workspaces.data.map((workspace) => (
+        <li key={workspace.id}>{workspace.name}</li>
+      ))}
+    </ul>
   );
 }

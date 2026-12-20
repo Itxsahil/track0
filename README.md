@@ -62,6 +62,29 @@ bun run dev
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
 The API is running at [http://localhost:3000](http://localhost:3000).
 
+### Sign-in
+
+Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
+
+Workspaces are Better Auth organizations, with members, roles and invitations. Until track0 can send email, invitation links are printed in the server log.
+
+## Changing the database schema
+
+The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.
+
+1. Edit the schema, then run `bun run db:push` to apply it to your local database while you iterate.
+2. When it's ready, run `bun run db:generate` and commit the new folder in `packages/db/src/migrations`.
+
+CI fails if the schema changed without a matching migration. In production, the `migrate` service in `docker-compose.yml` applies pending migrations before the server starts.
+
+## Tests
+
+```bash
+bun run test
+```
+
+The tests run against the `track0_test` database, which `bun run db:start` creates. Each run rebuilds it from the migrations, so tests never touch your dev data. Set `TEST_DATABASE_URL` to point them somewhere else.
+
 ## UI Customization
 
 React web apps in this stack share shadcn/ui primitives through `packages/ui`.
@@ -102,8 +125,9 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ### Docker Compose
 
-- Target: web + server
+- Target: web + server + Postgres, plus a one-shot `migrate` service that applies database migrations before the server starts
 - Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
+- Set a real `POSTGRES_PASSWORD` before deploying; the default is only for local use
 - Build images: bun run docker:build
 - Start: bun run docker:up
 - Logs: bun run docker:logs
@@ -133,10 +157,13 @@ track0/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
+- `bun run setup`: Create `.env` files, start Postgres and push the schema
 - `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:push`: Push schema changes to database
-- `bun run db:generate`: Generate database client/types
-- `bun run db:migrate`: Run database migrations
+- `bun run test`: Run the tests against the `track0_test` database
+- `bun run check` / `bun run fix`: Lint and format with Ultracite
+- `bun run db:push`: Push schema changes to the local database
+- `bun run db:generate`: Generate a SQL migration from schema changes
+- `bun run db:migrate`: Apply pending migrations
 - `bun run db:studio`: Open database studio UI
 - `bun run docker:build`: Build the Docker Compose images
 - `bun run docker:up`: Build and start the Docker Compose stack
