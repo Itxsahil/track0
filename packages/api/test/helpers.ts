@@ -9,14 +9,27 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Context } from "../src/context";
 
 /**
- * Tests run against their own database, created by the dev Postgres init
- * script (docker-compose.dev.yml). They never touch dev data.
+ * Each test file deletes everything in this database, so it must be a
+ * separate, throwaway database. Its name has to end in "_test", so a dev or
+ * production URL is refused before anything is deleted.
  */
-const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  "postgresql://postgres:password@localhost:5432/track0_test";
+function testDatabaseUrl(): string {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      "Set TEST_DATABASE_URL to a throwaway Postgres database whose name ends in _test."
+    );
+  }
+  const name = new URL(url).pathname.slice(1);
+  if (!name.endsWith("_test")) {
+    throw new Error(
+      `Refusing to run tests against "${name}": the tests delete all of its data. Use a database whose name ends in _test.`
+    );
+  }
+  return url;
+}
 
-export const db = createDb({ DATABASE_URL: TEST_DATABASE_URL });
+export const db = createDb({ DATABASE_URL: testDatabaseUrl() });
 
 const migrationsFolder = fileURLToPath(
   new URL("../../db/src/migrations", import.meta.url)
