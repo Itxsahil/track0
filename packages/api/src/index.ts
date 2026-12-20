@@ -1,12 +1,14 @@
 import { ORPCError, os } from "@orpc/server";
+import type { Session } from "@track0/auth";
 
 import type { Context } from "./context";
+import { getMemberRole } from "./services/workspaces";
 
 export const o = os.$context<Context>();
 
 export const publicProcedure = o;
 
-const requireAuth = o.middleware(async ({ context, next }) => {
+const requireAuth = o.middleware(({ context, next }) => {
   if (!context.session?.user) {
     throw new ORPCError("UNAUTHORIZED");
   }
@@ -18,3 +20,24 @@ const requireAuth = o.middleware(async ({ context, next }) => {
 });
 
 export const protectedProcedure = publicProcedure.use(requireAuth);
+
+/**
+ * Lets the call through only if the signed-in user belongs to the
+ * workspace named in the input. Use it after .input() on any procedure
+ * whose input has a workspaceId.
+ */
+export const requireWorkspaceMember = os
+  .$context<Context & { session: Session }>()
+  .middleware(async ({ context, next }, input: { workspaceId: string }) => {
+    const role = await getMemberRole(
+      context.db,
+      input.workspaceId,
+      context.session.user.id
+    );
+    if (!role) {
+      // NOT_FOUND rather than FORBIDDEN, so the API doesn't reveal which
+      // workspace ids exist.
+      throw new ORPCError("NOT_FOUND", { message: "Workspace not found" });
+    }
+    return next({ context: { workspaceRole: role } });
+  });

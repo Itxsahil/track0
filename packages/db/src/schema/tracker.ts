@@ -1,0 +1,270 @@
+import { defineRelationsPart, sql } from "drizzle-orm";
+import {
+  check,
+  customType,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { organization, user } from "./auth";
+
+// Every tracker table carries workspace_id (a Better Auth organization id),
+// so each query can be scoped to one workspace.
+
+/**
+ * Fractional-index keys ("a0", "a0V", …) must compare byte by byte. The
+ * database's default collation (such as en_US) ignores case and punctuation
+ * when sorting, which would scramble the order, so use the "C" collation.
+ */
+const sortKey = customType<{ data: string }>({
+  dataType: () => 'text COLLATE "C"',
+});
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+};
+
+/**
+ * Teams rename and add workflow states freely. Reports, cycles and
+ * automations only look at the category.
+ */
+export const stateCategory = pgEnum("state_category", [
+  "backlog",
+  "unstarted",
+  "started",
+  "completed",
+  "canceled",
+]);
+
+export const team = pgTable(
+  "team",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Prefix of issue identifiers, such as ENG in ENG-142. */
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    /** Last issue number handed out. Incremented under a row lock. */
+    issueSeq: integer("issue_seq").default(0).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("team_workspace_key_unique").on(table.workspaceId, table.key),
+    check("team_key_format", sql`${table.key} ~ '^[A-Z][A-Z0-9]{1,6}$'`),
+  ]
+);
+
+export const workflowState = pgTable(
+  "workflow_state",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    category: stateCategory("category").notNull(),
+    color: text("color").notNull(),
+    position: integer("position").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("workflow_state_team_name_unique").on(table.teamId, table.name),
+    index("workflow_state_team_idx").on(table.teamId),
+  ]
+);
+
+/** A label with no team belongs to the whole workspace. */
+export const label = pgTable(
+  "label",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("label_scope_name_unique")
+      .on(table.workspaceId, table.teamId, table.name)
+      .nullsNotDistinct(),
+  ]
+);
+
+export const issue = pgTable(
+  "issue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    /** Per-team number: 142 in ENG-142. */
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    stateId: uuid("state_id")
+      .notNull()
+      .references(() => workflowState.id, { onDelete: "restrict" }),
+    /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+    priority: smallint("priority").default(0).notNull(),
+    assigneeId: text("assignee_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    creatorId: text("creator_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    parentId: uuid("parent_id"),
+    sortOrder: sortKey("sort_order").notNull(),
+    estimate: integer("estimate"),
+    dueDate: date("due_date"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("issue_team_number_unique").on(table.teamId, table.number),
+    foreignKey({
+      name: "issue_parent_fk",
+      columns: [table.parentId],
+      foreignColumns: [table.id],
+    }).onDelete("set null"),
+    index("issue_workspace_idx").on(table.workspaceId),
+    index("issue_team_state_idx").on(table.teamId, table.stateId),
+    index("issue_assignee_idx").on(table.assigneeId),
+    index("issue_parent_idx").on(table.parentId),
+    check("issue_priority_range", sql`${table.priority} BETWEEN 0 AND 4`),
+    check("issue_not_own_parent", sql`${table.parentId} <> ${table.id}`),
+  ]
+);
+
+export const issueLabel = pgTable(
+  "issue_label",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    labelId: uuid("label_id")
+      .notNull()
+      .references(() => label.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issueId, table.labelId] }),
+    index("issue_label_label_idx").on(table.labelId),
+  ]
+);
+
+/**
+ * Append-only history of every change to an issue. The activity feed,
+ * notifications, webhooks and analytics all read from here.
+ */
+export const issueEvent = pgTable(
+  "issue_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** Such as "created", "state_changed" or "assignee_changed". */
+    type: text("type").notNull(),
+    /** For changes: { from, to }. */
+    data: jsonb("data").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("issue_event_issue_idx").on(table.issueId, table.createdAt)]
+);
+
+export const trackerRelations = defineRelationsPart(
+  {
+    organization,
+    user,
+    team,
+    workflowState,
+    label,
+    issue,
+    issueLabel,
+    issueEvent,
+  },
+  (r) => ({
+    team: {
+      workspace: r.one.organization({
+        from: r.team.workspaceId,
+        to: r.organization.id,
+      }),
+      states: r.many.workflowState({
+        from: r.team.id,
+        to: r.workflowState.teamId,
+      }),
+      issues: r.many.issue({ from: r.team.id, to: r.issue.teamId }),
+    },
+    workflowState: {
+      team: r.one.team({ from: r.workflowState.teamId, to: r.team.id }),
+    },
+    issue: {
+      team: r.one.team({ from: r.issue.teamId, to: r.team.id }),
+      state: r.one.workflowState({
+        from: r.issue.stateId,
+        to: r.workflowState.id,
+      }),
+      assignee: r.one.user({ from: r.issue.assigneeId, to: r.user.id }),
+      creator: r.one.user({ from: r.issue.creatorId, to: r.user.id }),
+      parent: r.one.issue({
+        from: r.issue.parentId,
+        to: r.issue.id,
+        alias: "parent",
+      }),
+      children: r.many.issue({
+        from: r.issue.id,
+        to: r.issue.parentId,
+        alias: "parent",
+      }),
+      labels: r.many.label({
+        from: r.issue.id.through(r.issueLabel.issueId),
+        to: r.label.id.through(r.issueLabel.labelId),
+      }),
+      events: r.many.issueEvent({
+        from: r.issue.id,
+        to: r.issueEvent.issueId,
+      }),
+    },
+    issueEvent: {
+      issue: r.one.issue({ from: r.issueEvent.issueId, to: r.issue.id }),
+      actor: r.one.user({ from: r.issueEvent.actorId, to: r.user.id }),
+    },
+  })
+);
