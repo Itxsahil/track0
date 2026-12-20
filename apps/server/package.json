@@ -1,0 +1,32 @@
+{
+  "name": "server",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "auth:generate": "varlock run -- bun x auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes",
+    "build": "tsc -b ../../packages/api && tsdown",
+    "check-types": "tsc -b ../../packages/api && tsc --noEmit",
+    "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
+    "dev": "bun run --hot src/index.ts",
+    "env:generate": "varlock codegen",
+    "start": "bun run dist/index.mjs"
+  },
+  "dependencies": {
+    "@orpc/openapi": "catalog:",
+    "@orpc/server": "catalog:",
+    "@orpc/zod": "catalog:",
+    "@track0/api": "workspace:*",
+    "@track0/auth": "workspace:*",
+    "@track0/db": "workspace:*",
+    "better-auth": "catalog:",
+    "hono": "^5.0.3",
+    "varlock": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@track0/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "tsdown": "^0.23.10",
+    "typescript": "catalog:"
+  }
+}

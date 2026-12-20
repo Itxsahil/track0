@@ -1,0 +1,3 @@
+{
+  "extends": "@track0/config/tsconfig.base.json"
+}
