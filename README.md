@@ -18,7 +18,7 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 
 ## Getting Started
 
-You need [Bun](https://bun.sh) 1.4.4 or newer and Docker.
+You need [Bun](https://bun.sh) 1.4.4 or newer and a Postgres database, such as a cloud one.
 
 Install the dependencies:
 
@@ -26,28 +26,13 @@ Install the dependencies:
 bun install
 ```
 
-Set up your local environment. This creates `apps/server/.env` and `apps/web/.env` from their `.env.example` files, generates an auth secret, starts Postgres in Docker and pushes the schema. Running it again keeps your existing `.env` files and data.
+Create your local env files. This copies `apps/server/.env` and `apps/web/.env` from their `.env.example` files and generates an auth secret. Running it again keeps your existing `.env` files.
 
 ```bash
 bun run setup
 ```
 
-## Database (local development)
-
-Local Postgres runs from `docker-compose.dev.yml` and listens on `127.0.0.1:5432`. Its init script enables `pg_trgm` and creates a separate `track0_test` database for tests.
-
-| Command | What it does |
-| --- | --- |
-| `bun run db:start` | Start Postgres and wait until it's healthy |
-| `bun run db:stop` | Stop it and keep the data |
-| `bun run db:down` | Remove the container and keep the data |
-| `bun run db:reset` | Delete all local data, start fresh and push the schema |
-| `bun run db:push` | Apply schema changes to the database |
-| `bun run db:psql` | Open a `psql` shell |
-| `bun run db:studio` | Open Drizzle Studio |
-| `bun run db:logs` | Follow the Postgres logs |
-
-If port 5432 is already taken, set `POSTGRES_PORT` and change the port in `DATABASE_URL` in `apps/server/.env` to match.
+Set `DATABASE_URL` in `apps/server/.env` to your database, then run `bun run setup` again to push the schema.
 
 `docker-compose.yml` is the full self-hosted deployment (web, server and Postgres). Its Postgres isn't published to the host, so only the server can reach it.
 
@@ -83,7 +68,11 @@ CI fails if the schema changed without a matching migration. In production, the 
 bun run test
 ```
 
-The tests run against the `track0_test` database, which `bun run db:start` creates. Each run rebuilds it from the migrations, so tests never touch your dev data. Set `TEST_DATABASE_URL` to point them somewhere else.
+The tests need their own database. Set `TEST_DATABASE_URL` to a throwaway Postgres database whose name ends in `_test`, such as a separate `track0_test` database or branch. Each test run deletes everything in it and rebuilds it from the migrations, so never point it at your dev database. The tests refuse to run against a database whose name doesn't end in `_test`.
+
+```bash
+TEST_DATABASE_URL=postgresql://…/track0_test bun run test
+```
 
 ## UI Customization
 
@@ -157,9 +146,9 @@ track0/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
-- `bun run setup`: Create `.env` files, start Postgres and push the schema
+- `bun run setup`: Create `.env` files and push the schema once `DATABASE_URL` is set
 - `bun run check-types`: Check TypeScript types across all apps
-- `bun run test`: Run the tests against the `track0_test` database
+- `bun run test`: Run the tests against `TEST_DATABASE_URL`
 - `bun run check` / `bun run fix`: Lint and format with Ultracite
 - `bun run db:push`: Push schema changes to the local database
 - `bun run db:generate`: Generate a SQL migration from schema changes
