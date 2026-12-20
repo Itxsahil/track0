@@ -18,26 +18,42 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 
 ## Getting Started
 
-First, install the dependencies:
+You need [Bun](https://bun.sh) 1.4.4 or newer and Docker.
+
+Install the dependencies:
 
 ```bash
 bun install
 ```
 
-## Database Setup
-
-This project uses PostgreSQL with Drizzle ORM.
-
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/server/.env` file with your PostgreSQL connection details.
-
-3. Apply the schema to your database:
+Set up your local environment. This creates `apps/server/.env` and `apps/web/.env` from their `.env.example` files, generates an auth secret, starts Postgres in Docker and pushes the schema. Running it again keeps your existing `.env` files and data.
 
 ```bash
-bun run db:push
+bun run setup
 ```
 
-Then, run the development server:
+## Database (local development)
+
+Local Postgres runs from `docker-compose.dev.yml` and listens on `127.0.0.1:5432`. Its init script enables `pg_trgm` and creates a separate `track0_test` database for tests.
+
+| Command | What it does |
+| --- | --- |
+| `bun run db:start` | Start Postgres and wait until it's healthy |
+| `bun run db:stop` | Stop it and keep the data |
+| `bun run db:down` | Remove the container and keep the data |
+| `bun run db:reset` | Delete all local data, start fresh and push the schema |
+| `bun run db:push` | Apply schema changes to the database |
+| `bun run db:psql` | Open a `psql` shell |
+| `bun run db:studio` | Open Drizzle Studio |
+| `bun run db:logs` | Follow the Postgres logs |
+
+If port 5432 is already taken, set `POSTGRES_PORT` and change the port in `DATABASE_URL` in `apps/server/.env` to match.
+
+`docker-compose.yml` is the full self-hosted deployment (web, server and Postgres). Its Postgres isn't published to the host, so only the server can reach it.
+
+## Running the apps
+
+Run the development servers:
 
 ```bash
 bun run dev

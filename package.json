@@ -34,14 +34,17 @@
     "build": "turbo run build",
     "check": "ultracite check",
     "check-types": "turbo run check-types",
-    "db:down": "docker compose down postgres",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
     "db:generate": "bun run --filter @track0/db db:generate",
+    "db:logs": "docker compose -f docker-compose.dev.yml logs -f postgres",
     "db:migrate": "turbo run db:migrate -F @track0/db --",
+    "db:psql": "docker compose -f docker-compose.dev.yml exec postgres psql -U postgres -d track0",
     "db:push": "turbo run db:push -F @track0/db --",
-    "db:start": "docker compose up -d postgres",
-    "db:stop": "docker compose stop postgres",
+    "db:reset": "docker compose -f docker-compose.dev.yml down -v && docker compose -f docker-compose.dev.yml up -d --wait && bun run db:push",
+    "db:start": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "db:stop": "docker compose -f docker-compose.dev.yml stop",
     "db:studio": "turbo run db:studio -F @track0/db --",
-    "db:watch": "docker compose up postgres",
+    "db:watch": "docker compose -f docker-compose.dev.yml up",
     "dev": "turbo run dev",
     "dev:server": "turbo run dev -F server --",
     "dev:web": "turbo run dev -F web --",
@@ -51,7 +54,8 @@
     "docker:up": "docker compose up -d --build",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "fix": "ultracite fix",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/"
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "setup": "bun scripts/setup.ts"
   },
   "overrides": {
     "@next/env": "npm:@varlock/nextjs-integration@2.0.1"
