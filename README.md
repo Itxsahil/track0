@@ -72,6 +72,10 @@ Each person's Inbox collects what happened on issues they follow: they're assign
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.
 
+### Search
+
+Press ⌘K and type to search issues, or open the Search page for snippets and a team filter. Search uses Postgres full-text search over titles, descriptions and comments (every word matches as a prefix, so "logi" finds "login"), plus `pg_trgm` for typos in titles. An identifier like `ENG-142` jumps straight to that issue. The migration enables `pg_trgm`; it's a trusted extension, so the database owner can create it without superuser rights.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.

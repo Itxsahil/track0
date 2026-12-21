@@ -1,0 +1,179 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6019d65b-9885-4c66-a1d4-613aa8966863",
+  "prevIds": ["3b1f500e-399b-4fbc-acbb-53f37d051626"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "comment", "search_vector"],
+      "writes": [
+        "s|col|public.comment.search_vector",
+        "n|col|public.comment.search_vector",
+        "e|col|public.comment.search_vector"
+      ],
+      "reads": ["n|tbl|public.comment", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "search_vector"],
+      "writes": [
+        "s|col|public.issue.search_vector",
+        "n|col|public.issue.search_vector",
+        "e|col|public.issue.search_vector"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "comment", "comment_search_idx"],
+      "writes": [
+        "s|idx|public.comment_search_idx",
+        "n|idx|public.comment_search_idx",
+        "e|idx|public.comment_search_idx",
+        "n|rel|public.comment_search_idx"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|col|public.comment.search_vector"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue", "issue_search_idx"],
+      "writes": [
+        "s|idx|public.issue_search_idx",
+        "n|idx|public.issue_search_idx",
+        "e|idx|public.issue_search_idx",
+        "n|rel|public.issue_search_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.issue.search_vector"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue", "issue_title_trgm_idx"],
+      "writes": [
+        "s|idx|public.issue_title_trgm_idx",
+        "n|idx|public.issue_title_trgm_idx",
+        "e|idx|public.issue_title_trgm_idx",
+        "n|rel|public.issue_title_trgm_idx"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comment",
+        "name": "search_vector",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "to_tsvector('simple', coalesce(body, ''))",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "search_vector",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "setweight(to_tsvector('simple', coalesce(title, '')), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comment",
+        "name": "comment_search_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_vector",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_search_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_vector",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_title_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"title\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

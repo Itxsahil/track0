@@ -25,7 +25,7 @@ const IDENTIFIER_PATTERN = /^(?<key>[A-Z][A-Z0-9]{1,6})-(?<number>\d+)$/u;
 const DEFAULT_LIST_LIMIT = 250;
 
 /** Columns returned for an issue, with its ENG-142 style identifier. */
-const issueFields = {
+export const issueFields = {
   id: issue.id,
   identifier: sql<string>`${team.key} || '-' || ${issue.number}`,
   number: issue.number,
@@ -66,7 +66,7 @@ const issueFields = {
   )`,
 };
 
-function selectIssues(db: Executor) {
+export function selectIssues(db: Executor) {
   return db
     .select(issueFields)
     .from(issue)
