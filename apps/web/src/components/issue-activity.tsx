@@ -1,0 +1,287 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@track0/ui/components/button";
+import { Textarea } from "@track0/ui/components/textarea";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Markdown } from "@/components/markdown";
+import { Avatar, priorityLabel } from "@/lib/issue-meta";
+import type { Comment, Issue, IssueActivity } from "@/lib/types";
+import { useTeamStates, useWorkspace } from "@/lib/workspace";
+import { client, orpc } from "@/utils/orpc";
+
+const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function idList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+/** Turns a stored event into a sentence, using names instead of ids. */
+function useDescribeEvent(issue: Issue) {
+  const { members, labels } = useWorkspace();
+  const states = useTeamStates(issue.teamId);
+  const stateName = (id: unknown) =>
+    states.data?.find((state) => state.id === id)?.name ?? "another state";
+  const memberName = (id: unknown) =>
+    id
+      ? (members.find((member) => member.id === id)?.name ?? "someone")
+      : "nobody";
+  const labelNames = (ids: string[]) =>
+    ids
+      .map(
+        (id) =>
+          labels.find((label) => label.id === id)?.name ?? "a deleted label"
+      )
+      .join(", ");
+
+  return (event: IssueActivity): string => {
+    const { from, to } = event.data;
+    switch (event.type) {
+      case "created":
+        return "created the issue";
+      case "state_changed":
+        return `changed status from ${stateName(from)} to ${stateName(to)}`;
+      case "priority_changed":
+        return `set priority to ${priorityLabel(Number(to))}`;
+      case "assignee_changed":
+        return to ? `assigned it to ${memberName(to)}` : "removed the assignee";
+      case "title_changed":
+        return `renamed it to "${String(to)}"`;
+      case "description_changed":
+        return "edited the description";
+      case "due_date_changed":
+        return to
+          ? `set the due date to ${String(to)}`
+          : "removed the due date";
+      case "parent_changed":
+        return to ? "made it a sub-issue" : "removed its parent issue";
+      case "labels_changed": {
+        const added = idList(event.data.added);
+        const removed = idList(event.data.removed);
+        return [
+          added.length > 0 && `added ${labelNames(added)}`,
+          removed.length > 0 && `removed ${labelNames(removed)}`,
+        ]
+          .filter(Boolean)
+          .join(" and ");
+      }
+      case "archived":
+        return "archived the issue";
+      case "unarchived":
+        return "restored the issue";
+      default:
+        return event.type.replaceAll("_", " ");
+    }
+  };
+}
+
+function CommentItem({ comment }: { comment: Comment }) {
+  const { workspace, me } = useWorkspace();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [body, setBody] = useState(comment.body);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
+  const save = useMutation({
+    mutationFn: () =>
+      client.comments.update({
+        workspaceId: workspace.id,
+        commentId: comment.id,
+        body,
+      }),
+    onSuccess: () => {
+      setEditing(false);
+      refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      client.comments.delete({
+        workspaceId: workspace.id,
+        commentId: comment.id,
+      }),
+    onSuccess: refresh,
+    onError: (error) => toast.error(error.message),
+  });
+  const mine = comment.author?.id === me.id;
+
+  return (
+    <article className="ring-foreground/10 grid gap-2 p-3 ring-1">
+      <header className="flex items-center gap-2 text-xs">
+        <Avatar image={comment.author?.image} name={comment.author?.name} />
+        <span className="font-medium">
+          {comment.author?.name ?? "Deleted user"}
+        </span>
+        <time
+          className="text-muted-foreground"
+          dateTime={comment.createdAt.toISOString()}
+        >
+          {TIME_FORMAT.format(comment.createdAt)}
+        </time>
+        {mine && !editing && (
+          <span className="ml-auto flex gap-1">
+            <Button onClick={() => setEditing(true)} size="xs" variant="ghost">
+              Edit
+            </Button>
+            <Button onClick={() => remove.mutate()} size="xs" variant="ghost">
+              Delete
+            </Button>
+          </span>
+        )}
+      </header>
+      {editing ? (
+        <div className="grid gap-2">
+          <Textarea
+            aria-label="Edit comment"
+            autoFocus
+            onChange={(event) => setBody(event.target.value)}
+            value={body}
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              onClick={() => {
+                setBody(comment.body);
+                setEditing(false);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={!body.trim() || save.isPending}
+              onClick={() => save.mutate()}
+              size="sm"
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Markdown>{comment.body}</Markdown>
+      )}
+    </article>
+  );
+}
+
+function CommentComposer({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState("");
+  const send = useMutation({
+    mutationFn: () =>
+      client.comments.create({
+        workspaceId: workspace.id,
+        issueId: issue.id,
+        body,
+      }),
+    onSuccess: () => {
+      setBody("");
+      queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const submit = () => {
+    if (body.trim() && !send.isPending) {
+      send.mutate();
+    }
+  };
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <Textarea
+        aria-label="Write a comment"
+        onChange={(event) => setBody(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            submit();
+          }
+        }}
+        placeholder="Leave a comment… (Markdown, ⌘/Ctrl + Enter to send)"
+        value={body}
+      />
+      <div className="flex justify-end">
+        <Button
+          disabled={!body.trim() || send.isPending}
+          size="sm"
+          type="submit"
+        >
+          Comment
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function IssueActivityFeed({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  const input = { workspaceId: workspace.id, issueId: issue.id };
+  const activity = useQuery(orpc.issues.activity.queryOptions({ input }));
+  const comments = useQuery(orpc.comments.list.queryOptions({ input }));
+  const describe = useDescribeEvent(issue);
+
+  const items = [
+    ...(activity.data ?? []).map((event) => ({
+      kind: "event" as const,
+      at: event.createdAt,
+      event,
+    })),
+    ...(comments.data ?? []).map((comment) => ({
+      kind: "comment" as const,
+      at: comment.createdAt,
+      comment,
+    })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-sm font-medium">Activity</h2>
+      <ol className="grid gap-3">
+        {items.map((item) =>
+          item.kind === "comment" ? (
+            <li key={item.comment.id}>
+              <CommentItem comment={item.comment} />
+            </li>
+          ) : (
+            <li
+              className="text-muted-foreground flex items-center gap-2 px-1 text-xs"
+              key={item.event.id}
+            >
+              <Avatar
+                className="size-4"
+                image={item.event.actor?.image}
+                name={item.event.actor?.name}
+              />
+              <span>
+                <span className="text-foreground">
+                  {item.event.actor?.name ?? "Someone"}
+                </span>{" "}
+                {describe(item.event)}
+              </span>
+              <time dateTime={item.at.toISOString()}>
+                · {TIME_FORMAT.format(item.at)}
+              </time>
+            </li>
+          )
+        )}
+      </ol>
+      <CommentComposer issue={issue} />
+    </section>
+  );
+}

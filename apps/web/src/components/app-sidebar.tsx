@@ -1,0 +1,218 @@
+"use client";
+
+import { Button } from "@track0/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@track0/ui/components/dropdown-menu";
+import { cn } from "@track0/ui/lib/utils";
+import {
+  ChevronsUpDownIcon,
+  CircleUserIcon,
+  PenSquareIcon,
+  PlusIcon,
+  SearchIcon,
+  TagIcon,
+  UsersIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
+
+import { useCreateIssue } from "@/components/create-issue-dialog";
+import { CreateTeamDialog } from "@/components/create-team-dialog";
+import { authClient } from "@/lib/auth-client";
+import { Avatar } from "@/lib/issue-meta";
+import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
+
+function NavLink({
+  href,
+  icon,
+  children,
+}: {
+  href: string;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const active = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "hover:bg-sidebar-accent flex h-7 items-center gap-2 px-2 text-xs",
+        active && "bg-sidebar-accent font-medium"
+      )}
+      // Built from route params, which typedRoutes can't check statically.
+      href={{ pathname: href }}
+    >
+      {icon}
+      <span className="truncate">{children}</span>
+    </Link>
+  );
+}
+
+function WorkspaceMenu() {
+  const { workspace } = useWorkspace();
+  const workspaces = useMyWorkspaces();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className="w-full justify-between px-2 font-semibold"
+            variant="ghost"
+          />
+        }
+      >
+        <span className="truncate">{workspace.name}</span>
+        <ChevronsUpDownIcon className="text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+          {(workspaces.data ?? []).map((entry) => (
+            <DropdownMenuItem
+              key={entry.id}
+              onClick={() => window.location.assign(`/${entry.slug}/my-issues`)}
+            >
+              {entry.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => window.location.assign("/onboarding")}>
+          <PlusIcon /> Create workspace
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function AccountMenu() {
+  const { me } = useWorkspace();
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button className="w-full justify-start px-2" variant="ghost" />
+        }
+      >
+        <Avatar name={me.name} />
+        <span className="truncate">{me.name}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-48" side="top">
+        <DropdownMenuItem
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          {resolvedTheme === "dark" ? "Light theme" : "Dark theme"}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() =>
+            authClient.signOut({
+              fetchOptions: { onSuccess: () => window.location.assign("/") },
+            })
+          }
+          variant="destructive"
+        >
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function AppSidebar() {
+  const { workspace, teams } = useWorkspace();
+  const { open: openCreateIssue } = useCreateIssue();
+  const base = `/${workspace.slug}`;
+
+  return (
+    <aside className="bg-sidebar text-sidebar-foreground border-sidebar-border flex min-h-0 flex-col gap-4 border-r p-2">
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <WorkspaceMenu />
+        </div>
+        <Button
+          aria-label="New issue (C)"
+          onClick={() => openCreateIssue()}
+          size="icon-sm"
+          title="New issue (C)"
+          variant="ghost"
+        >
+          <PenSquareIcon />
+        </Button>
+      </div>
+
+      <button
+        className="text-muted-foreground ring-sidebar-border hover:text-foreground flex h-7 items-center gap-2 px-2 text-xs ring-1"
+        onClick={() =>
+          document.dispatchEvent(new CustomEvent("track0:command-menu"))
+        }
+        type="button"
+      >
+        <SearchIcon className="size-3.5" />
+        Search or jump to…
+        <kbd className="ml-auto font-mono text-[10px]">⌘K</kbd>
+      </button>
+
+      <nav className="grid gap-0.5">
+        <NavLink
+          href={`${base}/my-issues`}
+          icon={<CircleUserIcon className="size-4" />}
+        >
+          My issues
+        </NavLink>
+      </nav>
+
+      <nav className="grid gap-0.5">
+        <div className="text-muted-foreground flex items-center justify-between px-2 text-[11px] font-medium">
+          Teams
+          <CreateTeamDialog />
+        </div>
+        {teams.map((team) => (
+          <NavLink
+            href={`${base}/team/${team.key}`}
+            icon={
+              <span className="bg-muted text-muted-foreground inline-flex h-4 min-w-6 items-center justify-center px-0.5 font-mono text-[9px]">
+                {team.key}
+              </span>
+            }
+            key={team.id}
+          >
+            {team.name}
+          </NavLink>
+        ))}
+      </nav>
+
+      <nav className="grid gap-0.5">
+        <div className="text-muted-foreground px-2 text-[11px] font-medium">
+          Workspace
+        </div>
+        <NavLink
+          href={`${base}/settings/members`}
+          icon={<UsersIcon className="size-4" />}
+        >
+          Members
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/labels`}
+          icon={<TagIcon className="size-4" />}
+        >
+          Labels
+        </NavLink>
+      </nav>
+
+      <div className="mt-auto">
+        <AccountMenu />
+      </div>
+    </aside>
+  );
+}

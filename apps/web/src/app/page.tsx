@@ -1,47 +1,42 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
 
-import { orpc } from "@/utils/orpc";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
-const TITLE_TEXT = `
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+import Loader from "@/components/loader";
+import { authClient } from "@/lib/auth-client";
+import { useMyWorkspaces } from "@/lib/workspace";
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
- `;
-
+/** Sends you to your first workspace, to onboarding, or to sign in. */
 export default function Home() {
-  const healthCheck = useQuery(orpc.healthCheck.queryOptions());
+  const router = useRouter();
+  const session = authClient.useSession();
+  const workspaces = useMyWorkspaces();
+
+  useEffect(() => {
+    if (session.isPending) {
+      return;
+    }
+    if (!session.data) {
+      router.replace("/login");
+      return;
+    }
+    if (workspaces.isPending) {
+      return;
+    }
+    const [first] = workspaces.data ?? [];
+    router.replace(first ? `/${first.slug}/my-issues` : "/onboarding");
+  }, [
+    router,
+    session.isPending,
+    session.data,
+    workspaces.isPending,
+    workspaces.data,
+  ]);
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-2">
-      <pre className="overflow-x-auto font-mono text-sm">{TITLE_TEXT}</pre>
-      <div className="grid gap-6">
-        <section className="rounded-lg border p-4">
-          <h2 className="mb-2 font-medium">API Status</h2>
-          <div className="flex items-center gap-2">
-            <div
-              className={`h-2 w-2 rounded-full ${healthCheck.data ? "bg-green-500" : "bg-red-500"}`}
-            />
-            <span className="text-muted-foreground text-sm">
-              {healthCheck.isLoading
-                ? "Checking..."
-                : healthCheck.data
-                  ? "Connected"
-                  : "Disconnected"}
-            </span>
-          </div>
-        </section>
-      </div>
-    </div>
+    <main className="flex min-h-svh items-center justify-center">
+      <Loader />
+    </main>
   );
 }

@@ -1,0 +1,361 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@track0/ui/components/button";
+import { Input } from "@track0/ui/components/input";
+import { Textarea } from "@track0/ui/components/textarea";
+import { ArchiveIcon, ArchiveRestoreIcon, PlusIcon, XIcon } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+
+import { useCurrentIssue } from "@/components/command-menu";
+import { useCreateIssue } from "@/components/create-issue-dialog";
+import { IssueActivityFeed } from "@/components/issue-activity";
+import {
+  AssigneePicker,
+  LabelPicker,
+  PriorityPicker,
+  StatePicker,
+} from "@/components/issue-pickers";
+import { IssueRow } from "@/components/issue-row";
+import Loader from "@/components/loader";
+import { Markdown } from "@/components/markdown";
+import {
+  useArchiveIssue,
+  useSetIssueLabels,
+  useUpdateIssue,
+} from "@/lib/issue-mutations";
+import { bySortOrder } from "@/lib/issue-order";
+import type { Issue } from "@/lib/types";
+import { useWorkspace } from "@/lib/workspace";
+import { orpc } from "@/utils/orpc";
+
+function EditableTitle({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  const [title, setTitle] = useState(issue.title);
+  const save = () => {
+    const next = title.trim();
+    if (next && next !== issue.title) {
+      update.mutate({ input: { issueId: issue.id, title: next } });
+    } else {
+      setTitle(issue.title);
+    }
+  };
+  return (
+    <input
+      aria-label="Title"
+      className="w-full bg-transparent text-xl font-semibold outline-none"
+      onBlur={save}
+      onChange={(event) => setTitle(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.currentTarget.blur();
+        }
+        if (event.key === "Escape") {
+          setTitle(issue.title);
+        }
+      }}
+      value={title}
+    />
+  );
+}
+
+function Description({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(issue.description ?? "");
+  const save = () => {
+    const next = draft.trim() || null;
+    if (next !== issue.description) {
+      update.mutate({ input: { issueId: issue.id, description: next } });
+    }
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className="grid gap-2">
+        <Textarea
+          aria-label="Description"
+          autoFocus
+          className="min-h-40 font-mono text-xs"
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              save();
+            }
+            if (event.key === "Escape") {
+              setDraft(issue.description ?? "");
+              setEditing(false);
+            }
+          }}
+          placeholder="Describe the issue… (Markdown)"
+          value={draft}
+        />
+        <div className="flex justify-end gap-2">
+          <Button
+            onClick={() => {
+              setDraft(issue.description ?? "");
+              setEditing(false);
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            Cancel
+          </Button>
+          <Button onClick={save} size="sm">
+            Save
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      aria-label="Edit description"
+      className="hover:bg-muted/40 -mx-2 block w-[calc(100%+1rem)] px-2 py-1 text-left"
+      onClick={() => {
+        setDraft(issue.description ?? "");
+        setEditing(true);
+      }}
+      type="button"
+    >
+      {issue.description ? (
+        <Markdown>{issue.description}</Markdown>
+      ) : (
+        <span className="text-muted-foreground text-sm">
+          Add a description…
+        </span>
+      )}
+    </button>
+  );
+}
+
+function SubIssues({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  const { open } = useCreateIssue();
+  const children = useQuery(
+    orpc.issues.list.queryOptions({
+      input: { workspaceId: workspace.id, parentId: issue.id },
+    })
+  );
+  const rows = [...(children.data ?? [])].sort(bySortOrder);
+  return (
+    <section className="grid gap-2">
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-medium">Sub-issues</h2>
+        {issue.subIssueCount > 0 && (
+          <span className="text-muted-foreground text-xs">
+            {issue.subIssueDoneCount}/{issue.subIssueCount} done
+          </span>
+        )}
+        <Button
+          className="ml-auto"
+          onClick={() => open({ teamId: issue.teamId, parentId: issue.id })}
+          size="sm"
+          variant="ghost"
+        >
+          <PlusIcon /> Add sub-issue
+        </Button>
+      </div>
+      {rows.length > 0 && (
+        <div className="-mx-4 border-t">
+          {rows.map((child) => (
+            <IssueRow issue={child} key={child.id} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ParentLink({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  const update = useUpdateIssue();
+  const parent = useQuery({
+    ...orpc.issues.getById.queryOptions({
+      input: { workspaceId: workspace.id, issueId: issue.parentId ?? "" },
+    }),
+    enabled: Boolean(issue.parentId),
+  });
+  if (!(issue.parentId && parent.data)) {
+    return null;
+  }
+  return (
+    <div className="text-muted-foreground flex items-center gap-1 text-xs">
+      Sub-issue of
+      <Link
+        className="text-foreground hover:underline"
+        href={{
+          pathname: `/${workspace.slug}/issue/${parent.data.identifier}`,
+        }}
+      >
+        {parent.data.identifier} {parent.data.title}
+      </Link>
+      <Button
+        aria-label="Remove parent issue"
+        onClick={() =>
+          update.mutate({ input: { issueId: issue.id, parentId: null } })
+        }
+        size="icon-xs"
+        variant="ghost"
+      >
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+function Property({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[5rem_1fr] items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function Properties({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  const setLabels = useSetIssueLabels();
+  const archive = useArchiveIssue();
+  return (
+    <aside className="grid content-start gap-3 border-l p-4">
+      <Property label="Status">
+        <StatePicker
+          category={issue.stateCategory}
+          look="full"
+          onChange={(state) =>
+            update.mutate({
+              input: { issueId: issue.id, stateId: state.id },
+              optimistic: {
+                stateName: state.name,
+                stateCategory: state.category,
+              },
+            })
+          }
+          stateId={issue.stateId}
+          stateName={issue.stateName}
+          teamId={issue.teamId}
+        />
+      </Property>
+      <Property label="Priority">
+        <PriorityPicker
+          look="full"
+          onChange={(priority) =>
+            update.mutate({ input: { issueId: issue.id, priority } })
+          }
+          priority={issue.priority}
+        />
+      </Property>
+      <Property label="Assignee">
+        <AssigneePicker
+          assigneeId={issue.assigneeId}
+          look="full"
+          onChange={(assigneeId) =>
+            update.mutate({ input: { issueId: issue.id, assigneeId } })
+          }
+        />
+      </Property>
+      <Property label="Labels">
+        <LabelPicker
+          labelIds={issue.labelIds}
+          look="full"
+          onChange={(labelIds) =>
+            setLabels.mutate({ input: { issueId: issue.id, labelIds } })
+          }
+          teamId={issue.teamId}
+        />
+      </Property>
+      <Property label="Due date">
+        <Input
+          aria-label="Due date"
+          className="h-7"
+          onChange={(event) =>
+            update.mutate({
+              input: { issueId: issue.id, dueDate: event.target.value || null },
+            })
+          }
+          type="date"
+          value={issue.dueDate ?? ""}
+        />
+      </Property>
+      <div className="border-t pt-3">
+        <Button
+          onClick={() =>
+            archive.mutate({
+              input: { issueId: issue.id, archived: !issue.archivedAt },
+            })
+          }
+          size="sm"
+          variant="ghost"
+        >
+          {issue.archivedAt ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+          {issue.archivedAt ? "Restore issue" : "Archive issue"}
+        </Button>
+      </div>
+    </aside>
+  );
+}
+
+export default function IssuePage() {
+  const { identifier } = useParams<{ identifier: string }>();
+  const { workspace, teams } = useWorkspace();
+  const issue = useQuery(
+    orpc.issues.get.queryOptions({
+      input: { workspaceId: workspace.id, identifier },
+    })
+  );
+  // Lets S / A / P change this issue from anywhere on the page.
+  useCurrentIssue(issue.data);
+
+  const { data } = issue;
+  if (!data) {
+    return issue.isError ? (
+      <p className="p-8 text-sm">Issue {identifier} wasn't found.</p>
+    ) : (
+      <Loader />
+    );
+  }
+  const team = teams.find((entry) => entry.id === data.teamId);
+
+  return (
+    <div className="grid min-h-full grid-cols-[1fr_17rem]">
+      <div className="min-w-0">
+        <header className="bg-background sticky top-0 z-10 flex h-11 items-center gap-1 border-b px-4 text-xs">
+          {team ? (
+            <Link
+              className="text-muted-foreground hover:text-foreground"
+              href={{ pathname: `/${workspace.slug}/team/${team.key}` }}
+            >
+              {team.name}
+            </Link>
+          ) : null}
+          <span className="text-muted-foreground">›</span>
+          <span className="font-mono">{data.identifier}</span>
+          {data.archivedAt ? (
+            <span className="bg-muted ml-2 px-1.5 py-0.5">Archived</span>
+          ) : null}
+        </header>
+        <div className="mx-auto grid max-w-3xl gap-6 px-4 py-6">
+          <div className="grid gap-2">
+            <ParentLink issue={data} />
+            {/* key: start fresh when another tab changes the title. */}
+            <EditableTitle issue={data} key={data.title} />
+            <Description issue={data} key={data.description ?? ""} />
+          </div>
+          <SubIssues issue={data} />
+          <IssueActivityFeed issue={data} />
+        </div>
+      </div>
+      <Properties issue={data} />
+    </div>
+  );
+}

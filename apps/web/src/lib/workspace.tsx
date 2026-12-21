@@ -1,0 +1,85 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { createContext, use } from "react";
+
+import { authClient } from "@/lib/auth-client";
+import { useRealtime } from "@/lib/realtime";
+import type { Label, Member, Team } from "@/lib/types";
+import { orpc } from "@/utils/orpc";
+
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+interface WorkspaceContextValue {
+  labels: Label[];
+  me: { id: string; name: string };
+  members: Member[];
+  /** False until the teams have loaded, so pages can tell "loading" from "none". */
+  ready: boolean;
+  teams: Team[];
+  workspace: WorkspaceInfo;
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+/** Data every page in a workspace needs: teams, members and labels. */
+export function WorkspaceProvider({
+  workspace,
+  me,
+  children,
+}: {
+  workspace: WorkspaceInfo;
+  me: { id: string; name: string };
+  children: React.ReactNode;
+}) {
+  const input = { workspaceId: workspace.id };
+  const teams = useQuery(orpc.teams.list.queryOptions({ input }));
+  const members = useQuery(orpc.workspaces.members.queryOptions({ input }));
+  const labels = useQuery(orpc.labels.list.queryOptions({ input }));
+  useRealtime(workspace.id);
+
+  return (
+    <WorkspaceContext
+      value={{
+        workspace,
+        me,
+        teams: teams.data ?? [],
+        members: members.data ?? [],
+        labels: labels.data ?? [],
+        ready: teams.isSuccess,
+      }}
+    >
+      {children}
+    </WorkspaceContext>
+  );
+}
+
+export function useWorkspace(): WorkspaceContextValue {
+  const value = use(WorkspaceContext);
+  if (!value) {
+    throw new Error("useWorkspace must be used inside a WorkspaceProvider");
+  }
+  return value;
+}
+
+/** Workflow states of one team, in board order. */
+export function useTeamStates(teamId: string | undefined) {
+  const { workspace } = useWorkspace();
+  return useQuery({
+    ...orpc.teams.states.queryOptions({
+      input: { workspaceId: workspace.id, teamId: teamId ?? "" },
+    }),
+    enabled: Boolean(teamId),
+    // States rarely change; don't refetch them on every focus.
+    staleTime: 60_000,
+  });
+}
+
+/** The signed-in user's workspaces, for the switcher and redirects. */
+export function useMyWorkspaces() {
+  return authClient.useListOrganizations();
+}

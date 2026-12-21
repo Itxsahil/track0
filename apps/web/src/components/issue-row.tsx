@@ -1,0 +1,104 @@
+"use client";
+
+import { cn } from "@track0/ui/lib/utils";
+import Link from "next/link";
+
+import {
+  AssigneePicker,
+  LabelChips,
+  PriorityPicker,
+  StatePicker,
+} from "@/components/issue-pickers";
+import { useUpdateIssue } from "@/lib/issue-mutations";
+import type { Issue } from "@/lib/types";
+import { useWorkspace } from "@/lib/workspace";
+
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+/** Issue title as a link whose click area covers its whole row or card. */
+export function IssueLink({
+  issue,
+  className,
+}: {
+  issue: Issue;
+  className?: string;
+}) {
+  const { workspace } = useWorkspace();
+  return (
+    <Link
+      className={cn(
+        "truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none",
+        className
+      )}
+      href={{ pathname: `/${workspace.slug}/issue/${issue.identifier}` }}
+    >
+      {issue.title}
+    </Link>
+  );
+}
+
+export function SubIssueProgress({ issue }: { issue: Issue }) {
+  if (issue.subIssueCount === 0) {
+    return null;
+  }
+  return (
+    <span
+      className="text-muted-foreground ring-border inline-flex h-5 items-center px-1.5 text-[11px] ring-1"
+      title="Sub-issues done"
+    >
+      {issue.subIssueDoneCount}/{issue.subIssueCount}
+    </span>
+  );
+}
+
+export function IssueRow({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  return (
+    <div className="group hover:bg-muted/50 focus-within:bg-muted/50 relative flex h-9 items-center gap-2 border-b px-4 text-sm">
+      {/* Pickers sit above the row-wide link so they stay clickable. */}
+      <div className="relative z-10 flex items-center gap-1">
+        <PriorityPicker
+          onChange={(priority) =>
+            update.mutate({ input: { issueId: issue.id, priority } })
+          }
+          priority={issue.priority}
+        />
+        <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
+          {issue.identifier}
+        </span>
+        <StatePicker
+          category={issue.stateCategory}
+          onChange={(state) =>
+            update.mutate({
+              input: { issueId: issue.id, stateId: state.id },
+              optimistic: {
+                stateName: state.name,
+                stateCategory: state.category,
+              },
+            })
+          }
+          stateId={issue.stateId}
+          stateName={issue.stateName}
+          teamId={issue.teamId}
+        />
+      </div>
+      <IssueLink className="min-w-0 flex-1" issue={issue} />
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+        <SubIssueProgress issue={issue} />
+        <LabelChips labelIds={issue.labelIds} />
+        <span className="text-muted-foreground w-12 text-right text-xs">
+          {DATE_FORMAT.format(issue.createdAt)}
+        </span>
+        <AssigneePicker
+          assigneeId={issue.assigneeId}
+          onChange={(assigneeId) =>
+            update.mutate({ input: { issueId: issue.id, assigneeId } })
+          }
+        />
+      </div>
+    </div>
+  );
+}

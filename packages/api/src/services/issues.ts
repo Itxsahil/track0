@@ -169,7 +169,11 @@ async function assertParentInWorkspace(
   }
 }
 
-async function getIssueById(db: Executor, workspaceId: string, id: string) {
+export async function getIssueById(
+  db: Executor,
+  workspaceId: string,
+  id: string
+) {
   const [row] = await selectIssues(db)
     .where(and(eq(issue.id, id), eq(issue.workspaceId, workspaceId)))
     .limit(1);
