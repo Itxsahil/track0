@@ -9,7 +9,7 @@ import {
   workflowState,
 } from "@track0/db/schema/tracker";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, inArray, isNull, min, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, min, ne, or, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 
 import { assertCycleForTeam } from "./cycles";
@@ -320,6 +320,8 @@ export function createIssue(db: Database, input: CreateIssueInput) {
       issueId: created.id,
       actorId: input.actorId,
       type: "created",
+      // Lets notifications tell the first assignee without another lookup.
+      data: input.assigneeId ? { assigneeId: input.assigneeId } : {},
     });
 
     return getIssueById(tx, input.workspaceId, created.id);
@@ -815,7 +817,9 @@ export async function listIssueActivity(
     .where(
       and(
         eq(issueEvent.workspaceId, workspaceId),
-        eq(issueEvent.issueId, issueId)
+        eq(issueEvent.issueId, issueId),
+        // Comments are listed on their own; this event only feeds notifications.
+        ne(issueEvent.type, "commented")
       )
     )
     .orderBy(asc(issueEvent.createdAt), asc(issueEvent.id));

@@ -1,0 +1,965 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3b1f500e-399b-4fbc-acbb-53f37d051626",
+  "prevIds": ["33f9327d-5062-4954-a28e-3307677da1a4"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "email_digest"],
+      "writes": [
+        "s|enum|public.email_digest",
+        "n|enum|public.email_digest",
+        "e|enum|public.email_digest",
+        "n|type|public.email_digest"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "issue_subscriber"],
+      "writes": [
+        "s|tbl|public.issue_subscriber",
+        "n|tbl|public.issue_subscriber",
+        "e|tbl|public.issue_subscriber",
+        "n|rel|public.issue_subscriber",
+        "n|type|public.issue_subscriber",
+        "n|rel|public.issue_subscriber_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|tbl|public.notification",
+        "n|tbl|public.notification",
+        "e|tbl|public.notification",
+        "n|rel|public.notification",
+        "n|type|public.notification",
+        "n|rel|public.notification_pkey",
+        "n|rel|public.notification_user_event_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "notification_setting"],
+      "writes": [
+        "s|tbl|public.notification_setting",
+        "n|tbl|public.notification_setting",
+        "e|tbl|public.notification_setting",
+        "n|rel|public.notification_setting",
+        "n|type|public.notification_setting",
+        "n|rel|public.notification_setting_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.email_digest"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue_event", "processed_at"],
+      "writes": [
+        "s|col|public.issue_event.processed_at",
+        "n|col|public.issue_event.processed_at",
+        "e|col|public.issue_event.processed_at"
+      ],
+      "reads": ["n|tbl|public.issue_event", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_event",
+        "issue_event_unprocessed_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_event_unprocessed_idx",
+        "n|idx|public.issue_event_unprocessed_idx",
+        "e|idx|public.issue_event_unprocessed_idx",
+        "n|rel|public.issue_event_unprocessed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_event",
+        "n|sch|public",
+        "n|col|public.issue_event.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_subscriber",
+        "issue_subscriber_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_subscriber_user_idx",
+        "n|idx|public.issue_subscriber_user_idx",
+        "e|idx|public.issue_subscriber_user_idx",
+        "n|rel|public.issue_subscriber_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_subscriber",
+        "n|sch|public",
+        "n|col|public.issue_subscriber.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notification",
+        "notification_inbox_idx"
+      ],
+      "writes": [
+        "s|idx|public.notification_inbox_idx",
+        "n|idx|public.notification_inbox_idx",
+        "e|idx|public.notification_inbox_idx",
+        "n|rel|public.notification_inbox_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|col|public.notification.user_id",
+        "n|col|public.notification.workspace_id",
+        "n|col|public.notification.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notification",
+        "notification_digest_idx"
+      ],
+      "writes": [
+        "s|idx|public.notification_digest_idx",
+        "n|idx|public.notification_digest_idx",
+        "e|idx|public.notification_digest_idx",
+        "n|rel|public.notification_digest_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|col|public.notification.user_id",
+        "n|col|public.notification.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "issue_subscriber"],
+      "writes": [
+        "s|fk|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey",
+        "n|fk|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey",
+        "e|fk|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey",
+        "n|con|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_subscriber",
+        "n|sch|public",
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.issue_subscriber.issue_id",
+        "n|col|public.issue.id",
+        "e|uniqueness|public.issue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "issue_subscriber"],
+      "writes": [
+        "s|fk|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey",
+        "n|fk|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey",
+        "e|fk|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey",
+        "n|con|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_subscriber",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.issue_subscriber.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|fk|public.notification.notification_workspace_id_organization_id_fkey",
+        "n|fk|public.notification.notification_workspace_id_organization_id_fkey",
+        "e|fk|public.notification.notification_workspace_id_organization_id_fkey",
+        "n|con|public.notification.notification_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.notification.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|fk|public.notification.notification_user_id_user_id_fkey",
+        "n|fk|public.notification.notification_user_id_user_id_fkey",
+        "e|fk|public.notification.notification_user_id_user_id_fkey",
+        "n|con|public.notification.notification_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.notification.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|fk|public.notification.notification_issue_id_issue_id_fkey",
+        "n|fk|public.notification.notification_issue_id_issue_id_fkey",
+        "e|fk|public.notification.notification_issue_id_issue_id_fkey",
+        "n|con|public.notification.notification_issue_id_issue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.notification.issue_id",
+        "n|col|public.issue.id",
+        "e|uniqueness|public.issue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|fk|public.notification.notification_event_id_issue_event_id_fkey",
+        "n|fk|public.notification.notification_event_id_issue_event_id_fkey",
+        "e|fk|public.notification.notification_event_id_issue_event_id_fkey",
+        "n|con|public.notification.notification_event_id_issue_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|tbl|public.issue_event",
+        "n|sch|public",
+        "n|col|public.notification.event_id",
+        "n|col|public.issue_event.id",
+        "e|uniqueness|public.issue_event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification"],
+      "writes": [
+        "s|fk|public.notification.notification_actor_id_user_id_fkey",
+        "n|fk|public.notification.notification_actor_id_user_id_fkey",
+        "e|fk|public.notification.notification_actor_id_user_id_fkey",
+        "n|con|public.notification.notification_actor_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.notification.actor_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "notification_setting"],
+      "writes": [
+        "s|fk|public.notification_setting.notification_setting_user_id_user_id_fkey",
+        "n|fk|public.notification_setting.notification_setting_user_id_user_id_fkey",
+        "e|fk|public.notification_setting.notification_setting_user_id_user_id_fkey",
+        "n|con|public.notification_setting.notification_setting_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification_setting",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.notification_setting.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "issue_subscriber",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notification",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notification_setting",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_digest",
+        "values": ["off", "hourly", "daily"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "processed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "subscribed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "data",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "read_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "emailed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "email_digest",
+        "type": "email_digest",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'daily'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "last_digest_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "issue_event_unprocessed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"processed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "issue_subscriber_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_inbox_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_digest_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"read_at\" is null and \"emailed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "issue_subscriber_issue_id_issue_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issue",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "issue_subscriber_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_issue_id_issue_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issue",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_event_id_issue_event_id_fkey",
+        "nameExplicit": false,
+        "columns": ["event_id"],
+        "schemaTo": "public",
+        "tableTo": "issue_event",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_actor_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["actor_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "notification_setting_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_subscriber",
+        "name": "issue_subscriber_pkey",
+        "columns": ["issue_id", "user_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_setting",
+        "name": "notification_setting_pkey",
+        "columns": ["user_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_user_event_unique",
+        "nameExplicit": true,
+        "columns": ["user_id", "event_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

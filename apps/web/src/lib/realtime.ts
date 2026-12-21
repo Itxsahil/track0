@@ -62,6 +62,11 @@ export function useRealtime(workspaceId: string) {
         case "project":
           queryClient.invalidateQueries({ queryKey: orpc.projects.key() });
           break;
+        case "notification":
+          queryClient.invalidateQueries({
+            queryKey: orpc.notifications.key(),
+          });
+          break;
         default:
           break;
       }

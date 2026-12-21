@@ -1,10 +1,16 @@
 import type { Database } from "@track0/db";
+import type { Mailer } from "@track0/email";
 
 import type { Publish } from "./realtime";
 import type { RolloverResult } from "./services/cycles";
 import { planCyclesForAllTeams, rolloverDueCycles } from "./services/cycles";
+import type { ProcessedNotifications } from "./services/notifications";
+import {
+  processIssueEvents,
+  sendNotificationDigests,
+} from "./services/notifications";
 
-function publishResults(publish: Publish, results: RolloverResult[]) {
+function publishRollover(publish: Publish, results: RolloverResult[]) {
   for (const result of results) {
     for (const id of result.cycleIds) {
       publish(result.workspaceId, {
@@ -25,39 +31,65 @@ function publishResults(publish: Publish, results: RolloverResult[]) {
   }
 }
 
-/** One pass of the time-based work: closing ended cycles, planning new ones. */
+function publishNotifications(
+  publish: Publish,
+  results: ProcessedNotifications[]
+) {
+  // Tabs refetch their own inbox, so one event per workspace is enough.
+  for (const result of results) {
+    const [first] = result.notificationIds;
+    if (first) {
+      publish(result.workspaceId, {
+        entity: "notification",
+        action: "created",
+        id: first,
+        actorId: null,
+      });
+    }
+  }
+}
+
+export interface JobOptions {
+  /** The web app's URL, for links in emails. */
+  appUrl: string;
+  mailer: Mailer;
+}
+
+/** Turns new issue events into notifications. Runs every few seconds. */
+export async function runNotificationJob(db: Database, publish: Publish) {
+  publishNotifications(publish, await processIssueEvents(db));
+}
+
+/**
+ * One pass of the slower, time-based work: closing ended cycles, planning
+ * new ones and sending email digests.
+ */
 export async function runScheduledJobs(
   db: Database,
   publish: Publish,
+  options: JobOptions,
   now = new Date()
 ) {
-  publishResults(publish, await rolloverDueCycles(db, now));
-  publishResults(publish, await planCyclesForAllTeams(db, now));
+  publishRollover(publish, await rolloverDueCycles(db, now));
+  publishRollover(publish, await planCyclesForAllTeams(db, now));
+  await sendNotificationDigests(db, { ...options, now });
 }
 
-const DEFAULT_INTERVAL_MS = 60_000;
+const SCHEDULED_INTERVAL_MS = 60_000;
+const NOTIFICATION_INTERVAL_MS = 3000;
 
-/**
- * Runs the scheduled jobs once a minute in this process. Every job is safe
- * to run from several servers at once (they lock the rows they change).
- * Returns a function that stops the timer.
- */
-export function startScheduledJobs(
-  db: Database,
-  publish: Publish,
-  intervalMs = DEFAULT_INTERVAL_MS
-): () => void {
+/** Calls `run` every `intervalMs`, skipping a tick while the last one runs. */
+function every(name: string, intervalMs: number, run: () => Promise<void>) {
   let running = false;
   const tick = async () => {
-    // Skip a tick if the last one is still going.
     if (running) {
       return;
     }
     running = true;
     try {
-      await runScheduledJobs(db, publish);
+      await run();
     } catch (error) {
-      console.error("[jobs] scheduled run failed", error);
+      console.error(`[jobs] ${name} failed`, error);
     } finally {
       running = false;
     }
@@ -65,4 +97,29 @@ export function startScheduledJobs(
   const timer = setInterval(tick, intervalMs);
   tick();
   return () => clearInterval(timer);
+}
+
+/**
+ * Runs the background jobs inside this process. Every job locks the rows
+ * it changes, so several servers can run them at once. Returns a function
+ * that stops them.
+ */
+export function startScheduledJobs(
+  db: Database,
+  publish: Publish,
+  options: JobOptions
+): () => void {
+  const stops = [
+    every("notifications", NOTIFICATION_INTERVAL_MS, () =>
+      runNotificationJob(db, publish)
+    ),
+    every("scheduled", SCHEDULED_INTERVAL_MS, () =>
+      runScheduledJobs(db, publish, options)
+    ),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
 }

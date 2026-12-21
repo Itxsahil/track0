@@ -5,6 +5,7 @@ import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
 import { issuesRouter } from "./issues";
 import { labelsRouter } from "./labels";
+import { notificationsRouter } from "./notifications";
 import { projectsRouter } from "./projects";
 import { teamsRouter } from "./teams";
 import { workspacesRouter } from "./workspaces";
@@ -18,6 +19,7 @@ export const appRouter = {
   comments: commentsRouter,
   cycles: cyclesRouter,
   projects: projectsRouter,
+  notifications: notificationsRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

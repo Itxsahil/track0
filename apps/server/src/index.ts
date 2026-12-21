@@ -14,7 +14,7 @@ import { createContext } from "./context";
 import { ENV } from "./env.server";
 import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
-import { auth, db } from "./services";
+import { auth, db, mailer } from "./services";
 
 const app = new Hono();
 
@@ -78,11 +78,15 @@ app.use("/*", async (c, next) => {
 
 app.get("/", (c) => c.text("OK"));
 
-// Cycle rollover and planning run on a timer inside the server process.
+// Notifications, cycle rollover and email digests run on timers inside the
+// server process.
 // `bun --hot` re-runs this module on each edit, so stop the old timer first.
 const jobsHolder = globalThis as { stopTrack0Jobs?: () => void };
 jobsHolder.stopTrack0Jobs?.();
-jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish);
+jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
+  mailer,
+  appUrl: ENV.CORS_ORIGIN,
+});
 
 export default {
   fetch(request: Request, server: Server<SocketData>) {

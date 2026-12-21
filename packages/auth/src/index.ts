@@ -1,6 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@track0/db";
 import * as schema from "@track0/db/schema/auth";
+import type { Mailer } from "@track0/email";
+import { invitationEmail } from "@track0/email";
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 
@@ -30,6 +32,7 @@ function googleProvider(env: AuthConfig) {
 export function createAuth(
   env: AuthConfig,
   database: Database,
+  mailer: Mailer,
   desktopOrigins: readonly string[] = []
 ) {
   return betterAuth({
@@ -55,13 +58,27 @@ export function createAuth(
       organization({
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
-        // TODO: send this by email once track0 has an email provider.
-        sendInvitationEmail: ({ email, id, organization: workspace }) => {
-          const link = new URL(`/invite/${id}`, env.CORS_ORIGIN);
-          console.info(
-            `[invite] ${email} → ${workspace.name}: ${link.toString()}`
+        sendInvitationEmail: async ({
+          email,
+          id,
+          organization: workspace,
+          inviter,
+        }) => {
+          const link = new URL(`/invite/${id}`, env.CORS_ORIGIN).toString();
+          if (!mailer.enabled) {
+            // Without SMTP the link goes to the server log, so a fresh
+            // self-hosted instance can still invite people.
+            console.info(`[invite] ${email} → ${workspace.name}: ${link}`);
+            return;
+          }
+          await mailer.send(
+            invitationEmail({
+              to: email,
+              link,
+              workspaceName: workspace.name,
+              inviterName: inviter.user.name || inviter.user.email,
+            })
           );
-          return Promise.resolve();
         },
       }),
     ],

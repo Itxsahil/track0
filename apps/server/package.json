@@ -18,6 +18,7 @@
     "@track0/api": "workspace:*",
     "@track0/auth": "workspace:*",
     "@track0/db": "workspace:*",
+    "@track0/email": "workspace:*",
     "better-auth": "catalog:",
     "hono": "^5.0.3",
     "varlock": "catalog:",

@@ -10,7 +10,14 @@ export interface RealtimeEvent {
    * for changes track0 makes itself, such as a cycle rollover.
    */
   actorId: string | null;
-  entity: "issue" | "comment" | "label" | "team" | "cycle" | "project";
+  entity:
+    | "issue"
+    | "comment"
+    | "label"
+    | "team"
+    | "cycle"
+    | "project"
+    | "notification";
   id: string;
   /** The issue a comment belongs to. */
   issueId?: string;
