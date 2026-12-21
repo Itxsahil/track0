@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import {
   completeGitHubInstallation,
   handleGitHubWebhook,
@@ -52,9 +53,12 @@ export function mountGitHubRoutes(app: Hono) {
       return c.redirect(back.toString());
     } catch (error) {
       console.error("[github] setup failed", error);
-      const message =
-        error instanceof Error ? error.message : "Connecting GitHub failed.";
-      return c.text(message, 400);
+      // Only our own messages reach the browser; anything else (a database
+      // or network error) stays in the server log.
+      if (error instanceof ORPCError && error.code === "BAD_REQUEST") {
+        return c.text(error.message, 400);
+      }
+      return c.text("Connecting GitHub failed. Try again.", 500);
     }
   });
 
