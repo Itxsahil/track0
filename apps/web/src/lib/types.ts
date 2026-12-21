@@ -10,4 +10,5 @@ export type WorkflowState = Outputs["teams"]["states"][number];
 export type Member = Outputs["workspaces"]["members"][number];
 export type Label = Outputs["labels"]["list"][number];
 export type Comment = Outputs["comments"]["list"][number];
+export type Cycle = Outputs["cycles"]["list"][number];
 export type StateCategory = WorkflowState["category"];

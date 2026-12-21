@@ -14,6 +14,7 @@ import { useCreateIssue } from "@/components/create-issue-dialog";
 import { IssueActivityFeed } from "@/components/issue-activity";
 import {
   AssigneePicker,
+  CyclePicker,
   LabelPicker,
   PriorityPicker,
   StatePicker,
@@ -21,6 +22,7 @@ import {
 import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
+import { useTeamCycles } from "@/lib/cycles";
 import {
   useArchiveIssue,
   useSetIssueLabels,
@@ -222,6 +224,30 @@ function Property({
   );
 }
 
+/** The cycle row, hidden for teams that don't use cycles. */
+function CycleProperty({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  const cycles = useTeamCycles(issue.teamId);
+  const hasOpen = (cycles.data ?? []).some(
+    (cycle) => cycle.status !== "completed"
+  );
+  if (!(hasOpen || issue.cycleId)) {
+    return null;
+  }
+  return (
+    <Property label="Cycle">
+      <CyclePicker
+        cycleId={issue.cycleId}
+        look="full"
+        onChange={(cycleId) =>
+          update.mutate({ input: { issueId: issue.id, cycleId } })
+        }
+        teamId={issue.teamId}
+      />
+    </Property>
+  );
+}
+
 function Properties({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
   const setLabels = useSetIssueLabels();
@@ -274,6 +300,7 @@ function Properties({ issue }: { issue: Issue }) {
           teamId={issue.teamId}
         />
       </Property>
+      <CycleProperty issue={issue} />
       <Property label="Due date">
         <Input
           aria-label="Due date"

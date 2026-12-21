@@ -31,6 +31,7 @@ export const issuesRouter = {
         assigneeId: userId.nullable().optional(),
         labelId: z.uuid().optional(),
         priority: priority.optional(),
+        cycleId: z.uuid().nullable().optional(),
         parentId: z.uuid().optional(),
         includeArchived: z.boolean().optional(),
         limit: z.int().min(1).max(1000).optional(),
@@ -71,6 +72,7 @@ export const issuesRouter = {
         stateId: z.uuid().optional(),
         assigneeId: userId.nullable().optional(),
         parentId: z.uuid().nullable().optional(),
+        cycleId: z.uuid().nullable().optional(),
       })
     )
     .use(requireWorkspaceMember)
@@ -97,6 +99,7 @@ export const issuesRouter = {
         stateId: z.uuid().optional(),
         assigneeId: userId.nullable().optional(),
         parentId: z.uuid().nullable().optional(),
+        cycleId: z.uuid().nullable().optional(),
         dueDate: z.iso.date().nullable().optional(),
       })
     )

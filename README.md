@@ -53,6 +53,10 @@ Email and password sign-in always works, so a self-hosted instance needs no outs
 
 Workspaces are Better Auth organizations, with members, roles and invitations. Until track0 can send email, invitation links are printed in the server log.
 
+### Cycles and background jobs
+
+Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.
