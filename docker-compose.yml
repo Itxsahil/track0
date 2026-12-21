@@ -79,7 +79,7 @@ services:
         - web_env
         - server_env
     working_dir: /app/packages/db
-    command: ["bun", "run", "db:migrate:deploy"]
+    command: [ "bun", "run", "db:migrate:deploy" ]
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/track0
