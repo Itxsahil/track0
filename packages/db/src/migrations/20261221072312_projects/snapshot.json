@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "33f9327d-5062-4954-a28e-3307677da1a4",
-  "prevIds": [
-    "611d09cf-fc81-47ec-8b34-0fd6d2f7a9c1"
-  ],
+  "prevIds": ["611d09cf-fc81-47ec-8b34-0fd6d2f7a9c1"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "project_status"
-      ],
+      "statementTarget": ["enum", "public", "project_status"],
       "writes": [
         "s|enum|public.project_status",
         "n|enum|public.project_status",
         "e|enum|public.project_status",
         "n|type|public.project_status"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "project"
-      ],
+      "statementTarget": ["table", "public", "project"],
       "writes": [
         "s|tbl|public.project",
         "n|tbl|public.project",
@@ -39,18 +27,11 @@
         "n|type|public.project",
         "n|rel|public.project_pkey"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.project_status"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.project_status"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_milestone"
-      ],
+      "statementTarget": ["table", "public", "project_milestone"],
       "writes": [
         "s|tbl|public.project_milestone",
         "n|tbl|public.project_milestone",
@@ -59,17 +40,11 @@
         "n|type|public.project_milestone",
         "n|rel|public.project_milestone_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_team"
-      ],
+      "statementTarget": ["table", "public", "project_team"],
       "writes": [
         "s|tbl|public.project_team",
         "n|tbl|public.project_team",
@@ -78,54 +53,31 @@
         "n|type|public.project_team",
         "n|rel|public.project_team_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue",
-        "project_id"
-      ],
+      "statementTarget": ["column", "public", "issue", "project_id"],
       "writes": [
         "s|col|public.issue.project_id",
         "n|col|public.issue.project_id",
         "e|col|public.issue.project_id"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue",
-        "milestone_id"
-      ],
+      "statementTarget": ["column", "public", "issue", "milestone_id"],
       "writes": [
         "s|col|public.issue.milestone_id",
         "n|col|public.issue.milestone_id",
         "e|col|public.issue.milestone_id"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_project_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_project_idx"],
       "writes": [
         "s|idx|public.issue_project_idx",
         "n|idx|public.issue_project_idx",
@@ -140,12 +92,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_milestone_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_milestone_idx"],
       "writes": [
         "s|idx|public.issue_milestone_idx",
         "n|idx|public.issue_milestone_idx",
@@ -220,11 +167,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_project_id_project_id_fkey",
         "n|fk|public.issue.issue_project_id_project_id_fkey",
@@ -243,11 +186,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_milestone_id_project_milestone_id_fkey",
         "n|fk|public.issue.issue_milestone_id_project_milestone_id_fkey",
@@ -266,11 +205,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project"
-      ],
+      "statementTarget": ["table", "public", "project"],
       "writes": [
         "s|fk|public.project.project_workspace_id_organization_id_fkey",
         "n|fk|public.project.project_workspace_id_organization_id_fkey",
@@ -289,11 +224,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project"
-      ],
+      "statementTarget": ["table", "public", "project"],
       "writes": [
         "s|fk|public.project.project_lead_id_user_id_fkey",
         "n|fk|public.project.project_lead_id_user_id_fkey",
@@ -312,11 +243,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_milestone"
-      ],
+      "statementTarget": ["table", "public", "project_milestone"],
       "writes": [
         "s|fk|public.project_milestone.project_milestone_workspace_id_organization_id_fkey",
         "n|fk|public.project_milestone.project_milestone_workspace_id_organization_id_fkey",
@@ -335,11 +262,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_milestone"
-      ],
+      "statementTarget": ["table", "public", "project_milestone"],
       "writes": [
         "s|fk|public.project_milestone.project_milestone_project_id_project_id_fkey",
         "n|fk|public.project_milestone.project_milestone_project_id_project_id_fkey",
@@ -358,11 +281,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_team"
-      ],
+      "statementTarget": ["table", "public", "project_team"],
       "writes": [
         "s|fk|public.project_team.project_team_project_id_project_id_fkey",
         "n|fk|public.project_team.project_team_project_id_project_id_fkey",
@@ -381,11 +300,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "project_team"
-      ],
+      "statementTarget": ["table", "public", "project_team"],
       "writes": [
         "s|fk|public.project_team.project_team_team_id_team_id_fkey",
         "n|fk|public.project_team.project_team_team_id_team_id_fkey",
@@ -969,14 +884,10 @@
         "table": "issue",
         "name": "issue_project_id_project_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "project_id"
-        ],
+        "columns": ["project_id"],
         "schemaTo": "public",
         "tableTo": "project",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -989,14 +900,10 @@
         "table": "issue",
         "name": "issue_milestone_id_project_milestone_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "milestone_id"
-        ],
+        "columns": ["milestone_id"],
         "schemaTo": "public",
         "tableTo": "project_milestone",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -1009,14 +916,10 @@
         "table": "project",
         "name": "project_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1029,14 +932,10 @@
         "table": "project",
         "name": "project_lead_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "lead_id"
-        ],
+        "columns": ["lead_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -1049,14 +948,10 @@
         "table": "project_milestone",
         "name": "project_milestone_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1069,14 +964,10 @@
         "table": "project_milestone",
         "name": "project_milestone_project_id_project_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "project_id"
-        ],
+        "columns": ["project_id"],
         "schemaTo": "public",
         "tableTo": "project",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1089,14 +980,10 @@
         "table": "project_team",
         "name": "project_team_project_id_project_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "project_id"
-        ],
+        "columns": ["project_id"],
         "schemaTo": "public",
         "tableTo": "project",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1109,14 +996,10 @@
         "table": "project_team",
         "name": "project_team_team_id_team_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "team_id"
-        ],
+        "columns": ["team_id"],
         "schemaTo": "public",
         "tableTo": "team",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1128,10 +1011,7 @@
         "schema": "public",
         "table": "project_team",
         "name": "project_team_pkey",
-        "columns": [
-          "project_id",
-          "team_id"
-        ],
+        "columns": ["project_id", "team_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1142,9 +1022,7 @@
         "schema": "public",
         "table": "project",
         "name": "project_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1155,9 +1033,7 @@
         "schema": "public",
         "table": "project_milestone",
         "name": "project_milestone_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
