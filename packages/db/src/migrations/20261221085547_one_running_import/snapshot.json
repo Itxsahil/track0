@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c1f48285-bcaa-43e1-9715-a26ecc9aa2e5",
+  "prevIds": ["492e3e89-ccc5-44b5-bcf5-2f0aa0b374a3"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "import_job",
+        "import_job_one_running_idx"
+      ],
+      "writes": [
+        "s|idx|public.import_job_one_running_idx",
+        "n|idx|public.import_job_one_running_idx",
+        "e|idx|public.import_job_one_running_idx",
+        "n|rel|public.import_job_one_running_idx"
+      ],
+      "reads": [
+        "n|tbl|public.import_job",
+        "n|sch|public",
+        "n|col|public.import_job.workspace_id",
+        "n|col|public.import_job.source"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_one_running_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "source",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" = 'running'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
