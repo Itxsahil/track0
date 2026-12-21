@@ -134,6 +134,21 @@ claude mcp add --transport http track0 http://localhost:3000/mcp \
 
 Tools: `whoami`, `list_issues`, `search_issues`, `get_issue`, `create_issue`, `update_issue`, `add_comment`, `list_notifications` and `mark_notifications_read`. They take what an agent knows, such as identifiers (`ENG-12`), team keys, state names and people's names or "me", and each call goes through the same permission checks as the app. The server keeps no sessions: every request carries its key.
 
+### Webhooks
+
+Workspace owners and admins can add webhooks under Settings → Webhooks. track0 sends a `POST` with a JSON body for `issue.created`, `issue.updated` (the body's `change` says what changed, such as `state_changed`) and `comment.created`. Each delivery has these headers:
+
+- `X-Track0-Event`: the event name.
+- `X-Track0-Delivery`: a unique id for the delivery.
+- `X-Track0-Timestamp`: the time it was signed.
+- `X-Track0-Signature`: `sha256=` followed by an HMAC-SHA256 of `<timestamp>.<body>`, keyed with the webhook's secret.
+
+The settings page shows how to check the signature.
+
+Deliveries come from a queue in Postgres, filled from the issue history, so a change and its webhook event are never out of step. A delivery that doesn't get a 2xx answer is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then marked failed. The settings page lists recent deliveries, can redeliver one, and can send a test ping.
+
+Webhooks refuse URLs that are, or resolve to, private or local addresses (localhost, 10.x, 192.168.x, cloud metadata at 169.254.169.254, and so on), and they don't follow redirects. This stops a webhook being used to reach the server's own network. To test against a receiver on your own machine, set `WEBHOOK_ALLOW_PRIVATE_URLS=true` in `apps/server/.env`.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.

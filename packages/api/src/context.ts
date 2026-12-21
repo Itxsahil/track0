@@ -19,4 +19,9 @@ export interface Context {
   /** Tells open tabs in a workspace that something changed. */
   publish: Publish;
   session: Session | null;
+  /**
+   * Whether webhooks may point at private and local addresses. Off unless
+   * the server sets WEBHOOK_ALLOW_PRIVATE_URLS.
+   */
+  webhooksAllowPrivateUrls?: boolean;
 }
