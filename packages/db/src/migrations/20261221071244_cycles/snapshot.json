@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "611d09cf-fc81-47ec-8b34-0fd6d2f7a9c1",
-  "prevIds": [
-    "4b65a5a3-3a20-4282-ace9-5eca30c7ac82"
-  ],
+  "prevIds": ["4b65a5a3-3a20-4282-ace9-5eca30c7ac82"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "cycle"
-      ],
+      "statementTarget": ["table", "public", "cycle"],
       "writes": [
         "s|tbl|public.cycle",
         "n|tbl|public.cycle",
@@ -23,108 +17,61 @@
         "n|rel|public.cycle_pkey",
         "n|rel|public.cycle_team_number_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue",
-        "cycle_id"
-      ],
+      "statementTarget": ["column", "public", "issue", "cycle_id"],
       "writes": [
         "s|col|public.issue.cycle_id",
         "n|col|public.issue.cycle_id",
         "e|col|public.issue.cycle_id"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "team",
-        "cycles_enabled"
-      ],
+      "statementTarget": ["column", "public", "team", "cycles_enabled"],
       "writes": [
         "s|col|public.team.cycles_enabled",
         "n|col|public.team.cycles_enabled",
         "e|col|public.team.cycles_enabled"
       ],
-      "reads": [
-        "n|tbl|public.team",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.team", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "team",
-        "cycle_duration_weeks"
-      ],
+      "statementTarget": ["column", "public", "team", "cycle_duration_weeks"],
       "writes": [
         "s|col|public.team.cycle_duration_weeks",
         "n|col|public.team.cycle_duration_weeks",
         "e|col|public.team.cycle_duration_weeks"
       ],
-      "reads": [
-        "n|tbl|public.team",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.team", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "team",
-        "upcoming_cycle_count"
-      ],
+      "statementTarget": ["column", "public", "team", "upcoming_cycle_count"],
       "writes": [
         "s|col|public.team.upcoming_cycle_count",
         "n|col|public.team.upcoming_cycle_count",
         "e|col|public.team.upcoming_cycle_count"
       ],
-      "reads": [
-        "n|tbl|public.team",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.team", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "team",
-        "cycle_seq"
-      ],
+      "statementTarget": ["column", "public", "team", "cycle_seq"],
       "writes": [
         "s|col|public.team.cycle_seq",
         "n|col|public.team.cycle_seq",
         "e|col|public.team.cycle_seq"
       ],
-      "reads": [
-        "n|tbl|public.team",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.team", "n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "cycle",
-        "cycle_team_starts_idx"
-      ],
+      "statementTarget": ["index", "public", "cycle", "cycle_team_starts_idx"],
       "writes": [
         "s|idx|public.cycle_team_starts_idx",
         "n|idx|public.cycle_team_starts_idx",
@@ -140,12 +87,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "cycle",
-        "cycle_open_ends_idx"
-      ],
+      "statementTarget": ["index", "public", "cycle", "cycle_open_ends_idx"],
       "writes": [
         "s|idx|public.cycle_open_ends_idx",
         "n|idx|public.cycle_open_ends_idx",
@@ -160,12 +102,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_cycle_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_cycle_idx"],
       "writes": [
         "s|idx|public.issue_cycle_idx",
         "n|idx|public.issue_cycle_idx",
@@ -180,11 +117,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "cycle"
-      ],
+      "statementTarget": ["table", "public", "cycle"],
       "writes": [
         "s|fk|public.cycle.cycle_workspace_id_organization_id_fkey",
         "n|fk|public.cycle.cycle_workspace_id_organization_id_fkey",
@@ -203,11 +136,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "cycle"
-      ],
+      "statementTarget": ["table", "public", "cycle"],
       "writes": [
         "s|fk|public.cycle.cycle_team_id_team_id_fkey",
         "n|fk|public.cycle.cycle_team_id_team_id_fkey",
@@ -226,11 +155,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_cycle_id_cycle_id_fkey",
         "n|fk|public.issue.issue_cycle_id_cycle_id_fkey",
@@ -249,11 +174,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "team"
-      ],
+      "statementTarget": ["table", "public", "team"],
       "writes": [
         "s|ck|public.team.team_cycle_duration_range",
         "n|ck|public.team.team_cycle_duration_range",
@@ -268,11 +189,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "team"
-      ],
+      "statementTarget": ["table", "public", "team"],
       "writes": [
         "s|ck|public.team.team_upcoming_cycle_range",
         "n|ck|public.team.team_upcoming_cycle_range",
@@ -635,14 +552,10 @@
         "table": "cycle",
         "name": "cycle_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -655,14 +568,10 @@
         "table": "cycle",
         "name": "cycle_team_id_team_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "team_id"
-        ],
+        "columns": ["team_id"],
         "schemaTo": "public",
         "tableTo": "team",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -675,14 +584,10 @@
         "table": "issue",
         "name": "issue_cycle_id_cycle_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "cycle_id"
-        ],
+        "columns": ["cycle_id"],
         "schemaTo": "public",
         "tableTo": "cycle",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -694,9 +599,7 @@
         "schema": "public",
         "table": "cycle",
         "name": "cycle_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -708,10 +611,7 @@
         "table": "cycle",
         "name": "cycle_team_number_unique",
         "nameExplicit": true,
-        "columns": [
-          "team_id",
-          "number"
-        ],
+        "columns": ["team_id", "number"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
