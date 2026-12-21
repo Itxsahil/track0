@@ -1,9 +1,11 @@
-import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { startScheduledJobs } from "@track0/api/jobs";
+import {
+  createPublicApiHandler,
+  PUBLIC_API_PREFIX,
+  publicApiContext,
+} from "@track0/api/public-api";
 import { appRouter } from "@track0/api/routers/index";
 import type { Server } from "bun";
 import { Hono } from "hono";
@@ -12,7 +14,7 @@ import { logger } from "hono/logger";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
-import { mountGitHubRoutes } from "./github";
+import { githubSettings, mountGitHubRoutes } from "./github";
 import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
 import { auth, db, mailer } from "./services";
@@ -34,18 +36,7 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
 mountGitHubRoutes(app);
 
-export const apiHandler = new OpenAPIHandler(appRouter, {
-  plugins: [
-    new OpenAPIReferencePlugin({
-      schemaConverters: [new ZodToJsonSchemaConverter()],
-    }),
-  ],
-  interceptors: [
-    onError((error) => {
-      console.error(error);
-    }),
-  ],
-});
+export const publicApiHandler = createPublicApiHandler();
 
 export const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
@@ -55,27 +46,32 @@ export const rpcHandler = new RPCHandler(appRouter, {
   ],
 });
 
-app.use("/*", async (c, next) => {
-  const context = await createContext({ context: c });
+// The public API signs requests in with API keys only (see publicApiContext).
+app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
+  const context = await publicApiContext(
+    { db, publish, github: githubSettings },
+    c.req.raw.headers
+  );
+  const result = await publicApiHandler.handle(c.req.raw, {
+    prefix: PUBLIC_API_PREFIX,
+    context,
+  });
+  if (result.matched) {
+    return c.newResponse(result.response.body, result.response);
+  }
+  await next();
+});
 
-  const rpcResult = await rpcHandler.handle(c.req.raw, {
+// The web app's own calls, signed in with the session cookie.
+app.use("/rpc/*", async (c, next) => {
+  const context = await createContext({ context: c });
+  const result = await rpcHandler.handle(c.req.raw, {
     prefix: "/rpc",
     context,
   });
-
-  if (rpcResult.matched) {
-    return c.newResponse(rpcResult.response.body, rpcResult.response);
+  if (result.matched) {
+    return c.newResponse(result.response.body, result.response);
   }
-
-  const apiResult = await apiHandler.handle(c.req.raw, {
-    prefix: "/api-reference",
-    context,
-  });
-
-  if (apiResult.matched) {
-    return c.newResponse(apiResult.response.body, apiResult.response);
-  }
-
   await next();
 });
 

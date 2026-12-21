@@ -697,6 +697,37 @@ export const importedIssue = pgTable(
   ]
 );
 
+/**
+ * A key for the public API. It belongs to one workspace and acts as the
+ * person who created it. Only a SHA-256 hash of the key is stored; the key
+ * itself is shown once, when it's created.
+ */
+export const apiKey = pgTable(
+  "api_key",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The key's first characters (t0_ab12cd), to tell keys apart. */
+    prefix: text("prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("api_key_hash_unique").on(table.keyHash),
+    index("api_key_workspace_idx").on(table.workspaceId),
+  ]
+);
+
 export const trackerRelations = defineRelationsPart(
   {
     organization,

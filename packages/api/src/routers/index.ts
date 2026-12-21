@@ -1,6 +1,7 @@
 import type { RouterClient } from "@orpc/server";
 
 import { publicProcedure } from "../index";
+import { apiKeysRouter } from "./api-keys";
 import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
 import { importsRouter } from "./imports";
@@ -26,6 +27,7 @@ export const appRouter = {
   views: viewsRouter,
   integrations: integrationsRouter,
   imports: importsRouter,
+  apiKeys: apiKeysRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

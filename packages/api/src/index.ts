@@ -29,6 +29,11 @@ export const protectedProcedure = publicProcedure.use(requireAuth);
 export const requireWorkspaceMember = os
   .$context<Context & { session: Session }>()
   .middleware(async ({ context, next }, input: { workspaceId: string }) => {
+    // An API key reaches only its own workspace, even when its owner
+    // belongs to others.
+    if (context.apiKey && context.apiKey.workspaceId !== input.workspaceId) {
+      throw new ORPCError("NOT_FOUND", { message: "Workspace not found" });
+    }
     const role = await getMemberRole(
       context.db,
       input.workspaceId,
