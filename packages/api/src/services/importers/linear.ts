@@ -6,7 +6,7 @@ import type {
   ImportedIssue,
   IssuePages,
 } from "./types";
-import { ImportProblem } from "./types";
+import { ImportProblem, pagesFrom } from "./types";
 
 const LINEAR_API = "https://api.linear.app/graphql";
 const PAGE_SIZE = 50;
@@ -133,10 +133,9 @@ export interface LinearSource {
 }
 
 /** Reads a Linear team's issues, oldest first, a page at a time. */
-export async function* linearIssues(source: LinearSource): IssuePages {
+export function linearIssues(source: LinearSource): IssuePages {
   const fetchImpl = source.fetch ?? fetch;
-  let after: string | null = null;
-  while (true) {
+  const fetchPage = async (after: string | null) => {
     const response = await fetchImpl(LINEAR_API, {
       method: "POST",
       headers: {
@@ -165,10 +164,11 @@ export async function* linearIssues(source: LinearSource): IssuePages {
         `Linear has no team with the key ${source.teamKey}`
       );
     }
-    yield team.issues.nodes.map(toImported);
-    if (!(team.issues.pageInfo.hasNextPage && team.issues.pageInfo.endCursor)) {
-      return;
-    }
-    after = team.issues.pageInfo.endCursor;
-  }
+    const { nodes, pageInfo } = team.issues;
+    return {
+      items: nodes.map(toImported),
+      next: pageInfo.hasNextPage ? (pageInfo.endCursor ?? null) : null,
+    };
+  };
+  return pagesFrom(fetchPage, null);
 }
