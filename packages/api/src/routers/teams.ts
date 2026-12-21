@@ -27,7 +27,16 @@ export const teamsRouter = {
       })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => createTeam(context.db, input)),
+    .handler(async ({ context, input }) => {
+      const created = await createTeam(context.db, input);
+      context.publish(input.workspaceId, {
+        entity: "team",
+        action: "created",
+        id: created.id,
+        actorId: context.session.user.id,
+      });
+      return created;
+    }),
 
   states: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid() }))

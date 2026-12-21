@@ -1,11 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { issueEvent } from "@track0/db/schema/tracker";
 import { asc, eq } from "drizzle-orm";
@@ -30,7 +23,6 @@ import {
 
 beforeAll(migrateFresh);
 beforeEach(truncateAll);
-afterAll(() => db.$client.end());
 
 async function setup() {
   const owner = await createUser("Owner");

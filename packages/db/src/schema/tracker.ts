@@ -147,6 +147,8 @@ export const issue = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    /** Archived issues are hidden from lists but keep their number. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -179,6 +181,25 @@ export const issueLabel = pgTable(
     primaryKey({ columns: [table.issueId, table.labelId] }),
     index("issue_label_label_idx").on(table.labelId),
   ]
+);
+
+export const comment = pgTable(
+  "comment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    ...timestamps,
+  },
+  (table) => [index("comment_issue_idx").on(table.issueId, table.createdAt)]
 );
 
 /**
@@ -219,6 +240,7 @@ export const trackerRelations = defineRelationsPart(
     issue,
     issueLabel,
     issueEvent,
+    comment,
   },
   (r) => ({
     team: {
@@ -261,6 +283,11 @@ export const trackerRelations = defineRelationsPart(
         from: r.issue.id,
         to: r.issueEvent.issueId,
       }),
+      comments: r.many.comment({ from: r.issue.id, to: r.comment.issueId }),
+    },
+    comment: {
+      issue: r.one.issue({ from: r.comment.issueId, to: r.issue.id }),
+      author: r.one.user({ from: r.comment.authorId, to: r.user.id }),
     },
     issueEvent: {
       issue: r.one.issue({ from: r.issueEvent.issueId, to: r.issue.id }),

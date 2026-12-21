@@ -1,6 +1,6 @@
 import type { Database } from "@track0/db";
-import { member } from "@track0/db/schema/auth";
-import { and, eq } from "drizzle-orm";
+import { member, user } from "@track0/db/schema/auth";
+import { and, asc, eq } from "drizzle-orm";
 
 /** The database, or a transaction inside it. */
 export type Executor =
@@ -41,4 +41,20 @@ export async function isMember(
   userId: string
 ): Promise<boolean> {
   return (await getMemberRole(db, workspaceId, userId)) !== undefined;
+}
+
+/** Members of a workspace with their names, for pickers and avatars. */
+export function listMembers(db: Database, workspaceId: string) {
+  return db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      role: member.role,
+    })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(eq(member.organizationId, workspaceId))
+    .orderBy(asc(user.name));
 }

@@ -4,12 +4,15 @@ import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { appRouter } from "@track0/api/routers/index";
+import type { Server } from "bun";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
+import type { SocketData } from "./realtime";
+import { upgradeToWebSocket, websocket } from "./realtime";
 import { auth } from "./services";
 
 const app = new Hono();
@@ -74,4 +77,12 @@ app.use("/*", async (c, next) => {
 
 app.get("/", (c) => c.text("OK"));
 
-export default app;
+export default {
+  fetch(request: Request, server: Server<SocketData>) {
+    if (new URL(request.url).pathname === "/ws") {
+      return upgradeToWebSocket(request, server);
+    }
+    return app.fetch(request);
+  },
+  websocket,
+};
