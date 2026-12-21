@@ -18,7 +18,8 @@ export interface RealtimeEvent {
     | "cycle"
     | "project"
     | "notification"
-    | "view";
+    | "view"
+    | "member";
   id: string;
   /** The issue a comment belongs to. */
   issueId?: string;

@@ -65,6 +65,10 @@ export function useRealtime(workspaceId: string) {
         case "view":
           queryClient.invalidateQueries({ queryKey: orpc.views.key() });
           break;
+        case "member":
+          queryClient.invalidateQueries({ queryKey: orpc.workspaces.key() });
+          queryClient.invalidateQueries({ queryKey: orpc.agents.key() });
+          break;
         case "notification":
           queryClient.invalidateQueries({
             queryKey: orpc.notifications.key(),

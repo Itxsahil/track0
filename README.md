@@ -119,6 +119,10 @@ curl -X POST http://localhost:3000/api/v1/issues/create \
   -d '{"workspaceId":"…","teamId":"…","title":"Created from the API"}'
 ```
 
+### Agents
+
+Workspace owners and admins can add AI agents and bots under Settings → Agents. An agent is a workspace member with no login: assign it issues like anyone else, then give it an API key from the same page. With that key it reads its inbox (`notifications/list`), comments and updates issues through the public API, and its work shows under its own name. Agents get no email. Removing an agent revokes its keys and unassigns its issues; its past comments and history stay.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.

@@ -1,6 +1,7 @@
 import type { Database } from "@track0/db";
 import { member, user } from "@track0/db/schema/auth";
-import { and, asc, eq } from "drizzle-orm";
+import { agent } from "@track0/db/schema/tracker";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 /** The database, or a transaction inside it. */
 export type Executor =
@@ -43,7 +44,10 @@ export async function isMember(
   return (await getMemberRole(db, workspaceId, userId)) !== undefined;
 }
 
-/** Members of a workspace with their names, for pickers and avatars. */
+/**
+ * Members of a workspace with their names, for pickers and avatars.
+ * Agents are members too; isAgent tells them apart.
+ */
 export function listMembers(db: Database, workspaceId: string) {
   return db
     .select({
@@ -52,9 +56,11 @@ export function listMembers(db: Database, workspaceId: string) {
       email: user.email,
       image: user.image,
       role: member.role,
+      isAgent: sql<boolean>`${agent.userId} is not null`,
     })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
+    .leftJoin(agent, eq(agent.userId, member.userId))
     .where(eq(member.organizationId, workspaceId))
     .orderBy(asc(user.name));
 }
