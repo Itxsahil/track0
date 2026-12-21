@@ -42,6 +42,8 @@ export function useRealtime(workspaceId: string) {
       switch (event.entity) {
         case "issue":
           queryClient.invalidateQueries({ queryKey: orpc.issues.key() });
+          // Cycle progress counts issues, so it changes with them.
+          queryClient.invalidateQueries({ queryKey: orpc.cycles.key() });
           break;
         case "comment":
           queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
@@ -52,6 +54,9 @@ export function useRealtime(workspaceId: string) {
           break;
         case "team":
           queryClient.invalidateQueries({ queryKey: orpc.teams.key() });
+          break;
+        case "cycle":
+          queryClient.invalidateQueries({ queryKey: orpc.cycles.key() });
           break;
         default:
           break;

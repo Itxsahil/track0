@@ -1,5 +1,6 @@
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   customType,
   date,
@@ -65,11 +66,64 @@ export const team = pgTable(
     name: text("name").notNull(),
     /** Last issue number handed out. Incremented under a row lock. */
     issueSeq: integer("issue_seq").default(0).notNull(),
+    /** Turns on cycles (sprints) and their automatic rollover. */
+    cyclesEnabled: boolean("cycles_enabled").default(false).notNull(),
+    /** Length of each new cycle, in weeks. */
+    cycleDurationWeeks: smallint("cycle_duration_weeks").default(2).notNull(),
+    /** How many future cycles to keep planned ahead of the current one. */
+    upcomingCycleCount: smallint("upcoming_cycle_count").default(2).notNull(),
+    /** Last cycle number handed out, like issue_seq. */
+    cycleSeq: integer("cycle_seq").default(0).notNull(),
     ...timestamps,
   },
   (table) => [
     unique("team_workspace_key_unique").on(table.workspaceId, table.key),
     check("team_key_format", sql`${table.key} ~ '^[A-Z][A-Z0-9]{1,6}$'`),
+    check(
+      "team_cycle_duration_range",
+      sql`${table.cycleDurationWeeks} BETWEEN 1 AND 8`
+    ),
+    check(
+      "team_upcoming_cycle_range",
+      sql`${table.upcomingCycleCount} BETWEEN 0 AND 6`
+    ),
+  ]
+);
+
+/**
+ * A team's sprint. Cycles of one team never overlap. When a cycle ends,
+ * its unfinished issues move to the next one and completed_at is set.
+ */
+export const cycle = pgTable(
+  "cycle",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    /** Per-team number: Cycle 7. */
+    number: integer("number").notNull(),
+    /** Optional name shown next to the number. */
+    name: text("name"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** Exclusive: the cycle is over at this instant. */
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Set when the cycle was closed and its unfinished issues rolled over. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** How many unfinished issues moved to the next cycle at close. */
+    rolledOverCount: integer("rolled_over_count"),
+    ...timestamps,
+  },
+  (table) => [
+    unique("cycle_team_number_unique").on(table.teamId, table.number),
+    index("cycle_team_starts_idx").on(table.teamId, table.startsAt),
+    index("cycle_open_ends_idx")
+      .on(table.endsAt)
+      .where(sql`${table.completedAt} is null`),
+    check("cycle_ends_after_start", sql`${table.endsAt} > ${table.startsAt}`),
   ]
 );
 
@@ -141,6 +195,9 @@ export const issue = pgTable(
       onDelete: "set null",
     }),
     parentId: uuid("parent_id"),
+    cycleId: uuid("cycle_id").references(() => cycle.id, {
+      onDelete: "set null",
+    }),
     sortOrder: sortKey("sort_order").notNull(),
     estimate: integer("estimate"),
     dueDate: date("due_date"),
@@ -162,6 +219,7 @@ export const issue = pgTable(
     index("issue_team_state_idx").on(table.teamId, table.stateId),
     index("issue_assignee_idx").on(table.assigneeId),
     index("issue_parent_idx").on(table.parentId),
+    index("issue_cycle_idx").on(table.cycleId),
     check("issue_priority_range", sql`${table.priority} BETWEEN 0 AND 4`),
     check("issue_not_own_parent", sql`${table.parentId} <> ${table.id}`),
   ]
@@ -237,6 +295,7 @@ export const trackerRelations = defineRelationsPart(
     team,
     workflowState,
     label,
+    cycle,
     issue,
     issueLabel,
     issueEvent,
@@ -253,6 +312,11 @@ export const trackerRelations = defineRelationsPart(
         to: r.workflowState.teamId,
       }),
       issues: r.many.issue({ from: r.team.id, to: r.issue.teamId }),
+      cycles: r.many.cycle({ from: r.team.id, to: r.cycle.teamId }),
+    },
+    cycle: {
+      team: r.one.team({ from: r.cycle.teamId, to: r.team.id }),
+      issues: r.many.issue({ from: r.cycle.id, to: r.issue.cycleId }),
     },
     workflowState: {
       team: r.one.team({ from: r.workflowState.teamId, to: r.team.id }),
@@ -263,6 +327,7 @@ export const trackerRelations = defineRelationsPart(
         from: r.issue.stateId,
         to: r.workflowState.id,
       }),
+      cycle: r.one.cycle({ from: r.issue.cycleId, to: r.cycle.id }),
       assignee: r.one.user({ from: r.issue.assigneeId, to: r.user.id }),
       creator: r.one.user({ from: r.issue.creatorId, to: r.user.id }),
       parent: r.one.issue({

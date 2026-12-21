@@ -3,6 +3,7 @@ import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { startScheduledJobs } from "@track0/api/jobs";
 import { appRouter } from "@track0/api/routers/index";
 import type { Server } from "bun";
 import { Hono } from "hono";
@@ -12,8 +13,8 @@ import { logger } from "hono/logger";
 import { createContext } from "./context";
 import { ENV } from "./env.server";
 import type { SocketData } from "./realtime";
-import { upgradeToWebSocket, websocket } from "./realtime";
-import { auth } from "./services";
+import { publish, upgradeToWebSocket, websocket } from "./realtime";
+import { auth, db } from "./services";
 
 const app = new Hono();
 
@@ -76,6 +77,12 @@ app.use("/*", async (c, next) => {
 });
 
 app.get("/", (c) => c.text("OK"));
+
+// Cycle rollover and planning run on a timer inside the server process.
+// `bun --hot` re-runs this module on each edit, so stop the old timer first.
+const jobsHolder = globalThis as { stopTrack0Jobs?: () => void };
+jobsHolder.stopTrack0Jobs?.();
+jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish);
 
 export default {
   fetch(request: Request, server: Server<SocketData>) {
