@@ -79,6 +79,7 @@ export default function ApiKeysPage() {
     onError: (error) => toast.error(error.message),
   });
   const docsUrl = `${getServerUrl()}/api/v1`;
+  const mcpUrl = `${getServerUrl()}/mcp`;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -116,6 +117,20 @@ export default function ApiKeysPage() {
             <ExternalLinkIcon />
             API reference
           </a>
+        </section>
+
+        <section className="grid gap-2 text-sm">
+          <h2 className="text-sm font-medium">Connect an AI agent (MCP)</h2>
+          <p className="text-muted-foreground text-xs">
+            track0 runs an MCP server at <code>{mcpUrl}</code>. Give an AI
+            client a key and it can list, search, create and update issues,
+            comment and read its inbox. Use a key from Settings → Agents so its
+            work shows under the agent's name. For Claude Code:
+          </p>
+          <pre className="bg-muted overflow-x-auto p-3 text-xs">
+            {`claude mcp add --transport http track0 ${mcpUrl} \
+  --header "Authorization: Bearer t0_…"`}
+          </pre>
         </section>
 
         <form className="grid gap-2" onSubmit={onSubmit}>
