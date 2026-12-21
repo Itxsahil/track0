@@ -22,6 +22,7 @@ import {
 import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
+import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
 import { useTeamCycles } from "@/lib/cycles";
 import {
   useArchiveIssue,
@@ -29,6 +30,7 @@ import {
   useUpdateIssue,
 } from "@/lib/issue-mutations";
 import { bySortOrder } from "@/lib/issue-order";
+import { useProject } from "@/lib/projects";
 import type { Issue } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
@@ -224,6 +226,26 @@ function Property({
   );
 }
 
+/** The milestone row, shown when the issue's project has milestones. */
+function MilestoneProperty({ issue }: { issue: Issue }) {
+  const update = useUpdateIssue();
+  const project = useProject(issue.projectId);
+  if (!project.data?.milestones.length) {
+    return null;
+  }
+  return (
+    <Property label="Milestone">
+      <MilestonePicker
+        milestoneId={issue.milestoneId}
+        onChange={(milestoneId) =>
+          update.mutate({ input: { issueId: issue.id, milestoneId } })
+        }
+        projectId={issue.projectId}
+      />
+    </Property>
+  );
+}
+
 /** The cycle row, hidden for teams that don't use cycles. */
 function CycleProperty({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
@@ -300,6 +322,17 @@ function Properties({ issue }: { issue: Issue }) {
           teamId={issue.teamId}
         />
       </Property>
+      <Property label="Project">
+        <ProjectPicker
+          look="full"
+          onChange={(projectId) =>
+            update.mutate({ input: { issueId: issue.id, projectId } })
+          }
+          projectId={issue.projectId}
+          teamId={issue.teamId}
+        />
+      </Property>
+      {issue.projectId ? <MilestoneProperty issue={issue} /> : null}
       <CycleProperty issue={issue} />
       <Property label="Due date">
         <Input

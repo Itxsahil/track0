@@ -6,6 +6,6 @@ export default defineConfig({
   outDir: "./dist",
   clean: true,
   deps: {
-    alwaysBundle: [/@track0\/.*/],
+    alwaysBundle: [/@track0\/.*/u],
   },
 });

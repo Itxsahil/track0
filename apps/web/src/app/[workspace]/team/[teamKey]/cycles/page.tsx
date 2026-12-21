@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { CycleDialog, CycleSettingsDialog } from "@/components/cycle-dialogs";
-import { CycleProgressBar } from "@/components/cycle-progress";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
+import { ProgressBar } from "@/components/progress-bar";
 import { TeamTabs } from "@/components/team-tabs";
 import { cycleDates, cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
 import type { Cycle } from "@/lib/types";
@@ -44,7 +44,7 @@ function CycleRow({ cycle, href }: { cycle: Cycle; href: string }) {
         </span>
       </span>
       <span className="text-muted-foreground text-xs">{statusNote(cycle)}</span>
-      <CycleProgressBar cycle={cycle} />
+      <ProgressBar counts={cycle} />
     </Link>
   );
 }
