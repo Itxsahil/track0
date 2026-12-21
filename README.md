@@ -123,6 +123,17 @@ curl -X POST http://localhost:3000/api/v1/issues/create \
 
 Workspace owners and admins can add AI agents and bots under Settings → Agents. An agent is a workspace member with no login: assign it issues like anyone else, then give it an API key from the same page. With that key it reads its inbox (`notifications/list`), comments and updates issues through the public API, and its work shows under its own name. Agents get no email. Removing an agent revokes its keys and unassigns its issues; its past comments and history stay.
 
+### MCP server
+
+The API server also runs an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP), so AI clients can work in track0. It takes the same API keys as the public API; use an agent's key so the work shows under the agent's name. With Claude Code:
+
+```bash
+claude mcp add --transport http track0 http://localhost:3000/mcp \
+  --header "Authorization: Bearer t0_…"
+```
+
+Tools: `whoami`, `list_issues`, `search_issues`, `get_issue`, `create_issue`, `update_issue`, `add_comment`, `list_notifications` and `mark_notifications_read`. They take what an agent knows, such as identifiers (`ENG-12`), team keys, state names and people's names or "me", and each call goes through the same permission checks as the app. The server keeps no sessions: every request carries its key.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.

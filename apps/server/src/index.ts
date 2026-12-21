@@ -1,6 +1,7 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { startScheduledJobs } from "@track0/api/jobs";
+import { handleMcpRequest, MCP_PATH } from "@track0/api/mcp";
 import {
   createPublicApiHandler,
   PUBLIC_API_PREFIX,
@@ -45,6 +46,11 @@ export const rpcHandler = new RPCHandler(appRouter, {
     }),
   ],
 });
+
+// The MCP server, for AI agents. Like the public API, it takes API keys only.
+app.all(MCP_PATH, (c) =>
+  handleMcpRequest(c.req.raw, { db, publish, github: githubSettings })
+);
 
 // The public API signs requests in with API keys only (see publicApiContext).
 app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
