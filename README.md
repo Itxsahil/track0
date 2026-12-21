@@ -68,6 +68,28 @@ Without `SMTP_URL`, invitation links are printed in the server log instead, and 
 
 Each person's Inbox collects what happened on issues they follow: they're assigned, someone comments, the status changes, or the issue is marked urgent. People follow issues they created, are assigned to or commented on, and anyone can subscribe or unsubscribe on the issue page. Notifications are made from `issue_event` by a job that runs every few seconds. With email set up, unread notifications also go out as a daily digest (or hourly, or off, chosen in the Inbox).
 
+### GitHub
+
+With a GitHub App connected, a pull request whose branch (like `eng-142-fix-login`) or title names an issue is linked to that issue, and merging it moves the issue to Done. Each self-hosted instance registers its own app, once:
+
+1. On GitHub, go to **Settings → Developer settings → GitHub Apps → New GitHub App** (under your organization's settings to own it there).
+2. **Homepage URL**: your track0 web address.
+3. **Callback URL**: `<BETTER_AUTH_URL>/api/github/setup`, and tick **Request user authorization (OAuth) during installation**. track0 uses that sign-in to check that the person connecting can see the installation.
+4. **Webhook**: active, URL `<BETTER_AUTH_URL>/api/github/webhook`, and a secret (for example from `openssl rand -hex 32`).
+5. **Permissions**: Repository → **Pull requests: Read-only**. Under **Subscribe to events**, tick **Pull request**.
+6. Create the app, then generate a client secret on its page.
+
+Put the values in `apps/server/.env`:
+
+```bash
+GITHUB_APP_SLUG=your-app-name        # from https://github.com/apps/<slug>
+GITHUB_APP_CLIENT_ID=Iv1.…
+GITHUB_APP_CLIENT_SECRET=…
+GITHUB_WEBHOOK_SECRET=…              # the webhook secret from step 4
+```
+
+Then a workspace owner or admin connects GitHub from **Integrations** in the sidebar. GitHub has to reach the server over HTTPS to deliver webhooks; in development, use a tunnel.
+
 ### Cycles
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.

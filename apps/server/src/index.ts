@@ -12,6 +12,7 @@ import { logger } from "hono/logger";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
+import { mountGitHubRoutes } from "./github";
 import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
 import { auth, db, mailer } from "./services";
@@ -30,6 +31,8 @@ app.use(
 );
 
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
+
+mountGitHubRoutes(app);
 
 export const apiHandler = new OpenAPIHandler(appRouter, {
   plugins: [

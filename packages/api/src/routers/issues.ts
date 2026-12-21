@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { protectedProcedure, requireWorkspaceMember } from "../index";
+import { listIssuePullRequests } from "../services/github";
 import {
   createIssue,
   getIssueById,
@@ -196,6 +197,14 @@ export const issuesRouter = {
       });
       return result;
     }),
+
+  /** Pull requests linked from GitHub. */
+  pullRequests: protectedProcedure
+    .input(z.object({ workspaceId, issueId }))
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) =>
+      listIssuePullRequests(context.db, input.workspaceId, input.issueId)
+    ),
 
   relations: protectedProcedure
     .input(z.object({ workspaceId, issueId }))

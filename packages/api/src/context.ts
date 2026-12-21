@@ -2,9 +2,15 @@ import type { Session } from "@track0/auth";
 import type { Database } from "@track0/db";
 
 import type { Publish } from "./realtime";
+import type { GitHubConfig } from "./services/github";
 
 export interface Context {
   db: Database;
+  /**
+   * GitHub App settings and the secret that signs install links. Missing
+   * when the server has no GitHub App set up.
+   */
+  github?: GitHubConfig & { stateSecret: string };
   /** Tells open tabs in a workspace that something changed. */
   publish: Publish;
   session: Session | null;
