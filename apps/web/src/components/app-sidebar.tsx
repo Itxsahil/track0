@@ -20,6 +20,7 @@ import {
   LayersIcon,
   LockIcon,
   PenSquareIcon,
+  PlugIcon,
   PlusIcon,
   SearchIcon,
   TagIcon,
@@ -272,6 +273,12 @@ export function AppSidebar() {
           icon={<TagIcon className="size-4" />}
         >
           Labels
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/integrations`}
+          icon={<PlugIcon className="size-4" />}
+        >
+          Integrations
         </NavLink>
       </nav>
 

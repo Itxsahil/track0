@@ -3,6 +3,7 @@ import type { RouterClient } from "@orpc/server";
 import { publicProcedure } from "../index";
 import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
+import { integrationsRouter } from "./integrations";
 import { issuesRouter } from "./issues";
 import { labelsRouter } from "./labels";
 import { notificationsRouter } from "./notifications";
@@ -22,6 +23,7 @@ export const appRouter = {
   projects: projectsRouter,
   notifications: notificationsRouter,
   views: viewsRouter,
+  integrations: integrationsRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;
