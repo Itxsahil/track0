@@ -1,9 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { member } from "@track0/db/schema/auth";
-import { notification } from "@track0/db/schema/tracker";
+import { issueEvent, notification } from "@track0/db/schema/tracker";
 import { createMailer, createMemoryMailer } from "@track0/email";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { runNotificationJob } from "../src/jobs";
 import { appRouter } from "../src/routers/index";
@@ -213,6 +213,42 @@ describe("notifications", () => {
     await rolloverDueCycles(db, new Date("2027-01-12T00:00:00Z"));
     await processIssueEvents(db);
     expect(await inboxFor(created.id)).toEqual([]);
+  });
+
+  test("an event that can't be processed is skipped, not retried forever", async () => {
+    const { alice, carol, workspace, team } = await setup();
+    const broken = await createIssue(db, {
+      workspaceId: workspace.id,
+      teamId: team.id,
+      actorId: alice.id,
+      title: "Assigned to someone who is gone",
+    });
+    await processIssueEvents(db);
+    // As if the assignee's account was deleted before the job ran:
+    // subscribing them breaks a foreign key.
+    await db.insert(issueEvent).values({
+      workspaceId: workspace.id,
+      issueId: broken.id,
+      actorId: alice.id,
+      type: "created",
+      data: { assigneeId: "deleted-user" },
+    });
+    const fine = await createIssue(db, {
+      workspaceId: workspace.id,
+      teamId: team.id,
+      actorId: alice.id,
+      title: "Fix login",
+      assigneeId: carol.id,
+    });
+    await processIssueEvents(db);
+    expect(await inboxFor(fine.id)).toEqual([
+      { userId: carol.id, type: "assigned" },
+    ]);
+    const waiting = await db
+      .select({ id: issueEvent.id })
+      .from(issueEvent)
+      .where(isNull(issueEvent.processedAt));
+    expect(waiting).toEqual([]);
   });
 
   test("the inbox is personal: counts, marking read and isolation", async () => {
