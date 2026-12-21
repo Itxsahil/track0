@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@track0/db";
 import { user } from "@track0/db/schema/auth";
-import { comment, issue } from "@track0/db/schema/tracker";
+import { comment, issue, issueEvent } from "@track0/db/schema/tracker";
 import { and, asc, eq } from "drizzle-orm";
 
 import { notFound } from "./errors";
@@ -52,29 +52,44 @@ export interface CreateCommentInput {
 }
 
 export async function createComment(db: Database, input: CreateCommentInput) {
-  const [parent] = await db
-    .select({ id: issue.id })
-    .from(issue)
-    .where(
-      and(eq(issue.id, input.issueId), eq(issue.workspaceId, input.workspaceId))
-    )
-    .limit(1);
-  if (!parent) {
-    throw notFound("Issue");
-  }
-  const [created] = await db
-    .insert(comment)
-    .values({
+  const id = await db.transaction(async (tx) => {
+    const [parent] = await tx
+      .select({ id: issue.id })
+      .from(issue)
+      .where(
+        and(
+          eq(issue.id, input.issueId),
+          eq(issue.workspaceId, input.workspaceId)
+        )
+      )
+      .limit(1);
+    if (!parent) {
+      throw notFound("Issue");
+    }
+    const [created] = await tx
+      .insert(comment)
+      .values({
+        workspaceId: input.workspaceId,
+        issueId: input.issueId,
+        authorId: input.authorId,
+        body: input.body,
+      })
+      .returning({ id: comment.id });
+    if (!created) {
+      throw new Error("Comment insert returned no row");
+    }
+    // Notifications read issue_event; the activity feed shows the comment
+    // itself and skips this event.
+    await tx.insert(issueEvent).values({
       workspaceId: input.workspaceId,
       issueId: input.issueId,
-      authorId: input.authorId,
-      body: input.body,
-    })
-    .returning({ id: comment.id });
-  if (!created) {
-    throw new Error("Comment insert returned no row");
-  }
-  return getComment(db, input.workspaceId, created.id);
+      actorId: input.authorId,
+      type: "commented",
+      data: { commentId: created.id },
+    });
+    return created.id;
+  });
+  return getComment(db, input.workspaceId, id);
 }
 
 export interface ChangeCommentInput {

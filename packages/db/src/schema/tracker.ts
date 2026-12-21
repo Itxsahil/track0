@@ -370,9 +370,97 @@ export const issueEvent = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /** Set once notifications for this event have been created. */
+    processedAt: timestamp("processed_at", { withTimezone: true }),
   },
-  (table) => [index("issue_event_issue_idx").on(table.issueId, table.createdAt)]
+  (table) => [
+    index("issue_event_issue_idx").on(table.issueId, table.createdAt),
+    index("issue_event_unprocessed_idx")
+      .on(table.createdAt)
+      .where(sql`${table.processedAt} is null`),
+  ]
 );
+
+/**
+ * People who hear about changes to an issue. Creators, assignees and
+ * commenters are subscribed automatically; anyone can opt in or out.
+ */
+export const issueSubscriber = pgTable(
+  "issue_subscriber",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** False when the person unsubscribed; keeps auto-subscribe from re-adding them. */
+    subscribed: boolean("subscribed").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issueId, table.userId] }),
+    index("issue_subscriber_user_idx").on(table.userId),
+  ]
+);
+
+/** One item in someone's inbox, made from an issue_event. */
+export const notification = pgTable(
+  "notification",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Who the notification is for. */
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").references(() => issueEvent.id, {
+      onDelete: "cascade",
+    }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** Such as "assigned", "comment" or "state_changed". */
+    type: text("type").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().default({}).notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    /** Set when the notification went out in an email digest. */
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("notification_user_event_unique").on(table.userId, table.eventId),
+    index("notification_inbox_idx").on(
+      table.userId,
+      table.workspaceId,
+      table.createdAt
+    ),
+    index("notification_digest_idx")
+      .on(table.userId, table.createdAt)
+      .where(sql`${table.readAt} is null and ${table.emailedAt} is null`),
+  ]
+);
+
+/** How often someone gets an email digest of unread notifications. */
+export const emailDigest = pgEnum("email_digest", ["off", "hourly", "daily"]);
+
+export const notificationSetting = pgTable("notification_setting", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  emailDigest: emailDigest("email_digest").default("daily").notNull(),
+  lastDigestAt: timestamp("last_digest_at", { withTimezone: true }),
+  ...timestamps,
+});
 
 export const trackerRelations = defineRelationsPart(
   {
@@ -388,6 +476,8 @@ export const trackerRelations = defineRelationsPart(
     issue,
     issueLabel,
     issueEvent,
+    issueSubscriber,
+    notification,
     comment,
   },
   (r) => ({

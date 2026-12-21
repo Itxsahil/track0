@@ -51,9 +51,24 @@ The API is running at [http://localhost:3000](http://localhost:3000).
 
 Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
 
-Workspaces are Better Auth organizations, with members, roles and invitations. Until track0 can send email, invitation links are printed in the server log.
+Workspaces are Better Auth organizations, with members, roles and invitations.
 
-### Cycles and background jobs
+### Email
+
+track0 sends invitation emails and notification digests through any SMTP server: your own, or a provider's SMTP relay. Set these in `apps/server/.env`:
+
+```bash
+SMTP_URL=smtps://user:password@smtp.example.com:465
+EMAIL_FROM="track0 <no-reply@example.com>"
+```
+
+Without `SMTP_URL`, invitation links are printed in the server log instead, and digests are skipped.
+
+### Notifications
+
+Each person's Inbox collects what happened on issues they follow: they're assigned, someone comments, the status changes, or the issue is marked urgent. People follow issues they created, are assigned to or commented on, and anyone can subscribe or unsubscribe on the issue page. Notifications are made from `issue_event` by a job that runs every few seconds. With email set up, unread notifications also go out as a daily digest (or hourly, or off, chosen in the Inbox).
+
+### Cycles
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.
 
