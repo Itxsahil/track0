@@ -630,6 +630,66 @@ export const issuePullRequest = pgTable(
   ]
 );
 
+export const importSource = pgEnum("import_source", ["linear", "jira"]);
+export const importStatus = pgEnum("import_status", [
+  "running",
+  "completed",
+  "failed",
+]);
+
+/** One run of an importer, with progress the import page shows. */
+export const importJob = pgTable(
+  "import_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** The track0 team the issues go into. */
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    source: importSource("source").notNull(),
+    /** Where they came from, such as the Linear team key or Jira project. */
+    sourceName: text("source_name").notNull(),
+    status: importStatus("status").default("running").notNull(),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    importedCount: integer("imported_count").default(0).notNull(),
+    /** Issues seen before, from an earlier run, and left alone. */
+    skippedCount: integer("skipped_count").default(0).notNull(),
+    error: text("error"),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index("import_job_workspace_idx").on(table.workspaceId)]
+);
+
+/** Which source issue became which track0 issue, so reruns skip them. */
+export const importedIssue = pgTable(
+  "imported_issue",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    source: importSource("source").notNull(),
+    externalId: text("external_id").notNull(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.source, table.externalId],
+    }),
+    index("imported_issue_issue_idx").on(table.issueId),
+  ]
+);
+
 export const trackerRelations = defineRelationsPart(
   {
     organization,
