@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
 import { cn } from "@track0/ui/lib/utils";
-import { CircleUserIcon, RefreshCwIcon, TagIcon } from "lucide-react";
+import { BotIcon, CircleUserIcon, RefreshCwIcon, TagIcon } from "lucide-react";
 import { cycleDates, cycleTitle, useTeamCycles } from "@/lib/cycles";
 import {
   Avatar,
@@ -190,6 +190,12 @@ export function AssigneePicker({
               <DropdownMenuRadioItem key={member.id} value={member.id}>
                 <Avatar image={member.image} name={member.name} />
                 {member.name}
+                {member.isAgent ? (
+                  <span className="text-muted-foreground ml-auto flex items-center gap-1 text-[10px]">
+                    <BotIcon className="size-3" />
+                    Agent
+                  </span>
+                ) : null}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

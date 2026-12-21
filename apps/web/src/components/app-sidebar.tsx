@@ -13,6 +13,7 @@ import {
 } from "@track0/ui/components/dropdown-menu";
 import { cn } from "@track0/ui/lib/utils";
 import {
+  BotIcon,
   BoxIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
@@ -287,6 +288,12 @@ export function AppSidebar() {
           icon={<DownloadIcon className="size-4" />}
         >
           Import
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/agents`}
+          icon={<BotIcon className="size-4" />}
+        >
+          Agents
         </NavLink>
         <NavLink
           href={`${base}/settings/api-keys`}

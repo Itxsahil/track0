@@ -1,6 +1,7 @@
 import type { Database } from "@track0/db";
 import { member, organization, user } from "@track0/db/schema/auth";
 import {
+  agent,
   issue,
   issueEvent,
   issueSubscriber,
@@ -466,7 +467,9 @@ function usersWaitingForDigest(db: Executor, before: Date) {
         isNull(notification.readAt),
         isNull(notification.emailedAt),
         lt(notification.createdAt, before),
-        sql`coalesce(${notificationSetting.emailDigest}, 'daily') <> 'off'`
+        sql`coalesce(${notificationSetting.emailDigest}, 'daily') <> 'off'`,
+        // Agents can't receive email, even if one turns its digest on.
+        sql`not exists (select 1 from ${agent} where ${agent.userId} = ${notification.userId})`
       )
     );
 }
