@@ -184,45 +184,49 @@ async function labelIdsFor(
   context: ImportContext,
   names: string[]
 ): Promise<string[]> {
-  const ids: string[] = [];
+  // One entry per label, case ignored, in the order the source lists them.
+  const wanted = new Map<string, string>();
   for (const raw of names) {
     const name = raw.trim().slice(0, 50);
-    if (!name) {
-      continue;
-    }
     const key = name.toLowerCase();
-    let id = context.labels.get(key);
-    if (!id) {
-      // New labels go on the team, so they don't crowd other teams' pickers.
-      const [created] = await tx
-        .insert(label)
-        .values({
+    if (name && !wanted.has(key)) {
+      wanted.set(key, name);
+    }
+  }
+  const missing = [...wanted]
+    .filter(([key]) => !context.labels.has(key))
+    .map(([, name]) => name);
+  if (missing.length > 0) {
+    // New labels go on the team, so they don't crowd other teams' pickers.
+    await tx
+      .insert(label)
+      .values(
+        missing.map((name) => ({
           workspaceId: context.workspaceId,
           teamId: context.teamId,
           name,
           color: LABEL_COLOR,
-        })
-        .onConflictDoNothing()
-        .returning({ id: label.id });
-      id = created?.id;
-      if (!id) {
-        const [found] = await tx
-          .select({ id: label.id })
-          .from(label)
-          .where(
-            and(
-              eq(label.workspaceId, context.workspaceId),
-              eq(label.teamId, context.teamId),
-              eq(label.name, name)
-            )
-          )
-          .limit(1);
-        id = found?.id;
-      }
-      if (id) {
-        context.labels.set(key, id);
-      }
+        }))
+      )
+      .onConflictDoNothing();
+    // Read them back, including any another import created meanwhile.
+    const rows = await tx
+      .select({ id: label.id, name: label.name })
+      .from(label)
+      .where(
+        and(
+          eq(label.workspaceId, context.workspaceId),
+          eq(label.teamId, context.teamId),
+          inArray(label.name, missing)
+        )
+      );
+    for (const row of rows) {
+      context.labels.set(row.name.toLowerCase(), row.id);
     }
+  }
+  const ids: string[] = [];
+  for (const key of wanted.keys()) {
+    const id = context.labels.get(key);
     if (id && !ids.includes(id)) {
       ids.push(id);
     }
