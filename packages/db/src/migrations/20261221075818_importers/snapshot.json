@@ -3,51 +3,33 @@
   "version": "10",
   "dialect": "postgres",
   "id": "492e3e89-ccc5-44b5-bcf5-2f0aa0b374a3",
-  "prevIds": [
-    "8ca93793-5dc4-42cf-ad3a-a66dc72bd68f"
-  ],
+  "prevIds": ["8ca93793-5dc4-42cf-ad3a-a66dc72bd68f"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "import_source"
-      ],
+      "statementTarget": ["enum", "public", "import_source"],
       "writes": [
         "s|enum|public.import_source",
         "n|enum|public.import_source",
         "e|enum|public.import_source",
         "n|type|public.import_source"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "import_status"
-      ],
+      "statementTarget": ["enum", "public", "import_status"],
       "writes": [
         "s|enum|public.import_status",
         "n|enum|public.import_status",
         "e|enum|public.import_status",
         "n|type|public.import_status"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "import_job"
-      ],
+      "statementTarget": ["table", "public", "import_job"],
       "writes": [
         "s|tbl|public.import_job",
         "n|tbl|public.import_job",
@@ -64,11 +46,7 @@
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "imported_issue"
-      ],
+      "statementTarget": ["table", "public", "imported_issue"],
       "writes": [
         "s|tbl|public.imported_issue",
         "n|tbl|public.imported_issue",
@@ -77,10 +55,7 @@
         "n|type|public.imported_issue",
         "n|rel|public.imported_issue_pkey"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.import_source"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.import_source"]
     },
     {
       "statementType": "create_index",
@@ -124,11 +99,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "import_job"
-      ],
+      "statementTarget": ["table", "public", "import_job"],
       "writes": [
         "s|fk|public.import_job.import_job_workspace_id_organization_id_fkey",
         "n|fk|public.import_job.import_job_workspace_id_organization_id_fkey",
@@ -147,11 +118,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "import_job"
-      ],
+      "statementTarget": ["table", "public", "import_job"],
       "writes": [
         "s|fk|public.import_job.import_job_team_id_team_id_fkey",
         "n|fk|public.import_job.import_job_team_id_team_id_fkey",
@@ -170,11 +137,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "import_job"
-      ],
+      "statementTarget": ["table", "public", "import_job"],
       "writes": [
         "s|fk|public.import_job.import_job_created_by_id_user_id_fkey",
         "n|fk|public.import_job.import_job_created_by_id_user_id_fkey",
@@ -193,11 +156,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "imported_issue"
-      ],
+      "statementTarget": ["table", "public", "imported_issue"],
       "writes": [
         "s|fk|public.imported_issue.imported_issue_workspace_id_organization_id_fkey",
         "n|fk|public.imported_issue.imported_issue_workspace_id_organization_id_fkey",
@@ -216,11 +175,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "imported_issue"
-      ],
+      "statementTarget": ["table", "public", "imported_issue"],
       "writes": [
         "s|fk|public.imported_issue.imported_issue_issue_id_issue_id_fkey",
         "n|fk|public.imported_issue.imported_issue_issue_id_issue_id_fkey",
@@ -262,10 +217,7 @@
       "row": {
         "schema": "public",
         "name": "import_source",
-        "values": [
-          "linear",
-          "jira"
-        ],
+        "values": ["linear", "jira"],
         "entityType": "enums"
       }
     },
@@ -274,11 +226,7 @@
       "row": {
         "schema": "public",
         "name": "import_status",
-        "values": [
-          "running",
-          "completed",
-          "failed"
-        ],
+        "values": ["running", "completed", "failed"],
         "entityType": "enums"
       }
     },
@@ -623,14 +571,10 @@
         "table": "import_job",
         "name": "import_job_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -643,14 +587,10 @@
         "table": "import_job",
         "name": "import_job_team_id_team_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "team_id"
-        ],
+        "columns": ["team_id"],
         "schemaTo": "public",
         "tableTo": "team",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -663,14 +603,10 @@
         "table": "import_job",
         "name": "import_job_created_by_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "created_by_id"
-        ],
+        "columns": ["created_by_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -683,14 +619,10 @@
         "table": "imported_issue",
         "name": "imported_issue_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -703,14 +635,10 @@
         "table": "imported_issue",
         "name": "imported_issue_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -722,11 +650,7 @@
         "schema": "public",
         "table": "imported_issue",
         "name": "imported_issue_pkey",
-        "columns": [
-          "workspace_id",
-          "source",
-          "external_id"
-        ],
+        "columns": ["workspace_id", "source", "external_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -737,9 +661,7 @@
         "schema": "public",
         "table": "import_job",
         "name": "import_job_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
