@@ -1,0 +1,670 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "492e3e89-ccc5-44b5-bcf5-2f0aa0b374a3",
+  "prevIds": ["8ca93793-5dc4-42cf-ad3a-a66dc72bd68f"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "import_source"],
+      "writes": [
+        "s|enum|public.import_source",
+        "n|enum|public.import_source",
+        "e|enum|public.import_source",
+        "n|type|public.import_source"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "import_status"],
+      "writes": [
+        "s|enum|public.import_status",
+        "n|enum|public.import_status",
+        "e|enum|public.import_status",
+        "n|type|public.import_status"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "import_job"],
+      "writes": [
+        "s|tbl|public.import_job",
+        "n|tbl|public.import_job",
+        "e|tbl|public.import_job",
+        "n|rel|public.import_job",
+        "n|type|public.import_job",
+        "n|rel|public.import_job_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.import_source",
+        "n|enum|public.import_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "imported_issue"],
+      "writes": [
+        "s|tbl|public.imported_issue",
+        "n|tbl|public.imported_issue",
+        "e|tbl|public.imported_issue",
+        "n|rel|public.imported_issue",
+        "n|type|public.imported_issue",
+        "n|rel|public.imported_issue_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.import_source"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "import_job",
+        "import_job_workspace_idx"
+      ],
+      "writes": [
+        "s|idx|public.import_job_workspace_idx",
+        "n|idx|public.import_job_workspace_idx",
+        "e|idx|public.import_job_workspace_idx",
+        "n|rel|public.import_job_workspace_idx"
+      ],
+      "reads": [
+        "n|tbl|public.import_job",
+        "n|sch|public",
+        "n|col|public.import_job.workspace_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "imported_issue",
+        "imported_issue_issue_idx"
+      ],
+      "writes": [
+        "s|idx|public.imported_issue_issue_idx",
+        "n|idx|public.imported_issue_issue_idx",
+        "e|idx|public.imported_issue_issue_idx",
+        "n|rel|public.imported_issue_issue_idx"
+      ],
+      "reads": [
+        "n|tbl|public.imported_issue",
+        "n|sch|public",
+        "n|col|public.imported_issue.issue_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "import_job"],
+      "writes": [
+        "s|fk|public.import_job.import_job_workspace_id_organization_id_fkey",
+        "n|fk|public.import_job.import_job_workspace_id_organization_id_fkey",
+        "e|fk|public.import_job.import_job_workspace_id_organization_id_fkey",
+        "n|con|public.import_job.import_job_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.import_job",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.import_job.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "import_job"],
+      "writes": [
+        "s|fk|public.import_job.import_job_team_id_team_id_fkey",
+        "n|fk|public.import_job.import_job_team_id_team_id_fkey",
+        "e|fk|public.import_job.import_job_team_id_team_id_fkey",
+        "n|con|public.import_job.import_job_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.import_job",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.import_job.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "import_job"],
+      "writes": [
+        "s|fk|public.import_job.import_job_created_by_id_user_id_fkey",
+        "n|fk|public.import_job.import_job_created_by_id_user_id_fkey",
+        "e|fk|public.import_job.import_job_created_by_id_user_id_fkey",
+        "n|con|public.import_job.import_job_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.import_job",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.import_job.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "imported_issue"],
+      "writes": [
+        "s|fk|public.imported_issue.imported_issue_workspace_id_organization_id_fkey",
+        "n|fk|public.imported_issue.imported_issue_workspace_id_organization_id_fkey",
+        "e|fk|public.imported_issue.imported_issue_workspace_id_organization_id_fkey",
+        "n|con|public.imported_issue.imported_issue_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.imported_issue",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.imported_issue.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "imported_issue"],
+      "writes": [
+        "s|fk|public.imported_issue.imported_issue_issue_id_issue_id_fkey",
+        "n|fk|public.imported_issue.imported_issue_issue_id_issue_id_fkey",
+        "e|fk|public.imported_issue.imported_issue_issue_id_issue_id_fkey",
+        "n|con|public.imported_issue.imported_issue_issue_id_issue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.imported_issue",
+        "n|sch|public",
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.imported_issue.issue_id",
+        "n|col|public.issue.id",
+        "e|uniqueness|public.issue.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "import_job",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "imported_issue",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "import_source",
+        "values": ["linear", "jira"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "import_status",
+        "values": ["running", "completed", "failed"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "team_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "source",
+        "type": "import_source",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "source_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "status",
+        "type": "import_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'running'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "imported_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "skipped_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "finished_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "source",
+        "type": "import_source",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "external_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_workspace_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "imported_issue_issue_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_team_id_team_id_fkey",
+        "nameExplicit": false,
+        "columns": ["team_id"],
+        "schemaTo": "public",
+        "tableTo": "team",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "imported_issue_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "imported_issue_issue_id_issue_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issue",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "imported_issue",
+        "name": "imported_issue_pkey",
+        "columns": ["workspace_id", "source", "external_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "import_job",
+        "name": "import_job_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

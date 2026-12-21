@@ -90,6 +90,10 @@ GITHUB_WEBHOOK_SECRET=…              # the webhook secret from step 4
 
 Then a workspace owner or admin connects GitHub from **Integrations** in the sidebar. GitHub has to reach the server over HTTPS to deliver webhooks; in development, use a tunnel.
 
+### Importing from Linear or Jira
+
+Workspace owners and admins can copy a Linear team or a Jira Cloud project into a track0 team from **Import** in the sidebar: status, priority, assignee (matched by email), labels, due date, sub-issues and comments. Linear needs a personal API key; Jira needs your email and an API token. Keys are used for that run only and never stored. Imported issues get new track0 numbers, and their history notes the original identifier. Running an import again only adds issues that weren't copied before.
+
 ### Cycles
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.

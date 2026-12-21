@@ -66,6 +66,40 @@ function describeRelationChange(event: IssueActivity): string {
     : `removed a link that marked it ${phrase}`;
 }
 
+/** Events whose sentence needs no names looked up. */
+function describeSimpleEvent(event: IssueActivity): string {
+  const { to } = event.data;
+  switch (event.type) {
+    case "created":
+      return "created the issue";
+    case "priority_changed":
+      return `set priority to ${priorityLabel(Number(to))}`;
+    case "title_changed":
+      return `renamed it to "${String(to)}"`;
+    case "description_changed":
+      return "edited the description";
+    case "due_date_changed":
+      return to ? `set the due date to ${String(to)}` : "removed the due date";
+    case "parent_changed":
+      return to ? "made it a sub-issue" : "removed its parent issue";
+    case "milestone_changed":
+      return to ? "changed its milestone" : "removed its milestone";
+    case "imported":
+      return `imported it from ${event.data.source === "jira" ? "Jira" : "Linear"} (${String(event.data.identifier)})`;
+    case "pull_request_linked":
+      return `linked pull request ${String(event.data.repository)}#${String(event.data.number)}`;
+    case "relation_added":
+    case "relation_removed":
+      return describeRelationChange(event);
+    case "archived":
+      return "archived the issue";
+    case "unarchived":
+      return "restored the issue";
+    default:
+      return event.type.replaceAll("_", " ");
+  }
+}
+
 /** Turns a stored event into a sentence, using names instead of ids. */
 function useDescribeEvent(issue: Issue) {
   const { members, labels } = useWorkspace();
@@ -96,24 +130,10 @@ function useDescribeEvent(issue: Issue) {
   return (event: IssueActivity): string => {
     const { from, to } = event.data;
     switch (event.type) {
-      case "created":
-        return "created the issue";
       case "state_changed":
         return `changed status from ${stateName(from)} to ${stateName(to)}`;
-      case "priority_changed":
-        return `set priority to ${priorityLabel(Number(to))}`;
       case "assignee_changed":
         return to ? `assigned it to ${memberName(to)}` : "removed the assignee";
-      case "title_changed":
-        return `renamed it to "${String(to)}"`;
-      case "description_changed":
-        return "edited the description";
-      case "due_date_changed":
-        return to
-          ? `set the due date to ${String(to)}`
-          : "removed the due date";
-      case "parent_changed":
-        return to ? "made it a sub-issue" : "removed its parent issue";
       case "labels_changed": {
         const added = idList(event.data.added);
         const removed = idList(event.data.removed);
@@ -130,19 +150,8 @@ function useDescribeEvent(issue: Issue) {
         return to
           ? `added it to ${projectName(to)}`
           : `removed it from ${projectName(from)}`;
-      case "pull_request_linked":
-        return `linked pull request ${String(event.data.repository)}#${String(event.data.number)}`;
-      case "relation_added":
-      case "relation_removed":
-        return describeRelationChange(event);
-      case "milestone_changed":
-        return to ? "changed its milestone" : "removed its milestone";
-      case "archived":
-        return "archived the issue";
-      case "unarchived":
-        return "restored the issue";
       default:
-        return event.type.replaceAll("_", " ");
+        return describeSimpleEvent(event);
     }
   };
 }

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "import_job_one_running_idx" ON "import_job" ("workspace_id","source") WHERE "status" = 'running';
