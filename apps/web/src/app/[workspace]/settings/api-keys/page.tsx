@@ -128,7 +128,7 @@ export default function ApiKeysPage() {
             work shows under the agent's name. For Claude Code:
           </p>
           <pre className="bg-muted overflow-x-auto p-3 text-xs">
-            {`claude mcp add --transport http track0 ${mcpUrl} \
+            {`claude mcp add --transport http track0 ${mcpUrl} \\
   --header "Authorization: Bearer t0_…"`}
           </pre>
         </section>
