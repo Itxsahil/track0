@@ -276,7 +276,10 @@ export async function completeGitHubInstallation(
   if (!match) {
     throw badRequest("Your GitHub account can't see that installation");
   }
-  await db
+  // Connecting again from the same workspace refreshes the row. An
+  // installation already linked to another workspace stays there until
+  // that workspace disconnects it.
+  const saved = await db
     .insert(githubInstallation)
     .values({
       workspaceId: state.workspaceId,
@@ -287,11 +290,17 @@ export async function completeGitHubInstallation(
     .onConflictDoUpdate({
       target: githubInstallation.installationId,
       set: {
-        workspaceId: state.workspaceId,
         accountLogin: match.account?.login ?? "unknown",
         connectedById: state.userId,
       },
-    });
+      setWhere: eq(githubInstallation.workspaceId, state.workspaceId),
+    })
+    .returning({ id: githubInstallation.installationId });
+  if (saved.length === 0) {
+    throw badRequest(
+      "This GitHub installation is already connected to another track0 workspace. Disconnect it there first."
+    );
+  }
   const [workspace] = await db
     .select({ slug: organization.slug })
     .from(organization)
@@ -500,10 +509,16 @@ async function handlePullRequest(
       )
       .returning({ issueId: issuePullRequest.issueId });
     if (payload.action === "closed" && pr.merged) {
-      await Promise.all(
-        linked.map((row) =>
-          completeIssue(tx, row.issueId, { repository, number: pr.number })
-        )
+      // One at a time, so each issue gets its own place at the top of Done.
+      await linked.reduce<Promise<void>>(
+        (previous, row) =>
+          previous.then(async () => {
+            await completeIssue(tx, row.issueId, {
+              repository,
+              number: pr.number,
+            });
+          }),
+        Promise.resolve()
       );
     }
     return {

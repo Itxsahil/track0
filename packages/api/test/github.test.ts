@@ -193,6 +193,48 @@ describe("connecting GitHub", () => {
     ]);
   });
 
+  test("an installation another workspace connected stays with it", async () => {
+    const first = await setup();
+    await first.connect();
+    const intruder = await createUser("Intruder");
+    const other = await createWorkspace(intruder.id);
+    const attempt = completeGitHubInstallation(db, {
+      config,
+      secret: SECRET,
+      code: "oauth-code",
+      installationId: INSTALLATION,
+      state: createInstallState(SECRET, {
+        workspaceId: other.id,
+        userId: intruder.id,
+      }),
+      fetch: fakeGitHub([INSTALLATION]),
+    });
+    expect(
+      await attempt.then(
+        () => null,
+        (error: unknown) => error
+      )
+    ).toBeInstanceOf(ORPCError);
+    const rows = await db
+      .select({ workspaceId: githubInstallation.workspaceId })
+      .from(githubInstallation);
+    expect(rows).toEqual([{ workspaceId: first.workspace.id }]);
+
+    // Connecting again from the workspace that owns it still works.
+    const again = await completeGitHubInstallation(db, {
+      config,
+      secret: SECRET,
+      code: "oauth-code",
+      installationId: INSTALLATION,
+      state: createInstallState(SECRET, {
+        workspaceId: first.workspace.id,
+        userId: first.owner.id,
+      }),
+      fetch: fakeGitHub([INSTALLATION]),
+    });
+    expect(again.workspaceId).toBe(first.workspace.id);
+  });
+
   test("refuses installations the user can't see, and non-admins", async () => {
     const { owner, workspace } = await setup();
     await expectORPCError(
