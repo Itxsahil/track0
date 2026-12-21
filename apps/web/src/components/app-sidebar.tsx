@@ -16,6 +16,7 @@ import {
   BoxIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
+  DownloadIcon,
   InboxIcon,
   LayersIcon,
   LockIcon,
@@ -279,6 +280,12 @@ export function AppSidebar() {
           icon={<PlugIcon className="size-4" />}
         >
           Integrations
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/import`}
+          icon={<DownloadIcon className="size-4" />}
+        >
+          Import
         </NavLink>
       </nav>
 
