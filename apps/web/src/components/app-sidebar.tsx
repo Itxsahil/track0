@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import {
   DropdownMenu,
@@ -15,6 +16,7 @@ import {
   BoxIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
+  InboxIcon,
   PenSquareIcon,
   PlusIcon,
   SearchIcon,
@@ -30,14 +32,18 @@ import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { authClient } from "@/lib/auth-client";
 import { Avatar } from "@/lib/issue-meta";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
+import { orpc } from "@/utils/orpc";
 
 function NavLink({
   href,
   icon,
+  badge,
   children,
 }: {
   href: string;
   icon?: React.ReactNode;
+  /** A count shown at the right, such as unread notifications. */
+  badge?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -54,6 +60,11 @@ function NavLink({
     >
       {icon}
       <span className="truncate">{children}</span>
+      {badge !== undefined && badge > 0 ? (
+        <span className="bg-primary text-primary-foreground ml-auto min-w-4 px-1 text-center text-[10px] leading-4">
+          {badge > 99 ? "99+" : String(badge)}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -132,6 +143,11 @@ function AccountMenu() {
 
 export function AppSidebar() {
   const { workspace, teams } = useWorkspace();
+  const unread = useQuery(
+    orpc.notifications.unreadCount.queryOptions({
+      input: { workspaceId: workspace.id },
+    })
+  );
   const { open: openCreateIssue } = useCreateIssue();
   const base = `/${workspace.slug}`;
 
@@ -165,6 +181,13 @@ export function AppSidebar() {
       </button>
 
       <nav className="grid gap-0.5">
+        <NavLink
+          badge={unread.data?.count}
+          href={`${base}/inbox`}
+          icon={<InboxIcon className="size-4" />}
+        >
+          Inbox
+        </NavLink>
         <NavLink
           href={`${base}/my-issues`}
           icon={<CircleUserIcon className="size-4" />}

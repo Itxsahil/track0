@@ -26,6 +26,7 @@
         "@track0/api": "workspace:*",
         "@track0/auth": "workspace:*",
         "@track0/db": "workspace:*",
+        "@track0/email": "workspace:*",
         "better-auth": "catalog:",
         "hono": "^5.0.3",
         "varlock": "catalog:",
@@ -89,6 +90,7 @@
         "@orpc/zod": "catalog:",
         "@track0/auth": "workspace:*",
         "@track0/db": "workspace:*",
+        "@track0/email": "workspace:*",
         "drizzle-orm": "catalog:",
         "fractional-indexing": "^4.0.0",
         "zod": "catalog:",
@@ -104,6 +106,7 @@
         "@better-auth/core": "1.7.30",
         "@better-auth/drizzle-adapter": "1.7.30",
         "@track0/db": "workspace:*",
+        "@track0/email": "workspace:*",
         "better-auth": "catalog:",
         "drizzle-orm": "catalog:",
         "zod": "catalog:",
@@ -130,6 +133,17 @@
         "drizzle-kit": "1.0.0-rc.6",
         "typescript": "catalog:",
         "varlock": "catalog:",
+      },
+    },
+    "packages/email": {
+      "name": "@track0/email",
+      "dependencies": {
+        "nodemailer": "^10.6.9",
+      },
+      "devDependencies": {
+        "@track0/config": "workspace:*",
+        "@types/nodemailer": "^8.0.2",
+        "typescript": "catalog:",
       },
     },
     "packages/ui": {
@@ -649,6 +663,8 @@
 
     "@track0/db": ["@track0/db@workspace:packages/db"],
 
+    "@track0/email": ["@track0/email@workspace:packages/email"],
+
     "@track0/ui": ["@track0/ui@workspace:packages/ui"],
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
@@ -680,6 +696,8 @@
     "@types/ms": ["@types/ms@2.1.0", "", {}, "sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA=="],
 
     "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
+
+    "@types/nodemailer": ["@types/nodemailer@8.0.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA=="],
 
     "@types/pg": ["@types/pg@8.23.1", "", { "dependencies": { "@types/node": "*", "pg-protocol": "*", "pg-types": "^2.2.0" } }, "sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A=="],
 
@@ -1154,6 +1172,8 @@
     "next-themes": ["next-themes@0.4.6", "", { "peerDependencies": { "react": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc", "react-dom": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc" } }, "sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA=="],
 
     "node-releases": ["node-releases@2.0.70", "", {}, "sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA=="],
+
+    "nodemailer": ["nodemailer@10.6.9", "", {}, "sha512-EtKPeK2V22g11Uq7WjjBNB1QRPvtBTTC7/2YWvBO/yWEzqU+Ra6cHImMceP80a01tNWnTXFF8PJ8LAvUq2joLg=="],
 
     "npm-run-path": ["npm-run-path@6.0.0", "", { "dependencies": { "path-key": "^4.0.0", "unicorn-magic": "^0.3.0" } }, "sha512-9qny7Z9DsQU8Ou39ERsPU4OZQlSTP47ShQzuKZ6PRXpYLtIFgl/DEBYEXKlvcEa+9tHVcK8CF81Y2V72qaZhWA=="],
 

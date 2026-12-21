@@ -15,4 +15,5 @@ export type Project = Outputs["projects"]["list"][number];
 export type ProjectDetail = Outputs["projects"]["get"];
 export type Milestone = ProjectDetail["milestones"][number];
 export type ProjectStatus = Project["status"];
+export type Notification = Outputs["notifications"]["list"][number];
 export type StateCategory = WorkflowState["category"];

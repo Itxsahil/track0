@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
+import { createMemoryMailer } from "@track0/email";
 
 import { runScheduledJobs } from "../src/jobs";
 import { appRouter } from "../src/routers/index";
@@ -301,7 +302,12 @@ describe("cycles", () => {
     // The server was down for a while: three days late.
     const late = at("2027-01-21T10:00:00Z");
     const publish = recordingPublish();
-    await runScheduledJobs(db, publish.publish, late);
+    await runScheduledJobs(
+      db,
+      publish.publish,
+      { mailer: createMemoryMailer(), appUrl: "http://localhost:3001" },
+      late
+    );
 
     const cycles = await listCycles(db, workspace.id, team.id, late);
     expect(cycles).toHaveLength(2);

@@ -1,0 +1,91 @@
+import { escapeHtml } from "./html";
+
+/** A small, plain layout that renders well in every mail client. */
+function layout(title: string, body: string): string {
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f6f6f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1f2023">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;padding:24px;border:1px solid #e4e4e7">
+      <p style="margin:0 0 16px;font-size:13px;font-weight:600;color:#71717a">track0</p>
+      <h1 style="margin:0 0 16px;font-size:18px">${escapeHtml(title)}</h1>
+      ${body}
+    </div>
+  </body>
+</html>`;
+}
+
+function button(href: string, label: string): string {
+  return `<p style="margin:24px 0"><a href="${escapeHtml(href)}" style="display:inline-block;background:#5e6ad2;color:#ffffff;text-decoration:none;padding:10px 16px;font-size:14px">${escapeHtml(label)}</a></p>`;
+}
+
+export function invitationEmail(input: {
+  inviterName: string;
+  link: string;
+  to: string;
+  workspaceName: string;
+}) {
+  const title = `${input.inviterName} invited you to ${input.workspaceName} on track0`;
+  const text = [
+    `${input.inviterName} invited you to join ${input.workspaceName} on track0.`,
+    "",
+    `Accept the invitation: ${input.link}`,
+    "",
+    "The link works for 7 days. If you weren't expecting this, you can ignore it.",
+  ].join("\n");
+  const html = layout(
+    title,
+    `<p style="margin:0;font-size:14px;line-height:1.5">${escapeHtml(input.inviterName)} invited you to join <strong>${escapeHtml(input.workspaceName)}</strong> on track0.</p>
+      ${button(input.link, "Accept invitation")}
+      <p style="margin:0;font-size:12px;color:#71717a">The link works for 7 days. If you weren't expecting this, you can ignore it.</p>`
+  );
+  return { to: input.to, subject: title, text, html };
+}
+
+export interface DigestItem {
+  /** ENG-142 */
+  identifier: string;
+  /** Such as "Sam assigned you". */
+  summary: string;
+  title: string;
+  url: string;
+  workspaceName: string;
+}
+
+export function digestEmail(input: {
+  items: DigestItem[];
+  inboxUrl: string;
+  settingsNote: string;
+  to: string;
+}) {
+  const count = input.items.length;
+  const subject =
+    count === 1
+      ? `1 unread notification: ${input.items[0]?.identifier ?? ""}`
+      : `${count} unread notifications in track0`;
+  const text = [
+    ...input.items.map(
+      (item) =>
+        `${item.identifier} ${item.title}\n  ${item.summary} (${item.workspaceName})\n  ${item.url}`
+    ),
+    "",
+    `Open your inbox: ${input.inboxUrl}`,
+    "",
+    input.settingsNote,
+  ].join("\n");
+  const rows = input.items
+    .map(
+      (item) =>
+        `<tr><td style="padding:8px 0;border-bottom:1px solid #f0f0f2;font-size:14px;line-height:1.4">
+          <a href="${escapeHtml(item.url)}" style="color:#1f2023;text-decoration:none"><span style="font-family:ui-monospace,monospace;color:#71717a">${escapeHtml(item.identifier)}</span> ${escapeHtml(item.title)}</a><br>
+          <span style="font-size:12px;color:#71717a">${escapeHtml(item.summary)} · ${escapeHtml(item.workspaceName)}</span>
+        </td></tr>`
+    )
+    .join("");
+  const html = layout(
+    subject,
+    `<table style="width:100%;border-collapse:collapse">${rows}</table>
+      ${button(input.inboxUrl, "Open inbox")}
+      <p style="margin:0;font-size:12px;color:#71717a">${escapeHtml(input.settingsNote)}</p>`
+  );
+  return { to: input.to, subject, text, html };
+}
