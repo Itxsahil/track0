@@ -169,6 +169,7 @@ describe("connecting GitHub", () => {
       config,
       secret: SECRET,
       code: "oauth-code",
+      signedInUserId: owner.id,
       installationId: INSTALLATION,
       state,
       fetch: fakeGitHub([INSTALLATION]),
@@ -193,6 +194,44 @@ describe("connecting GitHub", () => {
     ]);
   });
 
+  test("only the person who started connecting can finish", async () => {
+    const { owner, workspace } = await setup();
+    const state = createInstallState(SECRET, {
+      workspaceId: workspace.id,
+      userId: owner.id,
+    });
+    // The admin forwards their link to someone in another workspace, who
+    // installs the app on their own GitHub organization.
+    const victim = await createUser("Victim");
+    await createWorkspace(victim.id);
+    const githubCalls: string[] = [];
+    const github = fakeGitHub([INSTALLATION]);
+    const recordingGitHub = (url: string) => {
+      githubCalls.push(url);
+      return github(url);
+    };
+    // Signed in as someone else, or not signed in at all.
+    await Promise.all(
+      [victim.id, null].map((signedInUserId) =>
+        expectORPCError(
+          completeGitHubInstallation(db, {
+            config,
+            secret: SECRET,
+            code: "oauth-code",
+            signedInUserId,
+            installationId: INSTALLATION,
+            state,
+            fetch: recordingGitHub,
+          }),
+          "BAD_REQUEST"
+        )
+      )
+    );
+    // Refused before the one-time code was spent, and nothing was linked.
+    expect(githubCalls).toEqual([]);
+    expect(await db.select().from(githubInstallation)).toEqual([]);
+  });
+
   test("an installation another workspace connected stays with it", async () => {
     const first = await setup();
     await first.connect();
@@ -202,6 +241,7 @@ describe("connecting GitHub", () => {
       config,
       secret: SECRET,
       code: "oauth-code",
+      signedInUserId: intruder.id,
       installationId: INSTALLATION,
       state: createInstallState(SECRET, {
         workspaceId: other.id,
@@ -225,6 +265,7 @@ describe("connecting GitHub", () => {
       config,
       secret: SECRET,
       code: "oauth-code",
+      signedInUserId: first.owner.id,
       installationId: INSTALLATION,
       state: createInstallState(SECRET, {
         workspaceId: first.workspace.id,
@@ -242,6 +283,7 @@ describe("connecting GitHub", () => {
         config,
         secret: SECRET,
         code: "oauth-code",
+        signedInUserId: owner.id,
         installationId: INSTALLATION,
         state: createInstallState(SECRET, {
           workspaceId: workspace.id,
@@ -259,6 +301,7 @@ describe("connecting GitHub", () => {
         config,
         secret: SECRET,
         code: "oauth-code",
+        signedInUserId: member.id,
         installationId: INSTALLATION,
         state: createInstallState(SECRET, {
           workspaceId: workspace.id,
