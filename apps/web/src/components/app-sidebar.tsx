@@ -17,6 +17,8 @@ import {
   ChevronsUpDownIcon,
   CircleUserIcon,
   InboxIcon,
+  LayersIcon,
+  LockIcon,
   PenSquareIcon,
   PlusIcon,
   SearchIcon,
@@ -31,6 +33,7 @@ import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { authClient } from "@/lib/auth-client";
 import { Avatar } from "@/lib/issue-meta";
+import { useViews } from "@/lib/views";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
@@ -141,6 +144,36 @@ function AccountMenu() {
   );
 }
 
+function SavedViews() {
+  const { workspace } = useWorkspace();
+  const views = useViews();
+  if (!views.data?.length) {
+    return null;
+  }
+  return (
+    <nav className="grid gap-0.5">
+      <div className="text-muted-foreground px-2 text-[11px] font-medium">
+        Views
+      </div>
+      {views.data.map((view) => (
+        <NavLink
+          href={`/${workspace.slug}/views/${view.id}`}
+          icon={
+            view.shared ? (
+              <LayersIcon className="size-4" />
+            ) : (
+              <LockIcon className="size-4" />
+            )
+          }
+          key={view.id}
+        >
+          {view.name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export function AppSidebar() {
   const { workspace, teams } = useWorkspace();
   const unread = useQuery(
@@ -221,6 +254,8 @@ export function AppSidebar() {
           </NavLink>
         ))}
       </nav>
+
+      <SavedViews />
 
       <nav className="grid gap-0.5">
         <div className="text-muted-foreground px-2 text-[11px] font-medium">

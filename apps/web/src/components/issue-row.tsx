@@ -54,6 +54,21 @@ export function SubIssueProgress({ issue }: { issue: Issue }) {
   );
 }
 
+/** Shown while unfinished issues block this one. */
+export function BlockedBadge({ issue }: { issue: Issue }) {
+  if (issue.blockedByCount === 0) {
+    return null;
+  }
+  return (
+    <span
+      className="inline-flex h-5 items-center px-1.5 text-[11px] text-orange-600 ring-1 ring-orange-500/40 dark:text-orange-400"
+      title={`Blocked by ${issue.blockedByCount} open ${issue.blockedByCount === 1 ? "issue" : "issues"}`}
+    >
+      Blocked
+    </span>
+  );
+}
+
 export function IssueRow({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
   return (
@@ -87,6 +102,7 @@ export function IssueRow({ issue }: { issue: Issue }) {
       </div>
       <IssueLink className="min-w-0 flex-1" issue={issue} />
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+        <BlockedBadge issue={issue} />
         <SubIssueProgress issue={issue} />
         <LabelChips labelIds={issue.labelIds} />
         <span className="text-muted-foreground w-12 text-right text-xs">

@@ -12,6 +12,7 @@ import { IssueFilterBar, useIssueFilters } from "@/components/issue-filters";
 import { TeamIssueList } from "@/components/issue-list";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
+import { SaveViewButton } from "@/components/save-view-dialog";
 import { TeamTabs } from "@/components/team-tabs";
 import type { Issue, WorkflowState } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
@@ -40,7 +41,7 @@ function TeamIssues() {
   const { teamKey } = useParams<{ teamKey: string }>();
   const { workspace, teams, me, ready } = useWorkspace();
   const team = teams.find((entry) => entry.key === teamKey.toUpperCase());
-  const { filters, view, set } = useIssueFilters(me.id);
+  const { filters, view, set, active } = useIssueFilters(me.id);
   const { open } = useCreateIssue();
   const states = useTeamStates(team?.id);
   const issues = useQuery({
@@ -68,6 +69,9 @@ function TeamIssues() {
     <div className="flex h-full flex-col">
       <PageHeader title={<TeamTabs active="issues" team={team} />}>
         <IssueFilterBar teamId={team.id} />
+        {active || view === "board" ? (
+          <SaveViewButton teamId={team.id} />
+        ) : null}
         <div className="ring-border ml-2 flex ring-1">
           <Button
             aria-label="List view"

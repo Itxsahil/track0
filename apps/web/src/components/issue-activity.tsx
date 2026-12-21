@@ -47,6 +47,22 @@ function describeCycleChange(
     : `removed it from ${cycleName(from)}`;
 }
 
+const RELATION_PHRASES: Record<string, string> = {
+  blocks: "as blocking another issue",
+  blocked_by: "as blocked by another issue",
+  duplicate_of: "as a duplicate of another issue",
+  duplicated_by: "as duplicated by another issue",
+  related: "as related to another issue",
+};
+
+function describeRelationChange(event: IssueActivity): string {
+  const phrase =
+    RELATION_PHRASES[String(event.data.kind)] ?? "as related to another issue";
+  return event.type === "relation_added"
+    ? `marked it ${phrase}`
+    : `removed a link that marked it ${phrase}`;
+}
+
 /** Turns a stored event into a sentence, using names instead of ids. */
 function useDescribeEvent(issue: Issue) {
   const { members, labels } = useWorkspace();
@@ -111,6 +127,9 @@ function useDescribeEvent(issue: Issue) {
         return to
           ? `added it to ${projectName(to)}`
           : `removed it from ${projectName(from)}`;
+      case "relation_added":
+      case "relation_removed":
+        return describeRelationChange(event);
       case "milestone_changed":
         return to ? "changed its milestone" : "removed its milestone";
       case "archived":
