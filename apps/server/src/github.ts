@@ -8,7 +8,7 @@ import type { Hono } from "hono";
 
 import { ENV } from "./env.server";
 import { publish } from "./realtime";
-import { db } from "./services";
+import { auth, db } from "./services";
 
 /** The GitHub App settings, or undefined when the server has none. */
 export const githubSettings =
@@ -39,11 +39,15 @@ export function mountGitHubRoutes(app: Hono) {
       return c.text("This GitHub connection link is incomplete.", 400);
     }
     try {
+      const session = await auth.api.getSession({
+        headers: c.req.raw.headers,
+      });
       const result = await completeGitHubInstallation(db, {
         config: settings,
         secret: settings.stateSecret,
         installationId,
         code,
+        signedInUserId: session?.user.id ?? null,
         state,
       });
       const back = new URL(
