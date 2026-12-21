@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -b",
     "check-types": "tsc -b",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "drizzle-kit generate && ultracite fix src/migrations",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:deploy": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",

@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "357dcb45-6921-4cb2-bf04-f5baeef23985",
-  "prevIds": [
-    "00000000-0000-0000-0000-000000000000"
-  ],
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "state_category"
-      ],
+      "statementTarget": ["enum", "public", "state_category"],
       "writes": [
         "s|enum|public.state_category",
         "n|enum|public.state_category",
         "e|enum|public.state_category",
         "n|type|public.state_category"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "account"
-      ],
+      "statementTarget": ["table", "public", "account"],
       "writes": [
         "s|tbl|public.account",
         "n|tbl|public.account",
@@ -39,17 +27,11 @@
         "n|type|public.account",
         "n|rel|public.account_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "invitation"
-      ],
+      "statementTarget": ["table", "public", "invitation"],
       "writes": [
         "s|tbl|public.invitation",
         "n|tbl|public.invitation",
@@ -58,17 +40,11 @@
         "n|type|public.invitation",
         "n|rel|public.invitation_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "member"
-      ],
+      "statementTarget": ["table", "public", "member"],
       "writes": [
         "s|tbl|public.member",
         "n|tbl|public.member",
@@ -77,17 +53,11 @@
         "n|type|public.member",
         "n|rel|public.member_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "organization"
-      ],
+      "statementTarget": ["table", "public", "organization"],
       "writes": [
         "s|tbl|public.organization",
         "n|tbl|public.organization",
@@ -97,17 +67,11 @@
         "n|rel|public.organization_pkey",
         "n|rel|public.organization_slug_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "session"
-      ],
+      "statementTarget": ["table", "public", "session"],
       "writes": [
         "s|tbl|public.session",
         "n|tbl|public.session",
@@ -117,17 +81,11 @@
         "n|rel|public.session_pkey",
         "n|rel|public.session_token_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "user"
-      ],
+      "statementTarget": ["table", "public", "user"],
       "writes": [
         "s|tbl|public.user",
         "n|tbl|public.user",
@@ -137,17 +95,11 @@
         "n|rel|public.user_pkey",
         "n|rel|public.user_email_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "verification"
-      ],
+      "statementTarget": ["table", "public", "verification"],
       "writes": [
         "s|tbl|public.verification",
         "n|tbl|public.verification",
@@ -156,17 +108,11 @@
         "n|type|public.verification",
         "n|rel|public.verification_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|tbl|public.issue",
         "n|tbl|public.issue",
@@ -176,17 +122,11 @@
         "n|rel|public.issue_pkey",
         "n|rel|public.issue_team_number_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_event"
-      ],
+      "statementTarget": ["table", "public", "issue_event"],
       "writes": [
         "s|tbl|public.issue_event",
         "n|tbl|public.issue_event",
@@ -195,17 +135,11 @@
         "n|type|public.issue_event",
         "n|rel|public.issue_event_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_label"
-      ],
+      "statementTarget": ["table", "public", "issue_label"],
       "writes": [
         "s|tbl|public.issue_label",
         "n|tbl|public.issue_label",
@@ -214,17 +148,11 @@
         "n|type|public.issue_label",
         "n|rel|public.issue_label_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "label"
-      ],
+      "statementTarget": ["table", "public", "label"],
       "writes": [
         "s|tbl|public.label",
         "n|tbl|public.label",
@@ -234,17 +162,11 @@
         "n|rel|public.label_pkey",
         "n|rel|public.label_scope_name_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "team"
-      ],
+      "statementTarget": ["table", "public", "team"],
       "writes": [
         "s|tbl|public.team",
         "n|tbl|public.team",
@@ -254,17 +176,11 @@
         "n|rel|public.team_pkey",
         "n|rel|public.team_workspace_key_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "workflow_state"
-      ],
+      "statementTarget": ["table", "public", "workflow_state"],
       "writes": [
         "s|tbl|public.workflow_state",
         "n|tbl|public.workflow_state",
@@ -274,19 +190,11 @@
         "n|rel|public.workflow_state_pkey",
         "n|rel|public.workflow_state_team_name_unique"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.state_category"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.state_category"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "account",
-        "account_userId_idx"
-      ],
+      "statementTarget": ["index", "public", "account", "account_userId_idx"],
       "writes": [
         "s|idx|public.account_userId_idx",
         "n|idx|public.account_userId_idx",
@@ -361,12 +269,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "member",
-        "member_userId_idx"
-      ],
+      "statementTarget": ["index", "public", "member", "member_userId_idx"],
       "writes": [
         "s|idx|public.member_userId_idx",
         "n|idx|public.member_userId_idx",
@@ -401,12 +304,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "session",
-        "session_userId_idx"
-      ],
+      "statementTarget": ["index", "public", "session", "session_userId_idx"],
       "writes": [
         "s|idx|public.session_userId_idx",
         "n|idx|public.session_userId_idx",
@@ -441,12 +339,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_workspace_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_workspace_idx"],
       "writes": [
         "s|idx|public.issue_workspace_idx",
         "n|idx|public.issue_workspace_idx",
@@ -461,12 +354,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_team_state_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_team_state_idx"],
       "writes": [
         "s|idx|public.issue_team_state_idx",
         "n|idx|public.issue_team_state_idx",
@@ -482,12 +370,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_assignee_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_assignee_idx"],
       "writes": [
         "s|idx|public.issue_assignee_idx",
         "n|idx|public.issue_assignee_idx",
@@ -502,12 +385,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_parent_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_parent_idx"],
       "writes": [
         "s|idx|public.issue_parent_idx",
         "n|idx|public.issue_parent_idx",
@@ -583,11 +461,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "account"
-      ],
+      "statementTarget": ["table", "public", "account"],
       "writes": [
         "s|fk|public.account.account_user_id_user_id_fkey",
         "n|fk|public.account.account_user_id_user_id_fkey",
@@ -606,11 +480,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "invitation"
-      ],
+      "statementTarget": ["table", "public", "invitation"],
       "writes": [
         "s|fk|public.invitation.invitation_organization_id_organization_id_fkey",
         "n|fk|public.invitation.invitation_organization_id_organization_id_fkey",
@@ -629,11 +499,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "invitation"
-      ],
+      "statementTarget": ["table", "public", "invitation"],
       "writes": [
         "s|fk|public.invitation.invitation_inviter_id_user_id_fkey",
         "n|fk|public.invitation.invitation_inviter_id_user_id_fkey",
@@ -652,11 +518,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "member"
-      ],
+      "statementTarget": ["table", "public", "member"],
       "writes": [
         "s|fk|public.member.member_organization_id_organization_id_fkey",
         "n|fk|public.member.member_organization_id_organization_id_fkey",
@@ -675,11 +537,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "member"
-      ],
+      "statementTarget": ["table", "public", "member"],
       "writes": [
         "s|fk|public.member.member_user_id_user_id_fkey",
         "n|fk|public.member.member_user_id_user_id_fkey",
@@ -698,11 +556,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "session"
-      ],
+      "statementTarget": ["table", "public", "session"],
       "writes": [
         "s|fk|public.session.session_user_id_user_id_fkey",
         "n|fk|public.session.session_user_id_user_id_fkey",
@@ -721,11 +575,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_workspace_id_organization_id_fkey",
         "n|fk|public.issue.issue_workspace_id_organization_id_fkey",
@@ -744,11 +594,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_team_id_team_id_fkey",
         "n|fk|public.issue.issue_team_id_team_id_fkey",
@@ -767,11 +613,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_state_id_workflow_state_id_fkey",
         "n|fk|public.issue.issue_state_id_workflow_state_id_fkey",
@@ -790,11 +632,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_assignee_id_user_id_fkey",
         "n|fk|public.issue.issue_assignee_id_user_id_fkey",
@@ -813,11 +651,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_creator_id_user_id_fkey",
         "n|fk|public.issue.issue_creator_id_user_id_fkey",
@@ -836,11 +670,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue"
-      ],
+      "statementTarget": ["table", "public", "issue"],
       "writes": [
         "s|fk|public.issue.issue_parent_fk",
         "n|fk|public.issue.issue_parent_fk",
@@ -859,11 +689,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_event"
-      ],
+      "statementTarget": ["table", "public", "issue_event"],
       "writes": [
         "s|fk|public.issue_event.issue_event_workspace_id_organization_id_fkey",
         "n|fk|public.issue_event.issue_event_workspace_id_organization_id_fkey",
@@ -882,11 +708,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_event"
-      ],
+      "statementTarget": ["table", "public", "issue_event"],
       "writes": [
         "s|fk|public.issue_event.issue_event_issue_id_issue_id_fkey",
         "n|fk|public.issue_event.issue_event_issue_id_issue_id_fkey",
@@ -905,11 +727,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_event"
-      ],
+      "statementTarget": ["table", "public", "issue_event"],
       "writes": [
         "s|fk|public.issue_event.issue_event_actor_id_user_id_fkey",
         "n|fk|public.issue_event.issue_event_actor_id_user_id_fkey",
@@ -928,11 +746,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_label"
-      ],
+      "statementTarget": ["table", "public", "issue_label"],
       "writes": [
         "s|fk|public.issue_label.issue_label_issue_id_issue_id_fkey",
         "n|fk|public.issue_label.issue_label_issue_id_issue_id_fkey",
@@ -951,11 +765,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_label"
-      ],
+      "statementTarget": ["table", "public", "issue_label"],
       "writes": [
         "s|fk|public.issue_label.issue_label_label_id_label_id_fkey",
         "n|fk|public.issue_label.issue_label_label_id_label_id_fkey",
@@ -974,11 +784,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "label"
-      ],
+      "statementTarget": ["table", "public", "label"],
       "writes": [
         "s|fk|public.label.label_workspace_id_organization_id_fkey",
         "n|fk|public.label.label_workspace_id_organization_id_fkey",
@@ -997,11 +803,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "label"
-      ],
+      "statementTarget": ["table", "public", "label"],
       "writes": [
         "s|fk|public.label.label_team_id_team_id_fkey",
         "n|fk|public.label.label_team_id_team_id_fkey",
@@ -1020,11 +822,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "team"
-      ],
+      "statementTarget": ["table", "public", "team"],
       "writes": [
         "s|fk|public.team.team_workspace_id_organization_id_fkey",
         "n|fk|public.team.team_workspace_id_organization_id_fkey",
@@ -1043,11 +841,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "workflow_state"
-      ],
+      "statementTarget": ["table", "public", "workflow_state"],
       "writes": [
         "s|fk|public.workflow_state.workflow_state_workspace_id_organization_id_fkey",
         "n|fk|public.workflow_state.workflow_state_workspace_id_organization_id_fkey",
@@ -1066,11 +860,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "workflow_state"
-      ],
+      "statementTarget": ["table", "public", "workflow_state"],
       "writes": [
         "s|fk|public.workflow_state.workflow_state_team_id_team_id_fkey",
         "n|fk|public.workflow_state.workflow_state_team_id_team_id_fkey",
@@ -1170,13 +960,7 @@
     {
       "schema": "public",
       "name": "state_category",
-      "values": [
-        "backlog",
-        "unstarted",
-        "started",
-        "completed",
-        "canceled"
-      ],
+      "values": ["backlog", "unstarted", "started", "completed", "canceled"],
       "entityType": "enums"
     },
     {
@@ -2863,14 +2647,10 @@
       "table": "account",
       "name": "account_user_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2880,14 +2660,10 @@
       "table": "invitation",
       "name": "invitation_organization_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organization_id"
-      ],
+      "columns": ["organization_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2897,14 +2673,10 @@
       "table": "invitation",
       "name": "invitation_inviter_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "inviter_id"
-      ],
+      "columns": ["inviter_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2914,14 +2686,10 @@
       "table": "member",
       "name": "member_organization_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organization_id"
-      ],
+      "columns": ["organization_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2931,14 +2699,10 @@
       "table": "member",
       "name": "member_user_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2948,14 +2712,10 @@
       "table": "session",
       "name": "session_user_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2965,14 +2725,10 @@
       "table": "issue",
       "name": "issue_workspace_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "workspace_id"
-      ],
+      "columns": ["workspace_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2982,14 +2738,10 @@
       "table": "issue",
       "name": "issue_team_id_team_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "team_id"
-      ],
+      "columns": ["team_id"],
       "schemaTo": "public",
       "tableTo": "team",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2999,14 +2751,10 @@
       "table": "issue",
       "name": "issue_state_id_workflow_state_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "state_id"
-      ],
+      "columns": ["state_id"],
       "schemaTo": "public",
       "tableTo": "workflow_state",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -3016,14 +2764,10 @@
       "table": "issue",
       "name": "issue_assignee_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "assignee_id"
-      ],
+      "columns": ["assignee_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "entityType": "fks"
@@ -3033,14 +2777,10 @@
       "table": "issue",
       "name": "issue_creator_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "creator_id"
-      ],
+      "columns": ["creator_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "entityType": "fks"
@@ -3050,14 +2790,10 @@
       "table": "issue",
       "name": "issue_parent_fk",
       "nameExplicit": true,
-      "columns": [
-        "parent_id"
-      ],
+      "columns": ["parent_id"],
       "schemaTo": "public",
       "tableTo": "issue",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "entityType": "fks"
@@ -3067,14 +2803,10 @@
       "table": "issue_event",
       "name": "issue_event_workspace_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "workspace_id"
-      ],
+      "columns": ["workspace_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3084,14 +2816,10 @@
       "table": "issue_event",
       "name": "issue_event_issue_id_issue_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "issue_id"
-      ],
+      "columns": ["issue_id"],
       "schemaTo": "public",
       "tableTo": "issue",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3101,14 +2829,10 @@
       "table": "issue_event",
       "name": "issue_event_actor_id_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "actor_id"
-      ],
+      "columns": ["actor_id"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "entityType": "fks"
@@ -3118,14 +2842,10 @@
       "table": "issue_label",
       "name": "issue_label_issue_id_issue_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "issue_id"
-      ],
+      "columns": ["issue_id"],
       "schemaTo": "public",
       "tableTo": "issue",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3135,14 +2855,10 @@
       "table": "issue_label",
       "name": "issue_label_label_id_label_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "label_id"
-      ],
+      "columns": ["label_id"],
       "schemaTo": "public",
       "tableTo": "label",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3152,14 +2868,10 @@
       "table": "label",
       "name": "label_workspace_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "workspace_id"
-      ],
+      "columns": ["workspace_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3169,14 +2881,10 @@
       "table": "label",
       "name": "label_team_id_team_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "team_id"
-      ],
+      "columns": ["team_id"],
       "schemaTo": "public",
       "tableTo": "team",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3186,14 +2894,10 @@
       "table": "team",
       "name": "team_workspace_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "workspace_id"
-      ],
+      "columns": ["workspace_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3203,14 +2907,10 @@
       "table": "workflow_state",
       "name": "workflow_state_workspace_id_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "workspace_id"
-      ],
+      "columns": ["workspace_id"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3220,14 +2920,10 @@
       "table": "workflow_state",
       "name": "workflow_state_team_id_team_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "team_id"
-      ],
+      "columns": ["team_id"],
       "schemaTo": "public",
       "tableTo": "team",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3236,10 +2932,7 @@
       "schema": "public",
       "table": "issue_label",
       "name": "issue_label_pkey",
-      "columns": [
-        "issue_id",
-        "label_id"
-      ],
+      "columns": ["issue_id", "label_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3247,9 +2940,7 @@
       "schema": "public",
       "table": "account",
       "name": "account_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3257,9 +2948,7 @@
       "schema": "public",
       "table": "invitation",
       "name": "invitation_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3267,9 +2956,7 @@
       "schema": "public",
       "table": "member",
       "name": "member_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3277,9 +2964,7 @@
       "schema": "public",
       "table": "organization",
       "name": "organization_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3287,9 +2972,7 @@
       "schema": "public",
       "table": "session",
       "name": "session_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3297,9 +2980,7 @@
       "schema": "public",
       "table": "user",
       "name": "user_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3307,9 +2988,7 @@
       "schema": "public",
       "table": "verification",
       "name": "verification_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3317,9 +2996,7 @@
       "schema": "public",
       "table": "issue",
       "name": "issue_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3327,9 +3004,7 @@
       "schema": "public",
       "table": "issue_event",
       "name": "issue_event_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3337,9 +3012,7 @@
       "schema": "public",
       "table": "label",
       "name": "label_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3347,9 +3020,7 @@
       "schema": "public",
       "table": "team",
       "name": "team_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3357,9 +3028,7 @@
       "schema": "public",
       "table": "workflow_state",
       "name": "workflow_state_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3368,10 +3037,7 @@
       "table": "issue",
       "name": "issue_team_number_unique",
       "nameExplicit": true,
-      "columns": [
-        "team_id",
-        "number"
-      ],
+      "columns": ["team_id", "number"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3380,11 +3046,7 @@
       "table": "label",
       "name": "label_scope_name_unique",
       "nameExplicit": true,
-      "columns": [
-        "workspace_id",
-        "team_id",
-        "name"
-      ],
+      "columns": ["workspace_id", "team_id", "name"],
       "nullsNotDistinct": true,
       "entityType": "uniques"
     },
@@ -3393,10 +3055,7 @@
       "table": "team",
       "name": "team_workspace_key_unique",
       "nameExplicit": true,
-      "columns": [
-        "workspace_id",
-        "key"
-      ],
+      "columns": ["workspace_id", "key"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3405,10 +3064,7 @@
       "table": "workflow_state",
       "name": "workflow_state_team_name_unique",
       "nameExplicit": true,
-      "columns": [
-        "team_id",
-        "name"
-      ],
+      "columns": ["team_id", "name"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3417,9 +3073,7 @@
       "table": "organization",
       "name": "organization_slug_key",
       "nameExplicit": false,
-      "columns": [
-        "slug"
-      ],
+      "columns": ["slug"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3428,9 +3082,7 @@
       "table": "session",
       "name": "session_token_key",
       "nameExplicit": false,
-      "columns": [
-        "token"
-      ],
+      "columns": ["token"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3439,9 +3091,7 @@
       "table": "user",
       "name": "user_email_key",
       "nameExplicit": false,
-      "columns": [
-        "email"
-      ],
+      "columns": ["email"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
