@@ -28,6 +28,7 @@ import {
   SearchIcon,
   TagIcon,
   UsersIcon,
+  WebhookIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -300,6 +301,12 @@ export function AppSidebar() {
           icon={<KeyRoundIcon className="size-4" />}
         >
           API keys
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/webhooks`}
+          icon={<WebhookIcon className="size-4" />}
+        >
+          Webhooks
         </NavLink>
       </nav>
 

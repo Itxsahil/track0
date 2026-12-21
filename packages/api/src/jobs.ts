@@ -10,6 +10,10 @@ import {
   processIssueEvents,
   sendNotificationDigests,
 } from "./services/notifications";
+import {
+  queueWebhookDeliveries,
+  sendDueWebhookDeliveries,
+} from "./services/webhooks";
 
 function publishRollover(publish: Publish, results: RolloverResult[]) {
   for (const result of results) {
@@ -51,9 +55,19 @@ function publishNotifications(
 }
 
 export interface JobOptions {
-  /** The web app's URL, for links in emails. */
+  /** The web app's URL, for links in emails and webhook payloads. */
   appUrl: string;
   mailer: Mailer;
+  /** Lets webhooks reach private and local addresses (for development). */
+  webhooksAllowPrivateUrls?: boolean;
+}
+
+/** Queues webhook deliveries for new events, then sends what's due. */
+export async function runWebhookJob(db: Database, options: JobOptions) {
+  await queueWebhookDeliveries(db, { appUrl: options.appUrl });
+  await sendDueWebhookDeliveries(db, {
+    allowPrivateUrls: options.webhooksAllowPrivateUrls === true,
+  });
 }
 
 /** Turns new issue events into notifications. Runs every few seconds. */
@@ -79,6 +93,7 @@ export async function runScheduledJobs(
 
 const SCHEDULED_INTERVAL_MS = 60_000;
 const NOTIFICATION_INTERVAL_MS = 3000;
+const WEBHOOK_INTERVAL_MS = 2000;
 
 /** Calls `run` every `intervalMs`, skipping a tick while the last one runs. */
 function every(name: string, intervalMs: number, run: () => Promise<void>) {
@@ -118,6 +133,7 @@ export function startScheduledJobs(
     every("scheduled", SCHEDULED_INTERVAL_MS, () =>
       runScheduledJobs(db, publish, options)
     ),
+    every("webhooks", WEBHOOK_INTERVAL_MS, () => runWebhookJob(db, options)),
   ];
   return () => {
     for (const stop of stops) {

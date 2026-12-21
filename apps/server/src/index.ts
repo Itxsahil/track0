@@ -22,6 +22,8 @@ import { auth, db, mailer } from "./services";
 
 const app = new Hono();
 
+const webhooksAllowPrivateUrls = ENV.WEBHOOK_ALLOW_PRIVATE_URLS === true;
+
 app.use(logger());
 app.use(
   "/*",
@@ -49,13 +51,18 @@ export const rpcHandler = new RPCHandler(appRouter, {
 
 // The MCP server, for AI agents. Like the public API, it takes API keys only.
 app.all(MCP_PATH, (c) =>
-  handleMcpRequest(c.req.raw, { db, publish, github: githubSettings })
+  handleMcpRequest(c.req.raw, {
+    db,
+    publish,
+    github: githubSettings,
+    webhooksAllowPrivateUrls,
+  })
 );
 
 // The public API signs requests in with API keys only (see publicApiContext).
 app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
   const context = await publicApiContext(
-    { db, publish, github: githubSettings },
+    { db, publish, github: githubSettings, webhooksAllowPrivateUrls },
     c.req.raw.headers
   );
   const result = await publicApiHandler.handle(c.req.raw, {
@@ -91,6 +98,7 @@ jobsHolder.stopTrack0Jobs?.();
 jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
   mailer,
   appUrl: ENV.CORS_ORIGIN,
+  webhooksAllowPrivateUrls,
 });
 
 export default {
