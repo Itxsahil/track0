@@ -205,11 +205,12 @@ describe("projects", () => {
     const types = (await listIssueActivity(db, workspace.id, created.id)).map(
       (event) => event.type
     );
-    expect(types).toEqual([
-      "created",
+    expect(types.slice(0, 2)).toEqual(["created", "milestone_changed"]);
+    // The switch logs two events in one transaction; they share a time, so
+    // their order between themselves isn't fixed.
+    expect(types.slice(2).sort()).toEqual([
       "milestone_changed",
       "project_changed",
-      "milestone_changed",
     ]);
   });
 
