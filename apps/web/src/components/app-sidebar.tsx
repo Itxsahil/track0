@@ -18,6 +18,7 @@ import {
   CircleUserIcon,
   DownloadIcon,
   InboxIcon,
+  KeyRoundIcon,
   LayersIcon,
   LockIcon,
   PenSquareIcon,
@@ -286,6 +287,12 @@ export function AppSidebar() {
           icon={<DownloadIcon className="size-4" />}
         >
           Import
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/api-keys`}
+          icon={<KeyRoundIcon className="size-4" />}
+        >
+          API keys
         </NavLink>
       </nav>
 

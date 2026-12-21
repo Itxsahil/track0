@@ -5,6 +5,11 @@ import type { Publish } from "./realtime";
 import type { GitHubConfig } from "./services/github";
 
 export interface Context {
+  /**
+   * Set when the request came in with an API key: the key only works in
+   * the workspace it belongs to.
+   */
+  apiKey?: { id: string; workspaceId: string };
   db: Database;
   /**
    * GitHub App settings and the secret that signs install links. Missing
