@@ -228,18 +228,30 @@ export function processIssueEvents(
     }
     const byWorkspace = new Map<string, string[]>();
     const handle = async (event: (typeof events)[number]) => {
-      const rows = await notificationsFor(tx, event);
-      if (rows.length === 0) {
-        return;
+      // A savepoint per event: one event that fails (say, its assignee was
+      // deleted a moment ago) is skipped and marked processed, so it can't
+      // stop every later notification.
+      try {
+        const created = await tx.transaction(async (savepoint) => {
+          const rows = await notificationsFor(savepoint, event);
+          if (rows.length === 0) {
+            return [];
+          }
+          return await savepoint
+            .insert(notification)
+            .values(rows)
+            .onConflictDoNothing()
+            .returning({ id: notification.id });
+        });
+        if (created.length === 0) {
+          return;
+        }
+        const ids = byWorkspace.get(event.workspaceId) ?? [];
+        ids.push(...created.map((row) => row.id));
+        byWorkspace.set(event.workspaceId, ids);
+      } catch (error) {
+        console.error(`[notifications] skipped issue event ${event.id}`, error);
       }
-      const created = await tx
-        .insert(notification)
-        .values(rows)
-        .onConflictDoNothing()
-        .returning({ id: notification.id });
-      const ids = byWorkspace.get(event.workspaceId) ?? [];
-      ids.push(...created.map((row) => row.id));
-      byWorkspace.set(event.workspaceId, ids);
     };
     // One at a time, in order: an event's subscriptions decide who hears
     // about the next one, and a transaction runs one query at a time.
@@ -580,15 +592,19 @@ export async function sendNotificationDigests(
     db,
     new Date(now.getTime() - DIGEST_GRACE_MS)
   );
-  const sent = await Promise.all(
-    waiting.map((row) =>
-      sendDigestTo(db, row.userId, { ...options, now }).catch(
-        (error: unknown) => {
-          console.error(`[digest] failed for ${row.userId}`, error);
-          return false;
-        }
-      )
-    )
+  // One person at a time: each digest holds a connection and a row lock
+  // while it waits on SMTP, so sending them all at once would starve the
+  // pool that API requests use.
+  const sendOne = async (userId: string) => {
+    try {
+      return await sendDigestTo(db, userId, { ...options, now });
+    } catch (error) {
+      console.error(`[digest] failed for ${userId}`, error);
+      return false;
+    }
+  };
+  return await waiting.reduce<Promise<number>>(
+    async (count, row) => (await count) + ((await sendOne(row.userId)) ? 1 : 0),
+    Promise.resolve(0)
   );
-  return sent.filter(Boolean).length;
 }
