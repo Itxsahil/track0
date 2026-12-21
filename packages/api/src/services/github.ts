@@ -250,13 +250,16 @@ export interface CompleteInstallationInput {
   installationId: number;
   /** BETTER_AUTH_SECRET, which signs the state. */
   secret: string;
+  /** Who is signed in to track0 in the browser GitHub redirected. */
+  signedInUserId: string | null;
   state: string;
 }
 
 /**
  * Finishes connecting GitHub after the install redirect: checks the state,
- * that its user is still a workspace admin, and that GitHub says they can
- * see this installation. Returns the workspace's slug for the redirect.
+ * that the person signed in is the one who started, that they're still a
+ * workspace admin, and that GitHub says they can see this installation.
+ * Returns the workspace's slug for the redirect.
  */
 export async function completeGitHubInstallation(
   db: Database,
@@ -265,6 +268,14 @@ export async function completeGitHubInstallation(
   const state = readInstallState(input.secret, input.state);
   if (!state) {
     throw badRequest("This GitHub connection link expired. Start again.");
+  }
+  // The link can be forwarded, so only the person who started connecting
+  // may finish. Otherwise an admin could send it to someone in another
+  // workspace and have their GitHub organization linked to the admin's.
+  if (state.userId !== input.signedInUserId) {
+    throw badRequest(
+      "Sign in to track0 as the person who started connecting GitHub, then try again."
+    );
   }
   assertAdmin(await getMemberRole(db, state.workspaceId, state.userId));
   const visible = await installationsOfUser(
