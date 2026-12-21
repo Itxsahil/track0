@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "20e76097-2fde-4f0a-b035-dfbd67fc83ef",
-  "prevIds": [
-    "6019d65b-9885-4c66-a1d4-613aa8966863"
-  ],
+  "prevIds": ["6019d65b-9885-4c66-a1d4-613aa8966863"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "issue_relation_type"
-      ],
+      "statementTarget": ["enum", "public", "issue_relation_type"],
       "writes": [
         "s|enum|public.issue_relation_type",
         "n|enum|public.issue_relation_type",
         "e|enum|public.issue_relation_type",
         "n|type|public.issue_relation_type"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_relation"
-      ],
+      "statementTarget": ["table", "public", "issue_relation"],
       "writes": [
         "s|tbl|public.issue_relation",
         "n|tbl|public.issue_relation",
@@ -40,18 +28,11 @@
         "n|rel|public.issue_relation_pkey",
         "n|rel|public.issue_relation_pair_unique"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.issue_relation_type"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.issue_relation_type"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "saved_view"
-      ],
+      "statementTarget": ["table", "public", "saved_view"],
       "writes": [
         "s|tbl|public.saved_view",
         "n|tbl|public.saved_view",
@@ -60,9 +41,7 @@
         "n|type|public.saved_view",
         "n|rel|public.saved_view_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -106,11 +85,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_relation"
-      ],
+      "statementTarget": ["table", "public", "issue_relation"],
       "writes": [
         "s|fk|public.issue_relation.issue_relation_workspace_id_organization_id_fkey",
         "n|fk|public.issue_relation.issue_relation_workspace_id_organization_id_fkey",
@@ -129,11 +104,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_relation"
-      ],
+      "statementTarget": ["table", "public", "issue_relation"],
       "writes": [
         "s|fk|public.issue_relation.issue_relation_issue_id_issue_id_fkey",
         "n|fk|public.issue_relation.issue_relation_issue_id_issue_id_fkey",
@@ -152,11 +123,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_relation"
-      ],
+      "statementTarget": ["table", "public", "issue_relation"],
       "writes": [
         "s|fk|public.issue_relation.issue_relation_related_issue_id_issue_id_fkey",
         "n|fk|public.issue_relation.issue_relation_related_issue_id_issue_id_fkey",
@@ -175,11 +142,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_relation"
-      ],
+      "statementTarget": ["table", "public", "issue_relation"],
       "writes": [
         "s|fk|public.issue_relation.issue_relation_creator_id_user_id_fkey",
         "n|fk|public.issue_relation.issue_relation_creator_id_user_id_fkey",
@@ -198,11 +161,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "saved_view"
-      ],
+      "statementTarget": ["table", "public", "saved_view"],
       "writes": [
         "s|fk|public.saved_view.saved_view_workspace_id_organization_id_fkey",
         "n|fk|public.saved_view.saved_view_workspace_id_organization_id_fkey",
@@ -221,11 +180,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "saved_view"
-      ],
+      "statementTarget": ["table", "public", "saved_view"],
       "writes": [
         "s|fk|public.saved_view.saved_view_owner_id_user_id_fkey",
         "n|fk|public.saved_view.saved_view_owner_id_user_id_fkey",
@@ -244,11 +199,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "saved_view"
-      ],
+      "statementTarget": ["table", "public", "saved_view"],
       "writes": [
         "s|fk|public.saved_view.saved_view_team_id_team_id_fkey",
         "n|fk|public.saved_view.saved_view_team_id_team_id_fkey",
@@ -290,11 +241,7 @@
       "row": {
         "schema": "public",
         "name": "issue_relation_type",
-        "values": [
-          "blocks",
-          "duplicate",
-          "related"
-        ],
+        "values": ["blocks", "duplicate", "related"],
         "entityType": "enums"
       }
     },
@@ -607,14 +554,10 @@
         "table": "issue_relation",
         "name": "issue_relation_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -627,14 +570,10 @@
         "table": "issue_relation",
         "name": "issue_relation_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -647,14 +586,10 @@
         "table": "issue_relation",
         "name": "issue_relation_related_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "related_issue_id"
-        ],
+        "columns": ["related_issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -667,14 +602,10 @@
         "table": "issue_relation",
         "name": "issue_relation_creator_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "creator_id"
-        ],
+        "columns": ["creator_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -687,14 +618,10 @@
         "table": "saved_view",
         "name": "saved_view_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -707,14 +634,10 @@
         "table": "saved_view",
         "name": "saved_view_owner_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "owner_id"
-        ],
+        "columns": ["owner_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -727,14 +650,10 @@
         "table": "saved_view",
         "name": "saved_view_team_id_team_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "team_id"
-        ],
+        "columns": ["team_id"],
         "schemaTo": "public",
         "tableTo": "team",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -746,9 +665,7 @@
         "schema": "public",
         "table": "issue_relation",
         "name": "issue_relation_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -759,9 +676,7 @@
         "schema": "public",
         "table": "saved_view",
         "name": "saved_view_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -773,11 +688,7 @@
         "table": "issue_relation",
         "name": "issue_relation_pair_unique",
         "nameExplicit": true,
-        "columns": [
-          "issue_id",
-          "related_issue_id",
-          "type"
-        ],
+        "columns": ["issue_id", "related_issue_id", "type"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
