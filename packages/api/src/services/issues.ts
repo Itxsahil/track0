@@ -1,12 +1,15 @@
 import type { Database } from "@track0/db";
+import { user } from "@track0/db/schema/auth";
 import {
   issue,
   issueEvent,
+  issueLabel,
+  label,
   team,
   workflowState,
 } from "@track0/db/schema/tracker";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, min, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, min, or, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 
 import { badRequest, notFound } from "./errors";
@@ -40,8 +43,22 @@ const issueFields = {
   startedAt: issue.startedAt,
   completedAt: issue.completedAt,
   canceledAt: issue.canceledAt,
+  archivedAt: issue.archivedAt,
   createdAt: issue.createdAt,
   updatedAt: issue.updatedAt,
+  labelIds: sql<string[]>`coalesce((
+    select array_agg(${issueLabel.labelId}::text order by ${issueLabel.labelId})
+    from ${issueLabel} where ${issueLabel.issueId} = ${issue.id}
+  ), '{}')`,
+  subIssueCount: sql<number>`(
+    select count(*)::int from ${issue} as child
+    where child.parent_id = ${issue.id} and child.archived_at is null
+  )`,
+  subIssueDoneCount: sql<number>`(
+    select count(*)::int from ${issue} as child
+    where child.parent_id = ${issue.id} and child.archived_at is null
+      and child.completed_at is not null
+  )`,
 };
 
 function selectIssues(db: Executor) {
@@ -162,6 +179,49 @@ async function getIssueById(db: Executor, workspaceId: string, id: string) {
   return row;
 }
 
+/**
+ * Checks that parentId can be this issue's parent: same workspace, and not
+ * the issue itself or one of its own sub-issues (which would make a loop).
+ */
+async function assertValidParent(
+  tx: Executor,
+  workspaceId: string,
+  issueId: string,
+  parentId: string | null
+) {
+  if (!parentId) {
+    return;
+  }
+  await assertParentInWorkspace(tx, workspaceId, parentId);
+  const result = await tx.execute<{ found: boolean }>(sql`
+    with recursive ancestors(id, parent_id) as (
+      select ${issue.id}, ${issue.parentId} from ${issue} where ${issue.id} = ${parentId}
+      union
+      select i.id, i.parent_id from ${issue} i
+      join ancestors a on i.id = a.parent_id
+    )
+    select exists (select 1 from ancestors where id = ${issueId}) as found
+  `);
+  if (result.rows[0]?.found) {
+    throw badRequest(
+      "An issue can't be a sub-issue of itself or its own sub-issues"
+    );
+  }
+}
+
+/** Locks the issue row for the rest of the transaction and returns it. */
+async function lockIssue(tx: Executor, workspaceId: string, issueId: string) {
+  const [current] = await tx
+    .select()
+    .from(issue)
+    .where(and(eq(issue.id, issueId), eq(issue.workspaceId, workspaceId)))
+    .for("update");
+  if (!current) {
+    throw notFound("Issue");
+  }
+  return current;
+}
+
 export interface CreateIssueInput {
   actorId: string;
   assigneeId?: string | null;
@@ -226,8 +286,13 @@ export function createIssue(db: Database, input: CreateIssueInput) {
 }
 
 export interface ListIssuesInput {
-  assigneeId?: string;
+  /** A user id, or null for unassigned issues. */
+  assigneeId?: string | null;
+  includeArchived?: boolean;
+  labelId?: string;
   limit?: number;
+  parentId?: string;
+  priority?: number;
   stateId?: string;
   teamId?: string;
   workspaceId: string;
@@ -241,13 +306,34 @@ export function listIssues(db: Database, input: ListIssuesInput) {
   if (input.stateId) {
     filters.push(eq(issue.stateId, input.stateId));
   }
-  if (input.assigneeId) {
-    filters.push(eq(issue.assigneeId, input.assigneeId));
+  if (input.assigneeId !== undefined) {
+    filters.push(
+      input.assigneeId === null
+        ? isNull(issue.assigneeId)
+        : eq(issue.assigneeId, input.assigneeId)
+    );
   }
-  return selectIssues(db)
-    .where(and(...filters))
-    .orderBy(asc(issue.sortOrder))
-    .limit(input.limit ?? DEFAULT_LIST_LIMIT);
+  if (input.priority !== undefined) {
+    filters.push(eq(issue.priority, input.priority));
+  }
+  if (input.parentId) {
+    filters.push(eq(issue.parentId, input.parentId));
+  }
+  if (input.labelId) {
+    filters.push(
+      sql`exists (select 1 from ${issueLabel} where ${issueLabel.issueId} = ${issue.id} and ${issueLabel.labelId} = ${input.labelId})`
+    );
+  }
+  if (!input.includeArchived) {
+    filters.push(isNull(issue.archivedAt));
+  }
+  return (
+    selectIssues(db)
+      .where(and(...filters))
+      // The id breaks ties if two moves ever produce the same sort key.
+      .orderBy(asc(issue.sortOrder), asc(issue.id))
+      .limit(input.limit ?? DEFAULT_LIST_LIMIT)
+  );
 }
 
 /** Looks up an issue by its identifier, such as ENG-142. */
@@ -280,7 +366,10 @@ export interface UpdateIssueInput {
   actorId: string;
   assigneeId?: string | null;
   description?: string | null;
+  /** YYYY-MM-DD, or null to clear. */
+  dueDate?: string | null;
   issueId: string;
+  parentId?: string | null;
   priority?: number;
   stateId?: string;
   title?: string;
@@ -289,26 +378,46 @@ export interface UpdateIssueInput {
 
 type IssueChanges = Partial<typeof issue.$inferInsert>;
 type EventInsert = typeof issueEvent.$inferInsert;
+type RecordChange = (type: string, from: unknown, to: unknown) => void;
+
+/** Fields copied as given, with the event a change to each one logs. */
+const PLAIN_FIELDS = [
+  ["title", "title_changed"],
+  ["priority", "priority_changed"],
+  ["dueDate", "due_date_changed"],
+] as const;
+
+/** Changes to fields that need no checks against other rows. */
+function diffPlainFields(
+  input: UpdateIssueInput,
+  current: IssueRow,
+  changes: IssueChanges,
+  record: RecordChange
+) {
+  for (const [field, eventType] of PLAIN_FIELDS) {
+    const next = input[field];
+    if (next !== undefined && next !== current[field]) {
+      Object.assign(changes, { [field]: next });
+      record(eventType, current[field], next);
+    }
+  }
+  if (
+    input.description !== undefined &&
+    input.description !== current.description
+  ) {
+    changes.description = input.description;
+    // Descriptions can be long, so the event only notes that it changed.
+    record("description_changed", null, null);
+  }
+}
 
 export function updateIssue(db: Database, input: UpdateIssueInput) {
   return db.transaction(async (tx) => {
-    const [current] = await tx
-      .select()
-      .from(issue)
-      .where(
-        and(
-          eq(issue.id, input.issueId),
-          eq(issue.workspaceId, input.workspaceId)
-        )
-      )
-      .for("update");
-    if (!current) {
-      throw notFound("Issue");
-    }
+    const current = await lockIssue(tx, input.workspaceId, input.issueId);
 
     const changes: IssueChanges = {};
     const events: EventInsert[] = [];
-    const record = (type: string, from: unknown, to: unknown) => {
+    const record: RecordChange = (type, from, to) => {
       events.push({
         workspaceId: input.workspaceId,
         issueId: current.id,
@@ -318,22 +427,7 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
       });
     };
 
-    if (input.title !== undefined && input.title !== current.title) {
-      changes.title = input.title;
-      record("title_changed", current.title, input.title);
-    }
-    if (
-      input.description !== undefined &&
-      input.description !== current.description
-    ) {
-      changes.description = input.description;
-      // Descriptions can be long, so the event only notes that it changed.
-      record("description_changed", null, null);
-    }
-    if (input.priority !== undefined && input.priority !== current.priority) {
-      changes.priority = input.priority;
-      record("priority_changed", current.priority, input.priority);
-    }
+    diffPlainFields(input, current, changes, record);
     if (
       input.assigneeId !== undefined &&
       input.assigneeId !== current.assigneeId
@@ -341,6 +435,16 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
       await assertAssignable(tx, input.workspaceId, input.assigneeId);
       changes.assigneeId = input.assigneeId;
       record("assignee_changed", current.assigneeId, input.assigneeId);
+    }
+    if (input.parentId !== undefined && input.parentId !== current.parentId) {
+      await assertValidParent(
+        tx,
+        input.workspaceId,
+        current.id,
+        input.parentId
+      );
+      changes.parentId = input.parentId;
+      record("parent_changed", current.parentId, input.parentId);
     }
     if (input.stateId !== undefined && input.stateId !== current.stateId) {
       const state = await findTeamState(tx, current.teamId, input.stateId);
@@ -357,4 +461,205 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
 
     return getIssueById(tx, input.workspaceId, current.id);
   });
+}
+
+export interface MoveIssueInput {
+  actorId: string;
+  issueId: string;
+  /** The issue that will sit directly below it, if any. */
+  nextId?: string | null;
+  /** The issue that will sit directly above it, if any. */
+  previousId?: string | null;
+  /** The column it's dropped into; defaults to its current state. */
+  stateId?: string;
+  workspaceId: string;
+}
+
+/**
+ * Drag and drop: places an issue between two neighbours, optionally in a
+ * new state. Only the moved issue's sort key changes.
+ */
+export function moveIssue(db: Database, input: MoveIssueInput) {
+  return db.transaction(async (tx) => {
+    const current = await lockIssue(tx, input.workspaceId, input.issueId);
+    const targetStateId = input.stateId ?? current.stateId;
+    const state = await findTeamState(tx, current.teamId, targetStateId);
+
+    const neighbourIds = [input.previousId, input.nextId].filter(
+      (id): id is string => Boolean(id)
+    );
+    const neighbours =
+      neighbourIds.length > 0
+        ? await tx
+            .select({ id: issue.id, sortOrder: issue.sortOrder })
+            .from(issue)
+            .where(
+              and(
+                inArray(issue.id, neighbourIds),
+                eq(issue.teamId, current.teamId),
+                eq(issue.stateId, state.id)
+              )
+            )
+        : [];
+    const keyOf = (id: string | null | undefined) => {
+      if (!id) {
+        return null;
+      }
+      const neighbour = neighbours.find((candidate) => candidate.id === id);
+      if (!neighbour) {
+        throw badRequest("Neighbouring issues must be in the same column");
+      }
+      return neighbour.sortOrder;
+    };
+    const before = keyOf(input.previousId);
+    const after = keyOf(input.nextId);
+    // Two concurrent moves can leave neighbours with equal keys; then just
+    // go below the previous one rather than fail.
+    const sortOrder =
+      before !== null && after !== null && before >= after
+        ? generateKeyBetween(before, null)
+        : generateKeyBetween(before, after);
+
+    const changes: IssueChanges = { sortOrder };
+    if (state.id !== current.stateId) {
+      Object.assign(changes, lifecycleFor(state.category, current, new Date()));
+      changes.stateId = state.id;
+      await tx.insert(issueEvent).values({
+        workspaceId: input.workspaceId,
+        issueId: current.id,
+        actorId: input.actorId,
+        type: "state_changed",
+        data: { from: current.stateId, to: state.id },
+      });
+    }
+    await tx.update(issue).set(changes).where(eq(issue.id, current.id));
+    return getIssueById(tx, input.workspaceId, current.id);
+  });
+}
+
+export interface ArchiveIssueInput {
+  actorId: string;
+  archived: boolean;
+  issueId: string;
+  workspaceId: string;
+}
+
+export function setIssueArchived(db: Database, input: ArchiveIssueInput) {
+  return db.transaction(async (tx) => {
+    const current = await lockIssue(tx, input.workspaceId, input.issueId);
+    if (Boolean(current.archivedAt) !== input.archived) {
+      await tx
+        .update(issue)
+        .set({ archivedAt: input.archived ? new Date() : null })
+        .where(eq(issue.id, current.id));
+      await tx.insert(issueEvent).values({
+        workspaceId: input.workspaceId,
+        issueId: current.id,
+        actorId: input.actorId,
+        type: input.archived ? "archived" : "unarchived",
+      });
+    }
+    return getIssueById(tx, input.workspaceId, current.id);
+  });
+}
+
+export interface SetIssueLabelsInput {
+  actorId: string;
+  issueId: string;
+  labelIds: string[];
+  workspaceId: string;
+}
+
+/** Replaces an issue's labels and logs which were added and removed. */
+export function setIssueLabels(db: Database, input: SetIssueLabelsInput) {
+  return db.transaction(async (tx) => {
+    const current = await lockIssue(tx, input.workspaceId, input.issueId);
+    const wanted = [...new Set(input.labelIds)];
+
+    if (wanted.length > 0) {
+      // Workspace labels, or labels of this issue's own team.
+      const allowed = await tx
+        .select({ id: label.id })
+        .from(label)
+        .where(
+          and(
+            inArray(label.id, wanted),
+            eq(label.workspaceId, input.workspaceId),
+            or(isNull(label.teamId), eq(label.teamId, current.teamId))
+          )
+        );
+      if (allowed.length !== wanted.length) {
+        throw badRequest("Some labels don't belong to this issue's team");
+      }
+    }
+
+    const existing = await tx
+      .select({ labelId: issueLabel.labelId })
+      .from(issueLabel)
+      .where(eq(issueLabel.issueId, current.id));
+    const had = new Set(existing.map((row) => row.labelId));
+    const added = wanted.filter((id) => !had.has(id));
+    const removed = [...had].filter((id) => !wanted.includes(id));
+
+    if (removed.length > 0) {
+      await tx
+        .delete(issueLabel)
+        .where(
+          and(
+            eq(issueLabel.issueId, current.id),
+            inArray(issueLabel.labelId, removed)
+          )
+        );
+    }
+    if (added.length > 0) {
+      await tx
+        .insert(issueLabel)
+        .values(added.map((labelId) => ({ issueId: current.id, labelId })));
+    }
+    if (added.length > 0 || removed.length > 0) {
+      await tx.insert(issueEvent).values({
+        workspaceId: input.workspaceId,
+        issueId: current.id,
+        actorId: input.actorId,
+        type: "labels_changed",
+        data: { added, removed },
+      });
+      // Labels live in another table, so bump updatedAt by hand.
+      await tx
+        .update(issue)
+        .set({ updatedAt: new Date() })
+        .where(eq(issue.id, current.id));
+    }
+    return getIssueById(tx, input.workspaceId, current.id);
+  });
+}
+
+/** An issue's history, oldest first, with who made each change. */
+export async function listIssueActivity(
+  db: Database,
+  workspaceId: string,
+  issueId: string
+) {
+  await getIssueById(db, workspaceId, issueId);
+  return db
+    .select({
+      id: issueEvent.id,
+      type: issueEvent.type,
+      data: issueEvent.data,
+      createdAt: issueEvent.createdAt,
+      actor: {
+        id: user.id,
+        name: user.name,
+        image: user.image,
+      },
+    })
+    .from(issueEvent)
+    .leftJoin(user, eq(user.id, issueEvent.actorId))
+    .where(
+      and(
+        eq(issueEvent.workspaceId, workspaceId),
+        eq(issueEvent.issueId, issueId)
+      )
+    )
+    .orderBy(asc(issueEvent.createdAt), asc(issueEvent.id));
 }

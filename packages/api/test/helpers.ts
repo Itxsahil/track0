@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 import type { Context } from "../src/context";
+import type { Publish, RealtimeEvent } from "../src/realtime";
 
 /**
  * Each test file deletes everything in this database, so it must be a
@@ -96,10 +97,22 @@ export async function addMember(
 
 type TestUser = Awaited<ReturnType<typeof createUser>>;
 
+/** Collects published realtime events so tests can check them. */
+export function recordingPublish() {
+  const events: { workspaceId: string; event: RealtimeEvent }[] = [];
+  const publish: Publish = (workspaceId, event) => {
+    events.push({ workspaceId, event });
+  };
+  return { events, publish };
+}
+
 /** The API context a signed-in request from this user would get. */
-export function contextFor(signedIn: TestUser | null): Context {
+export function contextFor(
+  signedIn: TestUser | null,
+  publish: Publish = () => undefined
+): Context {
   if (!signedIn) {
-    return { db, session: null };
+    return { db, publish, session: null };
   }
   const now = new Date();
   const session: Session = {
@@ -116,5 +129,5 @@ export function contextFor(signedIn: TestUser | null): Context {
       activeOrganizationId: null,
     },
   };
-  return { db, session };
+  return { db, publish, session };
 }

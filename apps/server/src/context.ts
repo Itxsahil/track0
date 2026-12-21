@@ -1,10 +1,11 @@
 import type { Context as ApiContext } from "@track0/api/context";
 import type { Context as HonoContext } from "hono";
+import { publish } from "./realtime";
 import { auth, db } from "./services";
 
-export type CreateContextOptions = {
+export interface CreateContextOptions {
   context: HonoContext;
-};
+}
 
 export async function createContext({
   context,
@@ -14,6 +15,7 @@ export async function createContext({
   });
   return {
     db,
+    publish,
     session,
   };
 }
