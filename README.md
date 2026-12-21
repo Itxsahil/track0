@@ -106,6 +106,19 @@ Press ⌘K and type to search issues, or open the Search page for snippets and a
 
 Filter a team's issues, then use the bookmark button to save the filters as a view: shared with the workspace, or private to you. Views appear in the sidebar. Issues can block each other, duplicate one another or just be related. Blocked issues show a "Blocked" tag until their blockers are done, and an issue marked as a duplicate moves to its team's Duplicate state.
 
+### Public API
+
+Create a key under Settings → API keys and send it as `Authorization: Bearer t0_…`. A key works only in the workspace it was created in, and acts as the person who created it. track0 stores only a hash of each key, so a key is shown once. The API accepts only keys, never browser cookies.
+
+Every procedure is available as `POST /api/v1/<router>/<procedure>` with a JSON body. The server serves interactive docs at `/api/v1` and the OpenAPI spec at `/api/v1/spec.json`.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/issues/create \
+  -H "Authorization: Bearer t0_…" \
+  -H "Content-Type: application/json" \
+  -d '{"workspaceId":"…","teamId":"…","title":"Created from the API"}'
+```
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.
