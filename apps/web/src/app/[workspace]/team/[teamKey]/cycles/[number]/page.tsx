@@ -18,11 +18,11 @@ import { toast } from "sonner";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CycleDialog } from "@/components/cycle-dialogs";
-import { CycleProgressBar } from "@/components/cycle-progress";
 import { IssueFilterBar, useIssueFilters } from "@/components/issue-filters";
 import { TeamIssueList } from "@/components/issue-list";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
+import { ProgressBar } from "@/components/progress-bar";
 import { cycleDates, cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
 import type { Cycle, Team } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
@@ -172,7 +172,7 @@ function CycleDetail() {
           <span>{cycleDates(cycle)}</span>
           <span className="text-muted-foreground">{statusText(cycle)}</span>
         </div>
-        <CycleProgressBar cycle={cycle} />
+        <ProgressBar counts={cycle} />
       </div>
       <CycleIssues cycle={cycle} team={team} />
     </div>
