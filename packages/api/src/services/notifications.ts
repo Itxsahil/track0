@@ -227,20 +227,26 @@ export function processIssueEvents(
       return [];
     }
     const byWorkspace = new Map<string, string[]>();
-    // In order: an event's subscriptions affect who hears about the next.
-    for (const event of events) {
+    const handle = async (event: (typeof events)[number]) => {
       const rows = await notificationsFor(tx, event);
-      if (rows.length > 0) {
-        const created = await tx
-          .insert(notification)
-          .values(rows)
-          .onConflictDoNothing()
-          .returning({ id: notification.id });
-        const ids = byWorkspace.get(event.workspaceId) ?? [];
-        ids.push(...created.map((row) => row.id));
-        byWorkspace.set(event.workspaceId, ids);
+      if (rows.length === 0) {
+        return;
       }
-    }
+      const created = await tx
+        .insert(notification)
+        .values(rows)
+        .onConflictDoNothing()
+        .returning({ id: notification.id });
+      const ids = byWorkspace.get(event.workspaceId) ?? [];
+      ids.push(...created.map((row) => row.id));
+      byWorkspace.set(event.workspaceId, ids);
+    };
+    // One at a time, in order: an event's subscriptions decide who hears
+    // about the next one, and a transaction runs one query at a time.
+    await events.reduce<Promise<void>>(
+      (previous, event) => previous.then(() => handle(event)),
+      Promise.resolve()
+    );
     await tx
       .update(issueEvent)
       .set({ processedAt: new Date() })
