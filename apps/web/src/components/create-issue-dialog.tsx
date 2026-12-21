@@ -27,7 +27,9 @@ import {
   PriorityPicker,
   StatePicker,
 } from "@/components/issue-pickers";
+import { ProjectPicker } from "@/components/project-pickers";
 import { isTypingTarget } from "@/lib/keyboard";
+import { useProjects } from "@/lib/projects";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -35,6 +37,7 @@ export interface CreateIssueDefaults {
   assigneeId?: string | null;
   cycleId?: string | null;
   parentId?: string;
+  projectId?: string | null;
   stateId?: string;
   teamId?: string;
 }
@@ -74,8 +77,12 @@ function CreateIssueForm({
   const [cycleId, setCycleId] = useState<string | null>(
     defaults.cycleId ?? null
   );
+  const [projectId, setProjectId] = useState<string | null>(
+    defaults.projectId ?? null
+  );
   const [chosenStateId, setChosenStateId] = useState(defaults.stateId);
   const states = useTeamStates(teamId);
+  const projects = useProjects();
   const team = teams.find((entry) => entry.id === teamId);
 
   // Until a state is picked, show where the server will put the issue.
@@ -96,6 +103,7 @@ function CreateIssueForm({
         stateId: chosenStateId,
         parentId: defaults.parentId,
         cycleId,
+        projectId,
       });
       if (labelIds.length > 0) {
         await client.issues.setLabels({
@@ -159,6 +167,15 @@ function CreateIssueForm({
                 setChosenStateId(undefined);
                 setLabelIds([]);
                 setCycleId(null);
+                // Keep the project only if the new team is part of it.
+                setProjectId((current) =>
+                  current &&
+                  projects.data
+                    ?.find((project) => project.id === current)
+                    ?.teamIds.includes(String(value))
+                    ? current
+                    : null
+                );
               }}
               value={teamId}
             >
@@ -222,6 +239,12 @@ function CreateIssueForm({
           cycleId={cycleId}
           look="full"
           onChange={setCycleId}
+          teamId={teamId}
+        />
+        <ProjectPicker
+          look="full"
+          onChange={setProjectId}
+          projectId={projectId}
           teamId={teamId}
         />
       </div>

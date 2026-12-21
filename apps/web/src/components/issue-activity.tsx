@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Markdown } from "@/components/markdown";
 import { cycleTitle, useTeamCycles } from "@/lib/cycles";
 import { Avatar, priorityLabel } from "@/lib/issue-meta";
+import { useProjects } from "@/lib/projects";
 import type { Comment, Issue, IssueActivity } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
@@ -51,6 +52,10 @@ function useDescribeEvent(issue: Issue) {
   const { members, labels } = useWorkspace();
   const states = useTeamStates(issue.teamId);
   const cycles = useTeamCycles(issue.teamId);
+  const projects = useProjects();
+  const projectName = (id: unknown) =>
+    projects.data?.find((project) => project.id === id)?.name ??
+    "a deleted project";
   const cycleName = (id: unknown) => {
     const found = cycles.data?.find((cycle) => cycle.id === id);
     return found ? cycleTitle(found) : "a deleted cycle";
@@ -102,6 +107,12 @@ function useDescribeEvent(issue: Issue) {
       }
       case "cycle_changed":
         return describeCycleChange(event, cycleName);
+      case "project_changed":
+        return to
+          ? `added it to ${projectName(to)}`
+          : `removed it from ${projectName(from)}`;
+      case "milestone_changed":
+        return to ? "changed its milestone" : "removed its milestone";
       case "archived":
         return "archived the issue";
       case "unarchived":

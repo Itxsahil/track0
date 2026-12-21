@@ -169,6 +169,83 @@ export const label = pgTable(
   ]
 );
 
+/** Where a project stands. completed and canceled set their timestamps. */
+export const projectStatus = pgEnum("project_status", [
+  "backlog",
+  "planned",
+  "started",
+  "paused",
+  "completed",
+  "canceled",
+]);
+
+/** A piece of work with a goal and a date, shared by one or more teams. */
+export const project = pgTable(
+  "project",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Markdown. */
+    description: text("description"),
+    status: projectStatus("status").default("planned").notNull(),
+    leadId: text("lead_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    startDate: date("start_date"),
+    targetDate: date("target_date"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index("project_workspace_idx").on(table.workspaceId),
+    check(
+      "project_dates_in_order",
+      sql`${table.startDate} is null or ${table.targetDate} is null or ${table.startDate} <= ${table.targetDate}`
+    ),
+  ]
+);
+
+/** The teams a project spans. Only their issues can join the project. */
+export const projectTeam = pgTable(
+  "project_team",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.teamId] }),
+    index("project_team_team_idx").on(table.teamId),
+  ]
+);
+
+/** A checkpoint inside a project, such as "Beta" or "Launch". */
+export const projectMilestone = pgTable(
+  "project_milestone",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    targetDate: date("target_date"),
+    sortOrder: sortKey("sort_order").notNull(),
+    ...timestamps,
+  },
+  (table) => [index("project_milestone_project_idx").on(table.projectId)]
+);
+
 export const issue = pgTable(
   "issue",
   {
@@ -198,6 +275,13 @@ export const issue = pgTable(
     cycleId: uuid("cycle_id").references(() => cycle.id, {
       onDelete: "set null",
     }),
+    projectId: uuid("project_id").references(() => project.id, {
+      onDelete: "set null",
+    }),
+    /** A milestone of the issue's project. Cleared when the project changes. */
+    milestoneId: uuid("milestone_id").references(() => projectMilestone.id, {
+      onDelete: "set null",
+    }),
     sortOrder: sortKey("sort_order").notNull(),
     estimate: integer("estimate"),
     dueDate: date("due_date"),
@@ -220,6 +304,8 @@ export const issue = pgTable(
     index("issue_assignee_idx").on(table.assigneeId),
     index("issue_parent_idx").on(table.parentId),
     index("issue_cycle_idx").on(table.cycleId),
+    index("issue_project_idx").on(table.projectId),
+    index("issue_milestone_idx").on(table.milestoneId),
     check("issue_priority_range", sql`${table.priority} BETWEEN 0 AND 4`),
     check("issue_not_own_parent", sql`${table.parentId} <> ${table.id}`),
   ]
@@ -296,6 +382,9 @@ export const trackerRelations = defineRelationsPart(
     workflowState,
     label,
     cycle,
+    project,
+    projectTeam,
+    projectMilestone,
     issue,
     issueLabel,
     issueEvent,
@@ -314,6 +403,24 @@ export const trackerRelations = defineRelationsPart(
       issues: r.many.issue({ from: r.team.id, to: r.issue.teamId }),
       cycles: r.many.cycle({ from: r.team.id, to: r.cycle.teamId }),
     },
+    project: {
+      lead: r.one.user({ from: r.project.leadId, to: r.user.id }),
+      teams: r.many.team({
+        from: r.project.id.through(r.projectTeam.projectId),
+        to: r.team.id.through(r.projectTeam.teamId),
+      }),
+      milestones: r.many.projectMilestone({
+        from: r.project.id,
+        to: r.projectMilestone.projectId,
+      }),
+      issues: r.many.issue({ from: r.project.id, to: r.issue.projectId }),
+    },
+    projectMilestone: {
+      project: r.one.project({
+        from: r.projectMilestone.projectId,
+        to: r.project.id,
+      }),
+    },
     cycle: {
       team: r.one.team({ from: r.cycle.teamId, to: r.team.id }),
       issues: r.many.issue({ from: r.cycle.id, to: r.issue.cycleId }),
@@ -328,6 +435,11 @@ export const trackerRelations = defineRelationsPart(
         to: r.workflowState.id,
       }),
       cycle: r.one.cycle({ from: r.issue.cycleId, to: r.cycle.id }),
+      project: r.one.project({ from: r.issue.projectId, to: r.project.id }),
+      milestone: r.one.projectMilestone({
+        from: r.issue.milestoneId,
+        to: r.projectMilestone.id,
+      }),
       assignee: r.one.user({ from: r.issue.assigneeId, to: r.user.id }),
       creator: r.one.user({ from: r.issue.creatorId, to: r.user.id }),
       parent: r.one.issue({

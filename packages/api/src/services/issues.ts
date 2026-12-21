@@ -14,6 +14,7 @@ import { generateKeyBetween } from "fractional-indexing";
 
 import { assertCycleForTeam } from "./cycles";
 import { badRequest, notFound } from "./errors";
+import { assertMilestoneInProject, assertProjectForTeam } from "./projects";
 import type { Executor } from "./workspaces";
 import { isMember } from "./workspaces";
 
@@ -39,6 +40,8 @@ const issueFields = {
   creatorId: issue.creatorId,
   parentId: issue.parentId,
   cycleId: issue.cycleId,
+  projectId: issue.projectId,
+  milestoneId: issue.milestoneId,
   sortOrder: issue.sortOrder,
   estimate: issue.estimate,
   dueDate: issue.dueDate,
@@ -249,8 +252,10 @@ export interface CreateIssueInput {
   assigneeId?: string | null;
   cycleId?: string | null;
   description?: string | null;
+  milestoneId?: string | null;
   parentId?: string | null;
   priority?: number;
+  projectId?: string | null;
   stateId?: string;
   teamId: string;
   title: string;
@@ -281,6 +286,10 @@ export function createIssue(db: Database, input: CreateIssueInput) {
     );
     await assertAssignable(tx, input.workspaceId, input.assigneeId);
     await assertParentInWorkspace(tx, input.workspaceId, input.parentId);
+    await assertProjectPlacement(tx, input.workspaceId, input.teamId, {
+      projectId: input.projectId ?? null,
+      milestoneId: input.milestoneId ?? null,
+    });
 
     const [created] = await tx
       .insert(issue)
@@ -296,6 +305,8 @@ export function createIssue(db: Database, input: CreateIssueInput) {
         creatorId: input.actorId,
         parentId: input.parentId ?? null,
         cycleId: input.cycleId ?? null,
+        projectId: input.projectId ?? null,
+        milestoneId: input.milestoneId ?? null,
         sortOrder: await topOfColumnKey(tx, input.teamId, state.id),
         ...lifecycleFor(state.category, { startedAt: null }, new Date()),
       })
@@ -323,8 +334,11 @@ export interface ListIssuesInput {
   includeArchived?: boolean;
   labelId?: string;
   limit?: number;
+  milestoneId?: string;
   parentId?: string;
   priority?: number;
+  /** A project id, or null for issues in no project. */
+  projectId?: string | null;
   stateId?: string;
   teamId?: string;
   workspaceId: string;
@@ -354,6 +368,16 @@ export function listIssues(db: Database, input: ListIssuesInput) {
         ? isNull(issue.cycleId)
         : eq(issue.cycleId, input.cycleId)
     );
+  }
+  if (input.projectId !== undefined) {
+    filters.push(
+      input.projectId === null
+        ? isNull(issue.projectId)
+        : eq(issue.projectId, input.projectId)
+    );
+  }
+  if (input.milestoneId) {
+    filters.push(eq(issue.milestoneId, input.milestoneId));
   }
   if (input.parentId) {
     filters.push(eq(issue.parentId, input.parentId));
@@ -410,8 +434,12 @@ export interface UpdateIssueInput {
   /** YYYY-MM-DD, or null to clear. */
   dueDate?: string | null;
   issueId: string;
+  /** A milestone of the issue's (new) project, or null. */
+  milestoneId?: string | null;
   parentId?: string | null;
   priority?: number;
+  /** A project the issue's team is part of, or null. */
+  projectId?: string | null;
   stateId?: string;
   title?: string;
   workspaceId: string;
@@ -449,6 +477,82 @@ function diffPlainFields(
     changes.description = input.description;
     // Descriptions can be long, so the event only notes that it changed.
     record("description_changed", null, null);
+  }
+}
+
+/** Checks a project and milestone pair for an issue of `teamId`. */
+async function assertProjectPlacement(
+  tx: Executor,
+  workspaceId: string,
+  teamId: string,
+  next: { projectId: string | null; milestoneId: string | null }
+) {
+  if (next.projectId) {
+    await assertProjectForTeam(tx, workspaceId, teamId, next.projectId);
+  }
+  if (next.milestoneId) {
+    await assertMilestoneInProject(
+      tx,
+      workspaceId,
+      next.projectId,
+      next.milestoneId
+    );
+  }
+}
+
+function nextMilestoneId(
+  input: UpdateIssueInput,
+  current: IssueRow,
+  projectChanged: boolean
+): string | null {
+  if (input.milestoneId !== undefined) {
+    return input.milestoneId;
+  }
+  return projectChanged ? null : current.milestoneId;
+}
+
+/**
+ * Project and milestone changes. Moving to another project drops the
+ * milestone unless a new one (of that project) is given.
+ */
+async function diffProjectFields(
+  tx: Executor,
+  input: UpdateIssueInput,
+  current: IssueRow,
+  changes: IssueChanges,
+  record: RecordChange
+) {
+  const projectId =
+    input.projectId === undefined ? current.projectId : input.projectId;
+  const projectChanged = projectId !== current.projectId;
+  const milestoneId = nextMilestoneId(input, current, projectChanged);
+  const milestoneChanged = milestoneId !== current.milestoneId;
+  if (!(projectChanged || milestoneChanged)) {
+    return;
+  }
+  if (projectChanged && projectId) {
+    await assertProjectForTeam(
+      tx,
+      input.workspaceId,
+      current.teamId,
+      projectId
+    );
+  }
+  if (milestoneChanged && milestoneId) {
+    await assertMilestoneInProject(
+      tx,
+      input.workspaceId,
+      projectId,
+      milestoneId
+    );
+  }
+  if (projectChanged) {
+    changes.projectId = projectId;
+    record("project_changed", current.projectId, projectId);
+  }
+  if (milestoneChanged) {
+    changes.milestoneId = milestoneId;
+    record("milestone_changed", current.milestoneId, milestoneId);
   }
 }
 
@@ -494,6 +598,7 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
       changes.parentId = input.parentId;
       record("parent_changed", current.parentId, input.parentId);
     }
+    await diffProjectFields(tx, input, current, changes, record);
     if (input.cycleId !== undefined && input.cycleId !== current.cycleId) {
       changes.cycleId = input.cycleId;
       record("cycle_changed", current.cycleId, input.cycleId);
