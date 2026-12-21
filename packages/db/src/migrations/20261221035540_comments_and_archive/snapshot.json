@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "4b65a5a3-3a20-4282-ace9-5eca30c7ac82",
-  "prevIds": [
-    "357dcb45-6921-4cb2-bf04-f5baeef23985"
-  ],
+  "prevIds": ["357dcb45-6921-4cb2-bf04-f5baeef23985"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "comment"
-      ],
+      "statementTarget": ["table", "public", "comment"],
       "writes": [
         "s|tbl|public.comment",
         "n|tbl|public.comment",
@@ -22,36 +16,21 @@
         "n|type|public.comment",
         "n|rel|public.comment_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue",
-        "archived_at"
-      ],
+      "statementTarget": ["column", "public", "issue", "archived_at"],
       "writes": [
         "s|col|public.issue.archived_at",
         "n|col|public.issue.archived_at",
         "e|col|public.issue.archived_at"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "comment",
-        "comment_issue_idx"
-      ],
+      "statementTarget": ["index", "public", "comment", "comment_issue_idx"],
       "writes": [
         "s|idx|public.comment_issue_idx",
         "n|idx|public.comment_issue_idx",
@@ -67,11 +46,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "comment"
-      ],
+      "statementTarget": ["table", "public", "comment"],
       "writes": [
         "s|fk|public.comment.comment_workspace_id_organization_id_fkey",
         "n|fk|public.comment.comment_workspace_id_organization_id_fkey",
@@ -90,11 +65,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "comment"
-      ],
+      "statementTarget": ["table", "public", "comment"],
       "writes": [
         "s|fk|public.comment.comment_issue_id_issue_id_fkey",
         "n|fk|public.comment.comment_issue_id_issue_id_fkey",
@@ -113,11 +84,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "comment"
-      ],
+      "statementTarget": ["table", "public", "comment"],
       "writes": [
         "s|fk|public.comment.comment_author_id_user_id_fkey",
         "n|fk|public.comment.comment_author_id_user_id_fkey",
@@ -310,14 +277,10 @@
         "table": "comment",
         "name": "comment_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -330,14 +293,10 @@
         "table": "comment",
         "name": "comment_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -350,14 +309,10 @@
         "table": "comment",
         "name": "comment_author_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "author_id"
-        ],
+        "columns": ["author_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -369,9 +324,7 @@
         "schema": "public",
         "table": "comment",
         "name": "comment_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }

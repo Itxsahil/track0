@@ -29,9 +29,9 @@ import { useTeamStates, useWorkspace } from "@/lib/workspace";
  * "icon" shows only the icon (list rows, cards); "full" adds the value's
  * name (issue page sidebar, create dialog).
  */
-type Look = "icon" | "full";
+export type Look = "icon" | "full";
 
-function triggerButton(look: Look, label: string) {
+export function triggerButton(look: Look, label: string) {
   return (
     <Button
       aria-label={label}
@@ -44,7 +44,7 @@ function triggerButton(look: Look, label: string) {
 }
 
 /** Stops a click on a picker from also opening the row it sits in. */
-function stopRowClick(event: React.MouseEvent) {
+export function stopRowClick(event: React.MouseEvent) {
   event.stopPropagation();
 }
 
@@ -147,19 +147,24 @@ export function AssigneePicker({
   assigneeId,
   onChange,
   look = "icon",
+  role = "Assignee",
+  emptyLabel = "Unassigned",
 }: {
   assigneeId: string | null;
   onChange: (assigneeId: string | null) => void;
   look?: Look;
+  /** What the person is, such as "Lead". */
+  role?: string;
+  emptyLabel?: string;
 }) {
   const { members } = useWorkspace();
   const assignee = members.find((member) => member.id === assigneeId);
-  const label = assignee ? assignee.name : "Unassigned";
+  const label = assignee ? assignee.name : emptyLabel;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         onClick={stopRowClick}
-        render={triggerButton(look, `Assignee: ${label}`)}
+        render={triggerButton(look, `${role}: ${label}`)}
       >
         {assignee ? (
           <Avatar image={assignee.image} name={assignee.name} />
@@ -170,7 +175,7 @@ export function AssigneePicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-48" onClick={stopRowClick}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Assignee</DropdownMenuLabel>
+          <DropdownMenuLabel>{role}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={(value) =>
               onChange(value === UNASSIGNED ? null : String(value))
@@ -179,7 +184,7 @@ export function AssigneePicker({
           >
             <DropdownMenuRadioItem value={UNASSIGNED}>
               <CircleUserIcon className="text-muted-foreground" />
-              Unassigned
+              {emptyLabel}
             </DropdownMenuRadioItem>
             {members.map((member) => (
               <DropdownMenuRadioItem key={member.id} value={member.id}>

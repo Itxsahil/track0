@@ -12,6 +12,7 @@ import {
 } from "@track0/ui/components/dropdown-menu";
 import { cn } from "@track0/ui/lib/utils";
 import {
+  BoxIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
   PenSquareIcon,
@@ -169,6 +170,12 @@ export function AppSidebar() {
           icon={<CircleUserIcon className="size-4" />}
         >
           My issues
+        </NavLink>
+        <NavLink
+          href={`${base}/projects`}
+          icon={<BoxIcon className="size-4" />}
+        >
+          Projects
         </NavLink>
       </nav>
 

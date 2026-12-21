@@ -59,10 +59,3 @@ export function toDateInput(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
-
-/** Completed share of a cycle's issues, 0 to 1. */
-export function cycleProgress(
-  cycle: Pick<Cycle, "issueCount" | "completedCount">
-) {
-  return cycle.issueCount === 0 ? 0 : cycle.completedCount / cycle.issueCount;
-}
