@@ -4,6 +4,7 @@ import type { Mailer } from "@track0/email";
 import type { Publish } from "./realtime";
 import type { RolloverResult } from "./services/cycles";
 import { planCyclesForAllTeams, rolloverDueCycles } from "./services/cycles";
+import { failStaleImports } from "./services/importers/core";
 import type { ProcessedNotifications } from "./services/notifications";
 import {
   processIssueEvents,
@@ -73,6 +74,7 @@ export async function runScheduledJobs(
   publishRollover(publish, await rolloverDueCycles(db, now));
   publishRollover(publish, await planCyclesForAllTeams(db, now));
   await sendNotificationDigests(db, { ...options, now });
+  await failStaleImports(db, now);
 }
 
 const SCHEDULED_INTERVAL_MS = 60_000;
