@@ -12,6 +12,7 @@ import {
   setIssueLabels,
   updateIssue,
 } from "../services/issues";
+import { searchIssues } from "../services/search";
 
 const workspaceId = z.string().min(1);
 const issueId = z.uuid();
@@ -41,6 +42,20 @@ export const issuesRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(({ context, input }) => listIssues(context.db, input)),
+
+  /** Full-text and fuzzy search over titles, descriptions and comments. */
+  search: protectedProcedure
+    .input(
+      z.object({
+        workspaceId,
+        query: z.string().trim().min(1).max(200),
+        teamId: z.uuid().optional(),
+        includeArchived: z.boolean().optional(),
+        limit: z.int().min(1).max(100).optional(),
+      })
+    )
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) => searchIssues(context.db, input)),
 
   get: protectedProcedure
     .input(z.object({ workspaceId, identifier: z.string().min(3).max(20) }))

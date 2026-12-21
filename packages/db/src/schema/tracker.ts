@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
   boolean,
@@ -31,6 +32,19 @@ import { organization, user } from "./auth";
 const sortKey = customType<{ data: string }>({
   dataType: () => 'text COLLATE "C"',
 });
+
+/** Postgres full-text search document, filled by a generated column. */
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
+/**
+ * Search uses the "simple" text configuration: no stemming or stop words,
+ * so it works the same in every language, and prefix matching ("logi:*")
+ * still finds "login". pg_trgm handles typos in titles.
+ */
+const searchDocument = (weighted: SQL) =>
+  tsvector("search_vector").generatedAlwaysAs(weighted);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -290,6 +304,9 @@ export const issue = pgTable(
     canceledAt: timestamp("canceled_at", { withTimezone: true }),
     /** Archived issues are hidden from lists but keep their number. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    searchVector: searchDocument(
+      sql`setweight(to_tsvector('simple', coalesce(title, '')), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')`
+    ),
     ...timestamps,
   },
   (table) => [
@@ -306,6 +323,12 @@ export const issue = pgTable(
     index("issue_cycle_idx").on(table.cycleId),
     index("issue_project_idx").on(table.projectId),
     index("issue_milestone_idx").on(table.milestoneId),
+    index("issue_search_idx").using("gin", table.searchVector),
+    // Needs the pg_trgm extension, created in the migration that adds this.
+    index("issue_title_trgm_idx").using(
+      "gin",
+      sql`${table.title} gin_trgm_ops`
+    ),
     check("issue_priority_range", sql`${table.priority} BETWEEN 0 AND 4`),
     check("issue_not_own_parent", sql`${table.parentId} <> ${table.id}`),
   ]
@@ -341,9 +364,15 @@ export const comment = pgTable(
       onDelete: "set null",
     }),
     body: text("body").notNull(),
+    searchVector: searchDocument(
+      sql`to_tsvector('simple', coalesce(body, ''))`
+    ),
     ...timestamps,
   },
-  (table) => [index("comment_issue_idx").on(table.issueId, table.createdAt)]
+  (table) => [
+    index("comment_issue_idx").on(table.issueId, table.createdAt),
+    index("comment_search_idx").using("gin", table.searchVector),
+  ]
 );
 
 /**
