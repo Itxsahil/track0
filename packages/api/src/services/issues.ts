@@ -4,6 +4,7 @@ import {
   issue,
   issueEvent,
   issueLabel,
+  issueRelation,
   label,
   team,
   workflowState,
@@ -64,6 +65,15 @@ export const issueFields = {
     where child.parent_id = ${issue.id} and child.archived_at is null
       and child.completed_at is not null
   )`,
+  /** Unfinished issues that block this one. */
+  blockedByCount: sql<number>`(
+    select count(*)::int from ${issueRelation}
+    join ${issue} as blocker on blocker.id = ${issueRelation.issueId}
+    where ${issueRelation.relatedIssueId} = ${issue.id}
+      and ${issueRelation.type} = 'blocks'
+      and blocker.archived_at is null
+      and blocker.completed_at is null and blocker.canceled_at is null
+  )`,
 };
 
 export function selectIssues(db: Executor) {
@@ -75,7 +85,7 @@ export function selectIssues(db: Executor) {
 }
 
 /** Lifecycle timestamps for an issue that moves into a state category. */
-function lifecycleFor(
+export function lifecycleFor(
   category: StateCategory,
   current: Pick<IssueRow, "startedAt">,
   now: Date
@@ -108,7 +118,7 @@ function lifecycleFor(
 }
 
 /** A sort key that places an issue at the top of its state's column. */
-async function topOfColumnKey(
+export async function topOfColumnKey(
   tx: Executor,
   teamId: string,
   stateId: string

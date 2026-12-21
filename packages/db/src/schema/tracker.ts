@@ -491,6 +491,81 @@ export const notificationSetting = pgTable("notification_setting", {
   ...timestamps,
 });
 
+/**
+ * How two issues relate. Stored once per pair: "blocks" means issue_id
+ * blocks related_issue_id, "duplicate" means issue_id duplicates
+ * related_issue_id, and "related" is stored with the smaller id first.
+ */
+export const issueRelationType = pgEnum("issue_relation_type", [
+  "blocks",
+  "duplicate",
+  "related",
+]);
+
+export const issueRelation = pgTable(
+  "issue_relation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    relatedIssueId: uuid("related_issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    type: issueRelationType("type").notNull(),
+    creatorId: text("creator_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("issue_relation_pair_unique").on(
+      table.issueId,
+      table.relatedIssueId,
+      table.type
+    ),
+    index("issue_relation_related_idx").on(table.relatedIssueId),
+    check(
+      "issue_relation_not_self",
+      sql`${table.issueId} <> ${table.relatedIssueId}`
+    ),
+    check(
+      "issue_relation_related_ordered",
+      sql`${table.type} <> 'related' or ${table.issueId} < ${table.relatedIssueId}`
+    ),
+  ]
+);
+
+/**
+ * A named set of issue filters. Shared views show for everyone in the
+ * workspace; the rest only for their owner.
+ */
+export const savedView = pgTable(
+  "saved_view",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    /** A team's view; null for a view across all teams. */
+    teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
+    /** The filters, as the URL query the issue pages use (assignee=me&…). */
+    query: text("query").default("").notNull(),
+    shared: boolean("shared").default(true).notNull(),
+    ...timestamps,
+  },
+  (table) => [index("saved_view_workspace_idx").on(table.workspaceId)]
+);
+
 export const trackerRelations = defineRelationsPart(
   {
     organization,

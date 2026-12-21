@@ -76,6 +76,10 @@ Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the
 
 Press ⌘K and type to search issues, or open the Search page for snippets and a team filter. Search uses Postgres full-text search over titles, descriptions and comments (every word matches as a prefix, so "logi" finds "login"), plus `pg_trgm` for typos in titles. An identifier like `ENG-142` jumps straight to that issue. The migration enables `pg_trgm`; it's a trusted extension, so the database owner can create it without superuser rights.
 
+### Saved views and relations
+
+Filter a team's issues, then use the bookmark button to save the filters as a view: shared with the workspace, or private to you. Views appear in the sidebar. Issues can block each other, duplicate one another or just be related. Blocked issues show a "Blocked" tag until their blockers are done, and an issue marked as a duplicate moves to its team's Duplicate state.
+
 ## Changing the database schema
 
 The schema lives in `packages/db/src/schema`. `auth.ts` is generated (see [Better Auth Schema Generation](#better-auth-schema-generation)); the tracker tables are in `tracker.ts`.
