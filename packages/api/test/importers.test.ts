@@ -225,6 +225,53 @@ describe("Linear import", () => {
     ).toHaveLength(3);
   });
 
+  test("running again after a failure still sets parents", async () => {
+    const context = await setup();
+    const parent = linearNode("1");
+    const child = linearNode("2", { parent: { id: "1" } });
+    // The first run copies both, then fails on the next page before it
+    // gets to parents.
+    let calls = 0;
+    const failing = await createImportJob(db, {
+      workspaceId: context.workspace.id,
+      teamId: context.team.id,
+      actorId: context.owner.id,
+      source: "linear",
+      sourceName: "LIN",
+    });
+    await runImport(db, {
+      workspaceId: context.workspace.id,
+      teamId: context.team.id,
+      actorId: context.owner.id,
+      source: "linear",
+      jobId: failing.id,
+      pages: linearIssues({
+        apiKey: "lin_api_test",
+        teamKey: "LIN",
+        fetch: () => {
+          calls += 1;
+          if (calls > 1) {
+            return Promise.resolve(
+              Response.json({ errors: [{ message: "Rate limited" }] })
+            );
+          }
+          return fakeLinear([[parent, child], []])();
+        },
+      }),
+    });
+    const before = await listIssues(db, { workspaceId: context.workspace.id });
+    expect(before.find((row) => row.title === "Linear 2")?.parentId).toBeNull();
+
+    const rerun = await importLinear(context, [[parent, child]]);
+    expect(rerun?.status).toBe("completed");
+    expect(rerun?.skippedCount).toBe(2);
+    const after = await listIssues(db, { workspaceId: context.workspace.id });
+    const parentRow = after.find((row) => row.title === "Linear 1");
+    expect(after.find((row) => row.title === "Linear 2")?.parentId).toBe(
+      parentRow?.id ?? "missing"
+    );
+  });
+
   test("a wrong key or team is recorded on the job", async () => {
     const context = await setup();
     const job = await createImportJob(db, {
@@ -266,6 +313,57 @@ describe("Jira import", () => {
       normalizeJiraSite("https://evil.com/.atlassian.net")
     ).toThrow();
     expect(() => normalizeJiraSite("https://169.254.169.254")).toThrow();
+  });
+
+  test("ids from different Jira sites never collide", async () => {
+    const idsFrom = async (site: string) => {
+      const ids: (string | null)[] = [];
+      const pages = jiraIssues({
+        site,
+        email: "me@example.com",
+        apiToken: "token-123456",
+        projectKey: "PROJ",
+        fetch: () =>
+          Promise.resolve(
+            Response.json({
+              isLast: true,
+              issues: [
+                {
+                  id: "10001",
+                  key: "PROJ-1",
+                  fields: {
+                    summary: "Same id",
+                    description: null,
+                    status: { name: "To Do", statusCategory: { key: "new" } },
+                    priority: null,
+                    assignee: null,
+                    labels: [],
+                    duedate: null,
+                    created: "2026-01-01T09:00:00.000+0000",
+                    resolutiondate: null,
+                    parent: { id: "10000" },
+                    comment: { comments: [] },
+                  },
+                },
+              ],
+            })
+          ),
+      });
+      for await (const page of pages) {
+        for (const item of page) {
+          ids.push(item.externalId, item.parentExternalId);
+        }
+      }
+      return ids;
+    };
+    expect(await idsFrom("acme.atlassian.net")).toEqual([
+      "acme.atlassian.net:10001",
+      "acme.atlassian.net:10000",
+    ]);
+    expect(await idsFrom("beta.atlassian.net")).toEqual([
+      "beta.atlassian.net:10001",
+      "beta.atlassian.net:10000",
+    ]);
   });
 
   test("turns Atlassian Document Format into Markdown", () => {
@@ -447,6 +545,27 @@ describe("import jobs", () => {
       (caught: unknown) => caught
     );
     expect(error instanceof ORPCError ? error.code : null).toBe("CONFLICT");
+
+    // Two starts at the same moment: only one gets through.
+    await failStaleImports(db, new Date(Date.now() + 60 * 60 * 1000));
+    const startLinear = () =>
+      createImportJob(db, {
+        workspaceId: context.workspace.id,
+        teamId: context.team.id,
+        actorId: context.owner.id,
+        source: "linear",
+        sourceName: "LIN",
+      }).then(
+        () => "started",
+        (caught: unknown) =>
+          caught instanceof ORPCError ? caught.code : String(caught)
+      );
+    expect((await Promise.all([startLinear(), startLinear()])).sort()).toEqual([
+      "CONFLICT",
+      "started",
+    ]);
+    await failStaleImports(db, new Date(Date.now() + 60 * 60 * 1000));
+    await db.delete(importJob).where(eq(importJob.source, "linear"));
 
     // A run that stopped making progress is marked failed.
     await failStaleImports(db, new Date(Date.now() + 60 * 60 * 1000));

@@ -17,6 +17,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -663,7 +664,13 @@ export const importJob = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index("import_job_workspace_idx").on(table.workspaceId)]
+  (table) => [
+    index("import_job_workspace_idx").on(table.workspaceId),
+    // At most one running import per source in a workspace.
+    uniqueIndex("import_job_one_running_idx")
+      .on(table.workspaceId, table.source)
+      .where(sql`${table.status} = 'running'`),
+  ]
 );
 
 /** Which source issue became which track0 issue, so reruns skip them. */

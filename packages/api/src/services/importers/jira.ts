@@ -130,8 +130,10 @@ function toImported(
     fields.status.statusCategory?.key
   );
   const resolved = fields.resolutiondate ?? null;
+  // Jira ids are only unique within one site.
+  const host = new URL(site).hostname;
   return {
-    externalId: node.id,
+    externalId: `${host}:${node.id}`,
     identifier: node.key,
     title: fields.summary || node.key,
     description: adfToMarkdown(fields.description),
@@ -146,7 +148,7 @@ function toImported(
     stateName: fields.status.name,
     stateCategory,
     assigneeEmail: fields.assignee?.emailAddress ?? null,
-    parentExternalId: fields.parent?.id ?? null,
+    parentExternalId: fields.parent ? `${host}:${fields.parent.id}` : null,
     labels: fields.labels,
     comments: (fields.comment?.comments ?? []).map((comment) => ({
       body: adfToMarkdown(comment.body) ?? "",

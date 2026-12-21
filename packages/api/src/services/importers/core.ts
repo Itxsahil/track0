@@ -14,7 +14,7 @@ import {
 } from "@track0/db/schema/tracker";
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
-import { notFound } from "../errors";
+import { isUniqueViolation, notFound } from "../errors";
 import { lifecycleFor, topOfColumnKey } from "../issues";
 import type { Executor, WorkspaceRole } from "../workspaces";
 import type { ImportedIssue, IssuePages } from "./types";
@@ -92,6 +92,8 @@ export async function createImportJob(
       message: "An import from there is already running",
     });
   }
+  // The partial unique index catches two starts that pass the check above
+  // at the same moment.
   const [created] = await db
     .insert(importJob)
     .values({
@@ -101,7 +103,15 @@ export async function createImportJob(
       sourceName: input.sourceName,
       createdById: input.actorId,
     })
-    .returning({ id: importJob.id });
+    .returning({ id: importJob.id })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error)) {
+        throw new ORPCError("CONFLICT", {
+          message: "An import from there is already running",
+        });
+      }
+      throw error;
+    });
   if (!created) {
     throw new Error("Import job insert returned no row");
   }
@@ -250,6 +260,17 @@ function commentBody(
 }
 
 /** Imports one issue unless an earlier run already did. */
+/** Remembers an issue's parent, to set once every page is in. */
+function queueParent(
+  context: ImportContext,
+  issueId: string,
+  item: ImportedIssue
+) {
+  if (item.parentExternalId) {
+    context.parents.push({ issueId, parentExternalId: item.parentExternalId });
+  }
+}
+
 async function importOne(
   db: Database,
   context: ImportContext,
@@ -268,6 +289,8 @@ async function importOne(
       )
       .limit(1);
     if (seen) {
+      // An earlier run may have stopped before it set parents.
+      queueParent(context, seen.issueId, item);
       return "skipped";
     }
     const [counter] = await tx
@@ -344,12 +367,7 @@ async function importOne(
       },
       processedAt: new Date(),
     });
-    if (item.parentExternalId) {
-      context.parents.push({
-        issueId: created.id,
-        parentExternalId: item.parentExternalId,
-      });
-    }
+    queueParent(context, created.id, item);
     return "imported";
   });
 }
@@ -382,10 +400,11 @@ async function linkParents(db: Database, context: ImportContext) {
     context.parents.map(async (entry) => {
       const parentId = byExternal.get(entry.parentExternalId);
       if (parentId && parentId !== entry.issueId) {
+        // Never replaces a parent someone set in track0 after an import.
         await db
           .update(issue)
           .set({ parentId })
-          .where(eq(issue.id, entry.issueId));
+          .where(and(eq(issue.id, entry.issueId), isNull(issue.parentId)));
       }
     })
   );
