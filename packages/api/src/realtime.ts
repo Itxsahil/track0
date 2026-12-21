@@ -5,9 +5,12 @@
  */
 export interface RealtimeEvent {
   action: "created" | "updated" | "deleted";
-  /** Who made the change (for notifications and "edited by" hints). */
-  actorId: string;
-  entity: "issue" | "comment" | "label" | "team";
+  /**
+   * Who made the change (for notifications and "edited by" hints), or null
+   * for changes track0 makes itself, such as a cycle rollover.
+   */
+  actorId: string | null;
+  entity: "issue" | "comment" | "label" | "team" | "cycle";
   id: string;
   /** The issue a comment belongs to. */
   issueId?: string;

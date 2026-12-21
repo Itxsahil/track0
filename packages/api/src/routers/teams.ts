@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { protectedProcedure, requireWorkspaceMember } from "../index";
+import { updateCycleSettings } from "../services/cycles";
 import { createTeam, listStates, listTeams } from "../services/teams";
 
 const workspaceId = z.string().min(1);
@@ -44,4 +45,36 @@ export const teamsRouter = {
     .handler(({ context, input }) =>
       listStates(context.db, input.workspaceId, input.teamId)
     ),
+
+  updateCycleSettings: protectedProcedure
+    .input(
+      z.object({
+        workspaceId,
+        teamId: z.uuid(),
+        cyclesEnabled: z.boolean().optional(),
+        cycleDurationWeeks: z.int().min(1).max(8).optional(),
+        upcomingCycleCount: z.int().min(0).max(6).optional(),
+        firstCycleStartsAt: z.coerce.date().optional(),
+      })
+    )
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      const actorId = context.session.user.id;
+      const result = await updateCycleSettings(context.db, input);
+      context.publish(input.workspaceId, {
+        entity: "team",
+        action: "updated",
+        id: result.team.id,
+        actorId,
+      });
+      for (const id of result.createdCycleIds) {
+        context.publish(input.workspaceId, {
+          entity: "cycle",
+          action: "created",
+          id,
+          actorId,
+        });
+      }
+      return result.team;
+    }),
 };
