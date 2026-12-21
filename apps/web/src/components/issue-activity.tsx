@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
+import { cycleTitle, useTeamCycles } from "@/lib/cycles";
 import { Avatar, priorityLabel } from "@/lib/issue-meta";
 import type { Comment, Issue, IssueActivity } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
@@ -25,10 +26,35 @@ function idList(value: unknown): string[] {
     : [];
 }
 
+/** Who to name when an event has no actor: track0 itself, or a deleted user. */
+function actorFallback(event: IssueActivity): string {
+  return event.data.rollover ? "track0" : "Someone";
+}
+
+function describeCycleChange(
+  event: IssueActivity,
+  cycleName: (id: unknown) => string
+): string {
+  const { from, to, rollover } = event.data;
+  if (rollover) {
+    return to
+      ? `moved it to ${cycleName(to)} when ${cycleName(from)} ended`
+      : `took it out of ${cycleName(from)} when the cycle ended`;
+  }
+  return to
+    ? `added it to ${cycleName(to)}`
+    : `removed it from ${cycleName(from)}`;
+}
+
 /** Turns a stored event into a sentence, using names instead of ids. */
 function useDescribeEvent(issue: Issue) {
   const { members, labels } = useWorkspace();
   const states = useTeamStates(issue.teamId);
+  const cycles = useTeamCycles(issue.teamId);
+  const cycleName = (id: unknown) => {
+    const found = cycles.data?.find((cycle) => cycle.id === id);
+    return found ? cycleTitle(found) : "a deleted cycle";
+  };
   const stateName = (id: unknown) =>
     states.data?.find((state) => state.id === id)?.name ?? "another state";
   const memberName = (id: unknown) =>
@@ -74,6 +100,8 @@ function useDescribeEvent(issue: Issue) {
           .filter(Boolean)
           .join(" and ");
       }
+      case "cycle_changed":
+        return describeCycleChange(event, cycleName);
       case "archived":
         return "archived the issue";
       case "unarchived":
@@ -266,11 +294,11 @@ export function IssueActivityFeed({ issue }: { issue: Issue }) {
               <Avatar
                 className="size-4"
                 image={item.event.actor?.image}
-                name={item.event.actor?.name}
+                name={item.event.actor?.name ?? actorFallback(item.event)}
               />
               <span>
                 <span className="text-foreground">
-                  {item.event.actor?.name ?? "Someone"}
+                  {item.event.actor?.name ?? actorFallback(item.event)}
                 </span>{" "}
                 {describe(item.event)}
               </span>

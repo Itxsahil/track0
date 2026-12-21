@@ -12,6 +12,7 @@ import { IssueFilterBar, useIssueFilters } from "@/components/issue-filters";
 import { TeamIssueList } from "@/components/issue-list";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
+import { TeamTabs } from "@/components/team-tabs";
 import type { Issue, WorkflowState } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
@@ -65,7 +66,7 @@ function TeamIssues() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={team.name}>
+      <PageHeader title={<TeamTabs active="issues" team={team} />}>
         <IssueFilterBar teamId={team.id} />
         <div className="ring-border ml-2 flex ring-1">
           <Button

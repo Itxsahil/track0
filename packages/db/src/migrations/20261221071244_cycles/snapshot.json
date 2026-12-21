@@ -1,0 +1,750 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "611d09cf-fc81-47ec-8b34-0fd6d2f7a9c1",
+  "prevIds": [
+    "4b65a5a3-3a20-4282-ace9-5eca30c7ac82"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "cycle"
+      ],
+      "writes": [
+        "s|tbl|public.cycle",
+        "n|tbl|public.cycle",
+        "e|tbl|public.cycle",
+        "n|rel|public.cycle",
+        "n|type|public.cycle",
+        "n|rel|public.cycle_pkey",
+        "n|rel|public.cycle_team_number_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issue",
+        "cycle_id"
+      ],
+      "writes": [
+        "s|col|public.issue.cycle_id",
+        "n|col|public.issue.cycle_id",
+        "e|col|public.issue.cycle_id"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "cycles_enabled"
+      ],
+      "writes": [
+        "s|col|public.team.cycles_enabled",
+        "n|col|public.team.cycles_enabled",
+        "e|col|public.team.cycles_enabled"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "cycle_duration_weeks"
+      ],
+      "writes": [
+        "s|col|public.team.cycle_duration_weeks",
+        "n|col|public.team.cycle_duration_weeks",
+        "e|col|public.team.cycle_duration_weeks"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "upcoming_cycle_count"
+      ],
+      "writes": [
+        "s|col|public.team.upcoming_cycle_count",
+        "n|col|public.team.upcoming_cycle_count",
+        "e|col|public.team.upcoming_cycle_count"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "cycle_seq"
+      ],
+      "writes": [
+        "s|col|public.team.cycle_seq",
+        "n|col|public.team.cycle_seq",
+        "e|col|public.team.cycle_seq"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cycle",
+        "cycle_team_starts_idx"
+      ],
+      "writes": [
+        "s|idx|public.cycle_team_starts_idx",
+        "n|idx|public.cycle_team_starts_idx",
+        "e|idx|public.cycle_team_starts_idx",
+        "n|rel|public.cycle_team_starts_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cycle",
+        "n|sch|public",
+        "n|col|public.cycle.team_id",
+        "n|col|public.cycle.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cycle",
+        "cycle_open_ends_idx"
+      ],
+      "writes": [
+        "s|idx|public.cycle_open_ends_idx",
+        "n|idx|public.cycle_open_ends_idx",
+        "e|idx|public.cycle_open_ends_idx",
+        "n|rel|public.cycle_open_ends_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cycle",
+        "n|sch|public",
+        "n|col|public.cycle.ends_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue",
+        "issue_cycle_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_cycle_idx",
+        "n|idx|public.issue_cycle_idx",
+        "e|idx|public.issue_cycle_idx",
+        "n|rel|public.issue_cycle_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.issue.cycle_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "cycle"
+      ],
+      "writes": [
+        "s|fk|public.cycle.cycle_workspace_id_organization_id_fkey",
+        "n|fk|public.cycle.cycle_workspace_id_organization_id_fkey",
+        "e|fk|public.cycle.cycle_workspace_id_organization_id_fkey",
+        "n|con|public.cycle.cycle_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cycle",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.cycle.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "cycle"
+      ],
+      "writes": [
+        "s|fk|public.cycle.cycle_team_id_team_id_fkey",
+        "n|fk|public.cycle.cycle_team_id_team_id_fkey",
+        "e|fk|public.cycle.cycle_team_id_team_id_fkey",
+        "n|con|public.cycle.cycle_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cycle",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.cycle.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "issue"
+      ],
+      "writes": [
+        "s|fk|public.issue.issue_cycle_id_cycle_id_fkey",
+        "n|fk|public.issue.issue_cycle_id_cycle_id_fkey",
+        "e|fk|public.issue.issue_cycle_id_cycle_id_fkey",
+        "n|con|public.issue.issue_cycle_id_cycle_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|tbl|public.cycle",
+        "n|sch|public",
+        "n|col|public.issue.cycle_id",
+        "n|col|public.cycle.id",
+        "e|uniqueness|public.cycle.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|ck|public.team.team_cycle_duration_range",
+        "n|ck|public.team.team_cycle_duration_range",
+        "e|ck|public.team.team_cycle_duration_range",
+        "n|con|public.team.team_cycle_duration_range"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.team.cycle_duration_weeks"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|ck|public.team.team_upcoming_cycle_range",
+        "n|ck|public.team.team_upcoming_cycle_range",
+        "e|ck|public.team.team_upcoming_cycle_range",
+        "n|con|public.team.team_upcoming_cycle_range"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.team.upcoming_cycle_count"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cycle",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "team_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "starts_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "ends_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "rolled_over_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "cycle_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "cycles_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "cycle_duration_weeks",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "2",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "upcoming_cycle_count",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "2",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "cycle_seq",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_team_starts_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "team_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_open_ends_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ends_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"completed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_cycle_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "cycle_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspace_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_team_id_team_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "team_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "team",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_cycle_id_cycle_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "cycle_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "cycle",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_team_number_unique",
+        "nameExplicit": true,
+        "columns": [
+          "team_id",
+          "number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cycle",
+        "name": "cycle_ends_after_start",
+        "value": "\"ends_at\" > \"starts_at\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "team_cycle_duration_range",
+        "value": "\"cycle_duration_weeks\" BETWEEN 1 AND 8",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "team_upcoming_cycle_range",
+        "value": "\"upcoming_cycle_count\" BETWEEN 0 AND 6",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

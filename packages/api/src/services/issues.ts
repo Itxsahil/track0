@@ -12,6 +12,7 @@ import type { SQL } from "drizzle-orm";
 import { and, asc, eq, inArray, isNull, min, or, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 
+import { assertCycleForTeam } from "./cycles";
 import { badRequest, notFound } from "./errors";
 import type { Executor } from "./workspaces";
 import { isMember } from "./workspaces";
@@ -37,6 +38,7 @@ const issueFields = {
   assigneeId: issue.assigneeId,
   creatorId: issue.creatorId,
   parentId: issue.parentId,
+  cycleId: issue.cycleId,
   sortOrder: issue.sortOrder,
   estimate: issue.estimate,
   dueDate: issue.dueDate,
@@ -213,6 +215,22 @@ async function assertValidParent(
   }
 }
 
+async function issueTeamId(
+  tx: Executor,
+  workspaceId: string,
+  issueId: string
+): Promise<string> {
+  const [row] = await tx
+    .select({ teamId: issue.teamId })
+    .from(issue)
+    .where(and(eq(issue.id, issueId), eq(issue.workspaceId, workspaceId)))
+    .limit(1);
+  if (!row) {
+    throw notFound("Issue");
+  }
+  return row.teamId;
+}
+
 /** Locks the issue row for the rest of the transaction and returns it. */
 async function lockIssue(tx: Executor, workspaceId: string, issueId: string) {
   const [current] = await tx
@@ -229,6 +247,7 @@ async function lockIssue(tx: Executor, workspaceId: string, issueId: string) {
 export interface CreateIssueInput {
   actorId: string;
   assigneeId?: string | null;
+  cycleId?: string | null;
   description?: string | null;
   parentId?: string | null;
   priority?: number;
@@ -254,6 +273,12 @@ export function createIssue(db: Database, input: CreateIssueInput) {
     }
 
     const state = await findTeamState(tx, input.teamId, input.stateId);
+    await assertCycleForTeam(
+      tx,
+      input.workspaceId,
+      input.teamId,
+      input.cycleId
+    );
     await assertAssignable(tx, input.workspaceId, input.assigneeId);
     await assertParentInWorkspace(tx, input.workspaceId, input.parentId);
 
@@ -270,6 +295,7 @@ export function createIssue(db: Database, input: CreateIssueInput) {
         assigneeId: input.assigneeId ?? null,
         creatorId: input.actorId,
         parentId: input.parentId ?? null,
+        cycleId: input.cycleId ?? null,
         sortOrder: await topOfColumnKey(tx, input.teamId, state.id),
         ...lifecycleFor(state.category, { startedAt: null }, new Date()),
       })
@@ -292,6 +318,8 @@ export function createIssue(db: Database, input: CreateIssueInput) {
 export interface ListIssuesInput {
   /** A user id, or null for unassigned issues. */
   assigneeId?: string | null;
+  /** A cycle id, or null for issues in no cycle. */
+  cycleId?: string | null;
   includeArchived?: boolean;
   labelId?: string;
   limit?: number;
@@ -319,6 +347,13 @@ export function listIssues(db: Database, input: ListIssuesInput) {
   }
   if (input.priority !== undefined) {
     filters.push(eq(issue.priority, input.priority));
+  }
+  if (input.cycleId !== undefined) {
+    filters.push(
+      input.cycleId === null
+        ? isNull(issue.cycleId)
+        : eq(issue.cycleId, input.cycleId)
+    );
   }
   if (input.parentId) {
     filters.push(eq(issue.parentId, input.parentId));
@@ -369,6 +404,8 @@ export async function getIssueByIdentifier(
 export interface UpdateIssueInput {
   actorId: string;
   assigneeId?: string | null;
+  /** A cycle of the issue's team, or null to take it out of its cycle. */
+  cycleId?: string | null;
   description?: string | null;
   /** YYYY-MM-DD, or null to clear. */
   dueDate?: string | null;
@@ -417,6 +454,13 @@ function diffPlainFields(
 
 export function updateIssue(db: Database, input: UpdateIssueInput) {
   return db.transaction(async (tx) => {
+    if (input.cycleId) {
+      // Check (and share-lock) the cycle before locking the issue, the same
+      // order rollover takes them in, so the two can't deadlock. An issue
+      // never changes team, so reading it unlocked here is safe.
+      const teamId = await issueTeamId(tx, input.workspaceId, input.issueId);
+      await assertCycleForTeam(tx, input.workspaceId, teamId, input.cycleId);
+    }
     const current = await lockIssue(tx, input.workspaceId, input.issueId);
 
     const changes: IssueChanges = {};
@@ -449,6 +493,10 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
       );
       changes.parentId = input.parentId;
       record("parent_changed", current.parentId, input.parentId);
+    }
+    if (input.cycleId !== undefined && input.cycleId !== current.cycleId) {
+      changes.cycleId = input.cycleId;
+      record("cycle_changed", current.cycleId, input.cycleId);
     }
     if (input.stateId !== undefined && input.stateId !== current.stateId) {
       const state = await findTeamState(tx, current.teamId, input.stateId);

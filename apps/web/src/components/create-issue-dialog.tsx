@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import {
   AssigneePicker,
+  CyclePicker,
   LabelPicker,
   PriorityPicker,
   StatePicker,
@@ -32,6 +33,7 @@ import { client, orpc } from "@/utils/orpc";
 
 export interface CreateIssueDefaults {
   assigneeId?: string | null;
+  cycleId?: string | null;
   parentId?: string;
   stateId?: string;
   teamId?: string;
@@ -69,6 +71,9 @@ function CreateIssueForm({
     defaults.assigneeId ?? null
   );
   const [labelIds, setLabelIds] = useState<string[]>([]);
+  const [cycleId, setCycleId] = useState<string | null>(
+    defaults.cycleId ?? null
+  );
   const [chosenStateId, setChosenStateId] = useState(defaults.stateId);
   const states = useTeamStates(teamId);
   const team = teams.find((entry) => entry.id === teamId);
@@ -90,6 +95,7 @@ function CreateIssueForm({
         assigneeId,
         stateId: chosenStateId,
         parentId: defaults.parentId,
+        cycleId,
       });
       if (labelIds.length > 0) {
         await client.issues.setLabels({
@@ -152,6 +158,7 @@ function CreateIssueForm({
                 setTeamId(String(value));
                 setChosenStateId(undefined);
                 setLabelIds([]);
+                setCycleId(null);
               }}
               value={teamId}
             >
@@ -209,6 +216,12 @@ function CreateIssueForm({
           labelIds={labelIds}
           look="full"
           onChange={setLabelIds}
+          teamId={teamId}
+        />
+        <CyclePicker
+          cycleId={cycleId}
+          look="full"
+          onChange={setCycleId}
           teamId={teamId}
         />
       </div>
