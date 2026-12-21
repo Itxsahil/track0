@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import {
   CircleUserIcon,
   MoonIcon,
   PenSquareIcon,
+  SearchIcon,
   TagIcon,
   UsersIcon,
 } from "lucide-react";
@@ -152,12 +153,26 @@ function IssueActions({
   );
 }
 
+const SEARCH_DELAY_MS = 150;
+
+/** The search text, once typing pauses, so each keystroke isn't a request. */
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return settled;
+}
+
 function RootCommands({
   currentIssue,
+  search,
   onMode,
   onDone,
 }: {
   currentIssue: Issue | null;
+  search: string;
   onMode: (mode: Mode) => void;
   onDone: () => void;
 }) {
@@ -165,11 +180,14 @@ function RootCommands({
   const { workspace, teams } = useWorkspace();
   const { open: openCreateIssue } = useCreateIssue();
   const { resolvedTheme, setTheme } = useTheme();
-  const issues = useQuery(
-    orpc.issues.list.queryOptions({
-      input: { workspaceId: workspace.id, limit: 1000 },
-    })
-  );
+  const query = useSettled(search.trim());
+  const issues = useQuery({
+    ...orpc.issues.search.queryOptions({
+      input: { workspaceId: workspace.id, query, limit: 20 },
+    }),
+    enabled: query.length > 0,
+    placeholderData: keepPreviousData,
+  });
   const go = (path: string) => {
     onDone();
     router.push(`/${workspace.slug}${path}`);
@@ -258,22 +276,34 @@ function RootCommands({
           <TagIcon className="size-4" /> Labels
         </Command.Item>
       </Command.Group>
-      <Command.Group className={groupClass} heading="Issues">
-        {(issues.data ?? []).map((issue) => (
+      {query ? (
+        <Command.Group className={groupClass} heading="Issues">
+          {(issues.data ?? []).map((issue) => (
+            <Command.Item
+              className={itemClass}
+              key={issue.id}
+              // The server already matched these; keep cmdk from hiding them.
+              keywords={[search]}
+              onSelect={() => go(`/issue/${issue.identifier}`)}
+              value={`${issue.identifier} ${issue.title}`}
+            >
+              <StateIcon category={issue.stateCategory} />
+              <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
+                {issue.identifier}
+              </span>
+              <span className="truncate">{issue.title}</span>
+            </Command.Item>
+          ))}
           <Command.Item
             className={itemClass}
-            key={issue.id}
-            onSelect={() => go(`/issue/${issue.identifier}`)}
-            value={`${issue.identifier} ${issue.title}`}
+            keywords={[search]}
+            onSelect={() => go(`/search?q=${encodeURIComponent(query)}`)}
+            value={`search all ${query}`}
           >
-            <StateIcon category={issue.stateCategory} />
-            <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
-              {issue.identifier}
-            </span>
-            <span className="truncate">{issue.title}</span>
+            <SearchIcon className="size-4" /> Search all issues for “{query}”
           </Command.Item>
-        ))}
-      </Command.Group>
+        </Command.Group>
+      ) : null}
     </>
   );
 }
@@ -368,6 +398,7 @@ export function CommandMenuProvider({
                     setMode(next);
                     setSearch("");
                   }}
+                  search={search}
                 />
               ) : (
                 <IssueActions issue={currentIssue} mode={mode} onDone={close} />
