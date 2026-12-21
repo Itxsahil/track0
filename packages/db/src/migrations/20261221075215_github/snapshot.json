@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "8ca93793-5dc4-42cf-ad3a-a66dc72bd68f",
-  "prevIds": [
-    "20e76097-2fde-4f0a-b035-dfbd67fc83ef"
-  ],
+  "prevIds": ["20e76097-2fde-4f0a-b035-dfbd67fc83ef"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "pull_request_state"
-      ],
+      "statementTarget": ["enum", "public", "pull_request_state"],
       "writes": [
         "s|enum|public.pull_request_state",
         "n|enum|public.pull_request_state",
         "e|enum|public.pull_request_state",
         "n|type|public.pull_request_state"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "github_installation"
-      ],
+      "statementTarget": ["table", "public", "github_installation"],
       "writes": [
         "s|tbl|public.github_installation",
         "n|tbl|public.github_installation",
@@ -40,17 +28,11 @@
         "n|rel|public.github_installation_pkey",
         "n|rel|public.github_installation_installation_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_pull_request"
-      ],
+      "statementTarget": ["table", "public", "issue_pull_request"],
       "writes": [
         "s|tbl|public.issue_pull_request",
         "n|tbl|public.issue_pull_request",
@@ -60,10 +42,7 @@
         "n|rel|public.issue_pull_request_pkey",
         "n|rel|public.issue_pull_request_unique"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.pull_request_state"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.pull_request_state"]
     },
     {
       "statementType": "create_index",
@@ -108,11 +87,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "github_installation"
-      ],
+      "statementTarget": ["table", "public", "github_installation"],
       "writes": [
         "s|fk|public.github_installation.github_installation_workspace_id_organization_id_fkey",
         "n|fk|public.github_installation.github_installation_workspace_id_organization_id_fkey",
@@ -131,11 +106,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "github_installation"
-      ],
+      "statementTarget": ["table", "public", "github_installation"],
       "writes": [
         "s|fk|public.github_installation.github_installation_connected_by_id_user_id_fkey",
         "n|fk|public.github_installation.github_installation_connected_by_id_user_id_fkey",
@@ -154,11 +125,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_pull_request"
-      ],
+      "statementTarget": ["table", "public", "issue_pull_request"],
       "writes": [
         "s|fk|public.issue_pull_request.issue_pull_request_workspace_id_organization_id_fkey",
         "n|fk|public.issue_pull_request.issue_pull_request_workspace_id_organization_id_fkey",
@@ -177,11 +144,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_pull_request"
-      ],
+      "statementTarget": ["table", "public", "issue_pull_request"],
       "writes": [
         "s|fk|public.issue_pull_request.issue_pull_request_issue_id_issue_id_fkey",
         "n|fk|public.issue_pull_request.issue_pull_request_issue_id_issue_id_fkey",
@@ -223,12 +186,7 @@
       "row": {
         "schema": "public",
         "name": "pull_request_state",
-        "values": [
-          "open",
-          "draft",
-          "closed",
-          "merged"
-        ],
+        "values": ["open", "draft", "closed", "merged"],
         "entityType": "enums"
       }
     },
@@ -596,14 +554,10 @@
         "table": "github_installation",
         "name": "github_installation_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -616,14 +570,10 @@
         "table": "github_installation",
         "name": "github_installation_connected_by_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "connected_by_id"
-        ],
+        "columns": ["connected_by_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -636,14 +586,10 @@
         "table": "issue_pull_request",
         "name": "issue_pull_request_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -656,14 +602,10 @@
         "table": "issue_pull_request",
         "name": "issue_pull_request_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -675,9 +617,7 @@
         "schema": "public",
         "table": "github_installation",
         "name": "github_installation_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -688,9 +628,7 @@
         "schema": "public",
         "table": "issue_pull_request",
         "name": "issue_pull_request_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -702,9 +640,7 @@
         "table": "github_installation",
         "name": "github_installation_installation_unique",
         "nameExplicit": true,
-        "columns": [
-          "installation_id"
-        ],
+        "columns": ["installation_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
@@ -716,11 +652,7 @@
         "table": "issue_pull_request",
         "name": "issue_pull_request_unique",
         "nameExplicit": true,
-        "columns": [
-          "issue_id",
-          "repository",
-          "number"
-        ],
+        "columns": ["issue_id", "repository", "number"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
