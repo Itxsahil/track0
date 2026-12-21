@@ -1,0 +1,21 @@
+{
+  "name": "@track0/email",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "check-types": "tsc -b && tsc -p test",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.9"
+  },
+  "devDependencies": {
+    "@track0/config": "workspace:*",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "catalog:"
+  }
+}

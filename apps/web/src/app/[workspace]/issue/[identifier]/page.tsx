@@ -1,13 +1,21 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
 import { Textarea } from "@track0/ui/components/textarea";
-import { ArchiveIcon, ArchiveRestoreIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  BellIcon,
+  BellOffIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { useCurrentIssue } from "@/components/command-menu";
 import { useCreateIssue } from "@/components/create-issue-dialog";
@@ -33,7 +41,7 @@ import { bySortOrder } from "@/lib/issue-order";
 import { useProject } from "@/lib/projects";
 import type { Issue } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 function EditableTitle({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
@@ -270,6 +278,37 @@ function CycleProperty({ issue }: { issue: Issue }) {
   );
 }
 
+/** Opt in or out of notifications about this issue. */
+function SubscribeButton({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  const queryClient = useQueryClient();
+  const input = { workspaceId: workspace.id, issueId: issue.id };
+  const subscription = useQuery(
+    orpc.notifications.subscription.queryOptions({ input })
+  );
+  const toggle = useMutation({
+    mutationFn: (next: boolean) =>
+      client.notifications.setSubscribed({ ...input, subscribed: next }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: orpc.notifications.subscription.key({ input }),
+      }),
+    onError: (error) => toast.error(error.message),
+  });
+  const subscribed = subscription.data?.subscribed ?? false;
+  return (
+    <Button
+      disabled={!subscription.data || toggle.isPending}
+      onClick={() => toggle.mutate(!subscribed)}
+      size="sm"
+      variant="ghost"
+    >
+      {subscribed ? <BellOffIcon /> : <BellIcon />}
+      {subscribed ? "Unsubscribe" : "Subscribe"}
+    </Button>
+  );
+}
+
 function Properties({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
   const setLabels = useSetIssueLabels();
@@ -347,7 +386,8 @@ function Properties({ issue }: { issue: Issue }) {
           value={issue.dueDate ?? ""}
         />
       </Property>
-      <div className="border-t pt-3">
+      <div className="grid justify-items-start gap-1 border-t pt-3">
+        <SubscribeButton issue={issue} />
         <Button
           onClick={() =>
             archive.mutate({

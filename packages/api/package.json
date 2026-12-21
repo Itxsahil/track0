@@ -17,6 +17,7 @@
     "@orpc/zod": "catalog:",
     "@track0/auth": "workspace:*",
     "@track0/db": "workspace:*",
+    "@track0/email": "workspace:*",
     "drizzle-orm": "catalog:",
     "fractional-indexing": "^4.0.0",
     "zod": "catalog:"
