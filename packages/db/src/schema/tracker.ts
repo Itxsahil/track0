@@ -698,6 +698,34 @@ export const importedIssue = pgTable(
 );
 
 /**
+ * An AI agent (or any bot) that works in one workspace. It's a user and a
+ * workspace member, so it can be assigned issues, comment and get
+ * notifications, but it has no password or login: it acts only through
+ * API keys an admin creates for it.
+ */
+export const agent = pgTable(
+  "agent",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    description: text("description"),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    /** Set when an admin removes it; its history stays attributed to it. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [index("agent_workspace_idx").on(table.workspaceId)]
+);
+
+/**
  * A key for the public API. It belongs to one workspace and acts as the
  * person who created it. Only a SHA-256 hash of the key is stored; the key
  * itself is shown once, when it's created.

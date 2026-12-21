@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, buttonVariants } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
-import { CopyIcon, ExternalLinkIcon, KeyRoundIcon } from "lucide-react";
+import { ExternalLinkIcon, KeyRoundIcon } from "lucide-react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import Loader from "@/components/loader";
+import { NewApiKey } from "@/components/new-api-key";
 import { PageHeader } from "@/components/page-header";
 import { getServerUrl } from "@/lib/server-url";
 import { useWorkspace } from "@/lib/workspace";
@@ -23,33 +24,6 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 
 function formatDate(value: Date | null) {
   return value ? dateFormat.format(value) : "never";
-}
-
-function NewKey({ secret }: { secret: string }) {
-  return (
-    <div className="grid gap-2 border border-green-600/40 bg-green-600/5 p-3">
-      <p className="text-xs">
-        Copy this key now. track0 keeps only a hash of it, so it can't show it
-        again.
-      </p>
-      <div className="flex items-center gap-2">
-        <code className="bg-muted min-w-0 flex-1 truncate px-2 py-1 text-xs">
-          {secret}
-        </code>
-        <Button
-          onClick={async () => {
-            await navigator.clipboard.writeText(secret);
-            toast.success("Key copied");
-          }}
-          size="sm"
-          variant="outline"
-        >
-          <CopyIcon />
-          Copy
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 function RevokeButton({ id, name }: { id: string; name: string }) {
@@ -160,7 +134,7 @@ export default function ApiKeysPage() {
           </div>
         </form>
 
-        {secret ? <NewKey secret={secret} /> : null}
+        {secret ? <NewApiKey secret={secret} /> : null}
 
         {keys.data ? (
           <ul className="grid border-t">

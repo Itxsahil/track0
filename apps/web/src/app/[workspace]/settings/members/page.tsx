@@ -41,8 +41,12 @@ async function unwrap<T>(
 }
 
 export default function MembersPage() {
-  const { workspace, me } = useWorkspace();
+  const { workspace, me, members: workspaceMembers } = useWorkspace();
   const queryClient = useQueryClient();
+  // Agents are members too, but they're managed on the Agents page.
+  const agentIds = new Set(
+    workspaceMembers.filter((entry) => entry.isAgent).map((entry) => entry.id)
+  );
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
   const organizationId = workspace.id;
@@ -120,6 +124,10 @@ export default function MembersPage() {
     (invitation) => invitation.status === "pending"
   );
 
+  const people = (members.data?.members ?? []).filter(
+    (entry) => !agentIds.has(entry.userId)
+  );
+
   return (
     <div>
       <PageHeader title="Members" />
@@ -168,9 +176,9 @@ export default function MembersPage() {
 
         <section className="grid gap-1">
           <h2 className="text-muted-foreground text-xs font-medium">
-            {members.data?.members.length ?? 0} members
+            {people.length} members
           </h2>
-          {(members.data?.members ?? []).map((entry) => (
+          {people.map((entry) => (
             <div
               className="flex h-10 items-center gap-3 border-b text-sm"
               key={entry.id}
