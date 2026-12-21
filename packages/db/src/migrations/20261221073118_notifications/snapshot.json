@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "3b1f500e-399b-4fbc-acbb-53f37d051626",
-  "prevIds": [
-    "33f9327d-5062-4954-a28e-3307677da1a4"
-  ],
+  "prevIds": ["33f9327d-5062-4954-a28e-3307677da1a4"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "email_digest"
-      ],
+      "statementTarget": ["enum", "public", "email_digest"],
       "writes": [
         "s|enum|public.email_digest",
         "n|enum|public.email_digest",
         "e|enum|public.email_digest",
         "n|type|public.email_digest"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_subscriber"
-      ],
+      "statementTarget": ["table", "public", "issue_subscriber"],
       "writes": [
         "s|tbl|public.issue_subscriber",
         "n|tbl|public.issue_subscriber",
@@ -39,17 +27,11 @@
         "n|type|public.issue_subscriber",
         "n|rel|public.issue_subscriber_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|tbl|public.notification",
         "n|tbl|public.notification",
@@ -59,17 +41,11 @@
         "n|rel|public.notification_pkey",
         "n|rel|public.notification_user_event_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification_setting"
-      ],
+      "statementTarget": ["table", "public", "notification_setting"],
       "writes": [
         "s|tbl|public.notification_setting",
         "n|tbl|public.notification_setting",
@@ -78,28 +54,17 @@
         "n|type|public.notification_setting",
         "n|rel|public.notification_setting_pkey"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.email_digest"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.email_digest"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue_event",
-        "processed_at"
-      ],
+      "statementTarget": ["column", "public", "issue_event", "processed_at"],
       "writes": [
         "s|col|public.issue_event.processed_at",
         "n|col|public.issue_event.processed_at",
         "e|col|public.issue_event.processed_at"
       ],
-      "reads": [
-        "n|tbl|public.issue_event",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue_event", "n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -186,11 +151,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_subscriber"
-      ],
+      "statementTarget": ["table", "public", "issue_subscriber"],
       "writes": [
         "s|fk|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey",
         "n|fk|public.issue_subscriber.issue_subscriber_issue_id_issue_id_fkey",
@@ -209,11 +170,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "issue_subscriber"
-      ],
+      "statementTarget": ["table", "public", "issue_subscriber"],
       "writes": [
         "s|fk|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey",
         "n|fk|public.issue_subscriber.issue_subscriber_user_id_user_id_fkey",
@@ -232,11 +189,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|fk|public.notification.notification_workspace_id_organization_id_fkey",
         "n|fk|public.notification.notification_workspace_id_organization_id_fkey",
@@ -255,11 +208,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|fk|public.notification.notification_user_id_user_id_fkey",
         "n|fk|public.notification.notification_user_id_user_id_fkey",
@@ -278,11 +227,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|fk|public.notification.notification_issue_id_issue_id_fkey",
         "n|fk|public.notification.notification_issue_id_issue_id_fkey",
@@ -301,11 +246,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|fk|public.notification.notification_event_id_issue_event_id_fkey",
         "n|fk|public.notification.notification_event_id_issue_event_id_fkey",
@@ -324,11 +265,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification"
-      ],
+      "statementTarget": ["table", "public", "notification"],
       "writes": [
         "s|fk|public.notification.notification_actor_id_user_id_fkey",
         "n|fk|public.notification.notification_actor_id_user_id_fkey",
@@ -347,11 +284,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "notification_setting"
-      ],
+      "statementTarget": ["table", "public", "notification_setting"],
       "writes": [
         "s|fk|public.notification_setting.notification_setting_user_id_user_id_fkey",
         "n|fk|public.notification_setting.notification_setting_user_id_user_id_fkey",
@@ -402,11 +335,7 @@
       "row": {
         "schema": "public",
         "name": "email_digest",
-        "values": [
-          "off",
-          "hourly",
-          "daily"
-        ],
+        "values": ["off", "hourly", "daily"],
         "entityType": "enums"
       }
     },
@@ -866,14 +795,10 @@
         "table": "issue_subscriber",
         "name": "issue_subscriber_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -886,14 +811,10 @@
         "table": "issue_subscriber",
         "name": "issue_subscriber_user_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "user_id"
-        ],
+        "columns": ["user_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -906,14 +827,10 @@
         "table": "notification",
         "name": "notification_workspace_id_organization_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "workspace_id"
-        ],
+        "columns": ["workspace_id"],
         "schemaTo": "public",
         "tableTo": "organization",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -926,14 +843,10 @@
         "table": "notification",
         "name": "notification_user_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "user_id"
-        ],
+        "columns": ["user_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -946,14 +859,10 @@
         "table": "notification",
         "name": "notification_issue_id_issue_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "issue_id"
-        ],
+        "columns": ["issue_id"],
         "schemaTo": "public",
         "tableTo": "issue",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -966,14 +875,10 @@
         "table": "notification",
         "name": "notification_event_id_issue_event_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "event_id"
-        ],
+        "columns": ["event_id"],
         "schemaTo": "public",
         "tableTo": "issue_event",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -986,14 +891,10 @@
         "table": "notification",
         "name": "notification_actor_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "actor_id"
-        ],
+        "columns": ["actor_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -1006,14 +907,10 @@
         "table": "notification_setting",
         "name": "notification_setting_user_id_user_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "user_id"
-        ],
+        "columns": ["user_id"],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -1025,10 +922,7 @@
         "schema": "public",
         "table": "issue_subscriber",
         "name": "issue_subscriber_pkey",
-        "columns": [
-          "issue_id",
-          "user_id"
-        ],
+        "columns": ["issue_id", "user_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1039,9 +933,7 @@
         "schema": "public",
         "table": "notification",
         "name": "notification_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1052,9 +944,7 @@
         "schema": "public",
         "table": "notification_setting",
         "name": "notification_setting_pkey",
-        "columns": [
-          "user_id"
-        ],
+        "columns": ["user_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1066,10 +956,7 @@
         "table": "notification",
         "name": "notification_user_event_unique",
         "nameExplicit": true,
-        "columns": [
-          "user_id",
-          "event_id"
-        ],
+        "columns": ["user_id", "event_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
