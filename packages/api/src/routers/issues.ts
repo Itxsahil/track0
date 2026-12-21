@@ -3,6 +3,7 @@ import { z } from "zod";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createIssue,
+  getIssueById,
   getIssueByIdentifier,
   listIssueActivity,
   listIssues,
@@ -43,6 +44,13 @@ export const issuesRouter = {
     .use(requireWorkspaceMember)
     .handler(({ context, input }) =>
       getIssueByIdentifier(context.db, input.workspaceId, input.identifier)
+    ),
+
+  getById: protectedProcedure
+    .input(z.object({ workspaceId, issueId }))
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) =>
+      getIssueById(context.db, input.workspaceId, input.issueId)
     ),
 
   activity: protectedProcedure

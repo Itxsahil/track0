@@ -2,7 +2,6 @@ import { useForm } from "@tanstack/react-form";
 import { Button } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -12,10 +11,12 @@ import Loader from "./loader";
 
 export default function SignUpForm({
   onSwitchToSignIn,
+  onSignedIn,
 }: {
   onSwitchToSignIn: () => void;
+  /** Where to go once signed in. */
+  onSignedIn: () => void;
 }) {
-  const router = useRouter();
   const { isPending } = authClient.useSession();
 
   const form = useForm({
@@ -33,7 +34,7 @@ export default function SignUpForm({
         },
         {
           onSuccess: () => {
-            router.push("/dashboard");
+            onSignedIn();
             toast.success("Sign up successful");
           },
           onError: (error) => {
@@ -59,8 +60,11 @@ export default function SignUpForm({
     <div className="mx-auto mt-10 w-full max-w-md p-6">
       <h1 className="mb-6 text-center text-3xl font-bold">Create Account</h1>
 
+      {/* method="post": if this is submitted before JavaScript loads, the
+          browser's default GET would put the password in the URL. */}
       <form
         className="space-y-4"
+        method="post"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();

@@ -436,6 +436,28 @@ describe("realtime", () => {
   });
 });
 
+describe("lookup by id", () => {
+  test("finds an issue by id only inside its workspace", async () => {
+    const mine = await setup();
+    const theirs = await setup();
+    const created = await mine.issue("Mine");
+    const found = await call(
+      appRouter.issues.getById,
+      { workspaceId: mine.workspace.id, issueId: created.id },
+      { context: contextFor(mine.owner) }
+    );
+    expect(found.identifier).toBe("ENG-1");
+    await expectORPCError(
+      call(
+        appRouter.issues.getById,
+        { workspaceId: theirs.workspace.id, issueId: created.id },
+        { context: contextFor(theirs.owner) }
+      ),
+      "NOT_FOUND"
+    );
+  });
+});
+
 describe("members", () => {
   test("lists members with names and roles", async () => {
     const { owner, workspace } = await setup();

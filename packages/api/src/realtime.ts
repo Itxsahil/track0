@@ -5,7 +5,7 @@
  */
 export interface RealtimeEvent {
   action: "created" | "updated" | "deleted";
-  /** Who made the change, so their own tab can skip the refetch. */
+  /** Who made the change (for notifications and "edited by" hints). */
   actorId: string;
   entity: "issue" | "comment" | "label" | "team";
   id: string;

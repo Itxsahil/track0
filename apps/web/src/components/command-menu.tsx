@@ -1,0 +1,381 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@track0/ui/components/dialog";
+import { Command } from "cmdk";
+import {
+  CircleUserIcon,
+  MoonIcon,
+  PenSquareIcon,
+  TagIcon,
+  UsersIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { createContext, use, useEffect, useState } from "react";
+
+import { useCreateIssue } from "@/components/create-issue-dialog";
+import { Avatar, PRIORITIES, PriorityIcon, StateIcon } from "@/lib/issue-meta";
+import { useUpdateIssue } from "@/lib/issue-mutations";
+import { isTypingTarget } from "@/lib/keyboard";
+import type { Issue } from "@/lib/types";
+import { useTeamStates, useWorkspace } from "@/lib/workspace";
+import { orpc } from "@/utils/orpc";
+
+type Mode = "root" | "status" | "assignee" | "priority";
+
+interface CommandMenuContextValue {
+  /** The issue a page is showing, so S / A / P act on it. */
+  setCurrentIssue: (issue: Issue | null) => void;
+}
+
+const CommandMenuContext = createContext<CommandMenuContextValue | null>(null);
+
+/** Call on a page that shows one issue to enable S / A / P for it. */
+export function useCurrentIssue(issue: Issue | undefined) {
+  const context = use(CommandMenuContext);
+  useEffect(() => {
+    context?.setCurrentIssue(issue ?? null);
+    return () => context?.setCurrentIssue(null);
+  }, [context, issue]);
+}
+
+const itemClass =
+  "data-[selected=true]:bg-accent flex h-9 cursor-default items-center gap-2 px-3 text-sm outline-none";
+const groupClass =
+  "[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px]";
+
+function IssueActions({
+  issue,
+  mode,
+  onDone,
+}: {
+  issue: Issue;
+  mode: Exclude<Mode, "root">;
+  onDone: () => void;
+}) {
+  const { members } = useWorkspace();
+  const states = useTeamStates(issue.teamId);
+  const update = useUpdateIssue();
+
+  if (mode === "status") {
+    return (
+      <Command.Group
+        className={groupClass}
+        heading={`Status of ${issue.identifier}`}
+      >
+        {(states.data ?? []).map((state) => (
+          <Command.Item
+            className={itemClass}
+            key={state.id}
+            onSelect={() => {
+              update.mutate({
+                input: { issueId: issue.id, stateId: state.id },
+                optimistic: {
+                  stateName: state.name,
+                  stateCategory: state.category,
+                },
+              });
+              onDone();
+            }}
+            value={state.name}
+          >
+            <StateIcon category={state.category} color={state.color} />
+            {state.name}
+          </Command.Item>
+        ))}
+      </Command.Group>
+    );
+  }
+  if (mode === "priority") {
+    return (
+      <Command.Group
+        className={groupClass}
+        heading={`Priority of ${issue.identifier}`}
+      >
+        {PRIORITIES.map((entry) => (
+          <Command.Item
+            className={itemClass}
+            key={entry.value}
+            onSelect={() => {
+              update.mutate({
+                input: { issueId: issue.id, priority: entry.value },
+              });
+              onDone();
+            }}
+            value={entry.label}
+          >
+            <PriorityIcon priority={entry.value} />
+            {entry.label}
+          </Command.Item>
+        ))}
+      </Command.Group>
+    );
+  }
+  return (
+    <Command.Group
+      className={groupClass}
+      heading={`Assign ${issue.identifier}`}
+    >
+      <Command.Item
+        className={itemClass}
+        onSelect={() => {
+          update.mutate({ input: { issueId: issue.id, assigneeId: null } });
+          onDone();
+        }}
+        value="Unassigned"
+      >
+        <CircleUserIcon className="text-muted-foreground size-4" />
+        Unassigned
+      </Command.Item>
+      {members.map((member) => (
+        <Command.Item
+          className={itemClass}
+          key={member.id}
+          onSelect={() => {
+            update.mutate({
+              input: { issueId: issue.id, assigneeId: member.id },
+            });
+            onDone();
+          }}
+          value={`${member.name} ${member.email}`}
+        >
+          <Avatar image={member.image} name={member.name} />
+          {member.name}
+        </Command.Item>
+      ))}
+    </Command.Group>
+  );
+}
+
+function RootCommands({
+  currentIssue,
+  onMode,
+  onDone,
+}: {
+  currentIssue: Issue | null;
+  onMode: (mode: Mode) => void;
+  onDone: () => void;
+}) {
+  const router = useRouter();
+  const { workspace, teams } = useWorkspace();
+  const { open: openCreateIssue } = useCreateIssue();
+  const { resolvedTheme, setTheme } = useTheme();
+  const issues = useQuery(
+    orpc.issues.list.queryOptions({
+      input: { workspaceId: workspace.id, limit: 1000 },
+    })
+  );
+  const go = (path: string) => {
+    onDone();
+    router.push(`/${workspace.slug}${path}`);
+  };
+
+  return (
+    <>
+      {currentIssue ? (
+        <Command.Group className={groupClass} heading={currentIssue.identifier}>
+          <Command.Item className={itemClass} onSelect={() => onMode("status")}>
+            <StateIcon category={currentIssue.stateCategory} /> Change status…
+            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+              S
+            </kbd>
+          </Command.Item>
+          <Command.Item
+            className={itemClass}
+            onSelect={() => onMode("assignee")}
+          >
+            <CircleUserIcon className="size-4" /> Assign to…
+            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+              A
+            </kbd>
+          </Command.Item>
+          <Command.Item
+            className={itemClass}
+            onSelect={() => onMode("priority")}
+          >
+            <PriorityIcon priority={currentIssue.priority} /> Set priority…
+            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+              P
+            </kbd>
+          </Command.Item>
+        </Command.Group>
+      ) : null}
+      <Command.Group className={groupClass} heading="Actions">
+        <Command.Item
+          className={itemClass}
+          onSelect={() => {
+            onDone();
+            openCreateIssue();
+          }}
+        >
+          <PenSquareIcon className="size-4" /> New issue
+          <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+            C
+          </kbd>
+        </Command.Item>
+        <Command.Item
+          className={itemClass}
+          onSelect={() => {
+            setTheme(resolvedTheme === "dark" ? "light" : "dark");
+            onDone();
+          }}
+        >
+          <MoonIcon className="size-4" /> Toggle dark theme
+        </Command.Item>
+      </Command.Group>
+      <Command.Group className={groupClass} heading="Go to">
+        <Command.Item className={itemClass} onSelect={() => go("/my-issues")}>
+          <CircleUserIcon className="size-4" /> My issues
+        </Command.Item>
+        {teams.map((team) => (
+          <Command.Item
+            className={itemClass}
+            key={team.id}
+            onSelect={() => go(`/team/${team.key}`)}
+            value={`team ${team.name} ${team.key}`}
+          >
+            <span className="bg-muted inline-flex h-4 min-w-6 items-center justify-center px-0.5 font-mono text-[9px]">
+              {team.key}
+            </span>
+            {team.name}
+          </Command.Item>
+        ))}
+        <Command.Item
+          className={itemClass}
+          onSelect={() => go("/settings/members")}
+        >
+          <UsersIcon className="size-4" /> Members
+        </Command.Item>
+        <Command.Item
+          className={itemClass}
+          onSelect={() => go("/settings/labels")}
+        >
+          <TagIcon className="size-4" /> Labels
+        </Command.Item>
+      </Command.Group>
+      <Command.Group className={groupClass} heading="Issues">
+        {(issues.data ?? []).map((issue) => (
+          <Command.Item
+            className={itemClass}
+            key={issue.id}
+            onSelect={() => go(`/issue/${issue.identifier}`)}
+            value={`${issue.identifier} ${issue.title}`}
+          >
+            <StateIcon category={issue.stateCategory} />
+            <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
+              {issue.identifier}
+            </span>
+            <span className="truncate">{issue.title}</span>
+          </Command.Item>
+        ))}
+      </Command.Group>
+    </>
+  );
+}
+
+export function CommandMenuProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("root");
+  const [search, setSearch] = useState("");
+  const [currentIssue, setCurrentIssue] = useState<Issue | null>(null);
+
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    const show = (next: Mode) => {
+      setMode(next);
+      setSearch("");
+      setOpen(true);
+    };
+    const onToggle = () => show("root");
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        show("root");
+        return;
+      }
+      if (
+        !currentIssue ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isTypingTarget(event.target)
+      ) {
+        return;
+      }
+      const shortcut: Record<string, Mode> = {
+        s: "status",
+        a: "assignee",
+        p: "priority",
+      };
+      const target = shortcut[event.key];
+      if (target) {
+        event.preventDefault();
+        show(target);
+      }
+    }
+    document.addEventListener("track0:command-menu", onToggle);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("track0:command-menu", onToggle);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [currentIssue]);
+
+  return (
+    <CommandMenuContext value={{ setCurrentIssue }}>
+      {children}
+      <Dialog onOpenChange={setOpen} open={open}>
+        <DialogContent className="max-w-xl gap-0 p-0" showClose={false}>
+          <DialogTitle className="sr-only">Command menu</DialogTitle>
+          <Command
+            loop
+            onKeyDown={(event) => {
+              // Backspace on an empty search goes back to the main list.
+              if (event.key === "Backspace" && !search && mode !== "root") {
+                event.preventDefault();
+                setMode("root");
+              }
+            }}
+          >
+            <Command.Input
+              autoFocus
+              className="placeholder:text-muted-foreground h-11 w-full border-b bg-transparent px-3 text-sm outline-none"
+              onValueChange={setSearch}
+              placeholder={
+                mode === "root" ? "Type a command or search issues…" : "Filter…"
+              }
+              value={search}
+            />
+            <Command.List className="max-h-96 overflow-y-auto py-1">
+              <Command.Empty className="text-muted-foreground px-3 py-6 text-center text-sm">
+                Nothing found.
+              </Command.Empty>
+              {mode === "root" || !currentIssue ? (
+                <RootCommands
+                  currentIssue={currentIssue}
+                  onDone={close}
+                  onMode={(next) => {
+                    setMode(next);
+                    setSearch("");
+                  }}
+                />
+              ) : (
+                <IssueActions issue={currentIssue} mode={mode} onDone={close} />
+              )}
+            </Command.List>
+          </Command>
+        </DialogContent>
+      </Dialog>
+    </CommandMenuContext>
+  );
+}

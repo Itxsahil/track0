@@ -1,0 +1,270 @@
+"use client";
+
+import { Button } from "@track0/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@track0/ui/components/dropdown-menu";
+import { cn } from "@track0/ui/lib/utils";
+import { CircleUserIcon, TagIcon } from "lucide-react";
+
+import {
+  Avatar,
+  LabelDot,
+  PRIORITIES,
+  PriorityIcon,
+  priorityLabel,
+  StateIcon,
+} from "@/lib/issue-meta";
+import type { WorkflowState } from "@/lib/types";
+import { useTeamStates, useWorkspace } from "@/lib/workspace";
+
+/**
+ * "icon" shows only the icon (list rows, cards); "full" adds the value's
+ * name (issue page sidebar, create dialog).
+ */
+type Look = "icon" | "full";
+
+function triggerButton(look: Look, label: string) {
+  return (
+    <Button
+      aria-label={label}
+      className={cn(look === "full" && "justify-start")}
+      size={look === "icon" ? "icon-xs" : "sm"}
+      title={label}
+      variant="ghost"
+    />
+  );
+}
+
+/** Stops a click on a picker from also opening the row it sits in. */
+function stopRowClick(event: React.MouseEvent) {
+  event.stopPropagation();
+}
+
+export function StatePicker({
+  teamId,
+  stateId,
+  stateName,
+  category,
+  onChange,
+  look = "icon",
+}: {
+  teamId: string;
+  stateId: string;
+  stateName: string;
+  category: WorkflowState["category"];
+  onChange: (state: WorkflowState) => void;
+  look?: Look;
+}) {
+  const states = useTeamStates(teamId);
+  const current = states.data?.find((state) => state.id === stateId);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        onClick={stopRowClick}
+        render={triggerButton(look, `Status: ${stateName}`)}
+      >
+        <StateIcon category={category} color={current?.color} />
+        {look === "full" && stateName}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-44" onClick={stopRowClick}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Status</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(value) => {
+              const next = states.data?.find((state) => state.id === value);
+              if (next) {
+                onChange(next);
+              }
+            }}
+            value={stateId}
+          >
+            {(states.data ?? []).map((state) => (
+              <DropdownMenuRadioItem key={state.id} value={state.id}>
+                <StateIcon category={state.category} color={state.color} />
+                {state.name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function PriorityPicker({
+  priority,
+  onChange,
+  look = "icon",
+}: {
+  priority: number;
+  onChange: (priority: number) => void;
+  look?: Look;
+}) {
+  const label = priorityLabel(priority);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        onClick={stopRowClick}
+        render={triggerButton(look, `Priority: ${label}`)}
+      >
+        <PriorityIcon priority={priority} />
+        {look === "full" && label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-40" onClick={stopRowClick}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Priority</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(value) => onChange(Number(value))}
+            value={String(priority)}
+          >
+            {PRIORITIES.map((entry) => (
+              <DropdownMenuRadioItem
+                key={entry.value}
+                value={String(entry.value)}
+              >
+                <PriorityIcon priority={entry.value} />
+                {entry.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const UNASSIGNED = "__unassigned__";
+
+export function AssigneePicker({
+  assigneeId,
+  onChange,
+  look = "icon",
+}: {
+  assigneeId: string | null;
+  onChange: (assigneeId: string | null) => void;
+  look?: Look;
+}) {
+  const { members } = useWorkspace();
+  const assignee = members.find((member) => member.id === assigneeId);
+  const label = assignee ? assignee.name : "Unassigned";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        onClick={stopRowClick}
+        render={triggerButton(look, `Assignee: ${label}`)}
+      >
+        {assignee ? (
+          <Avatar image={assignee.image} name={assignee.name} />
+        ) : (
+          <CircleUserIcon className="text-muted-foreground" />
+        )}
+        {look === "full" && label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-48" onClick={stopRowClick}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Assignee</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(value) =>
+              onChange(value === UNASSIGNED ? null : String(value))
+            }
+            value={assigneeId ?? UNASSIGNED}
+          >
+            <DropdownMenuRadioItem value={UNASSIGNED}>
+              <CircleUserIcon className="text-muted-foreground" />
+              Unassigned
+            </DropdownMenuRadioItem>
+            {members.map((member) => (
+              <DropdownMenuRadioItem key={member.id} value={member.id}>
+                <Avatar image={member.image} name={member.name} />
+                {member.name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function LabelPicker({
+  teamId,
+  labelIds,
+  onChange,
+  look = "icon",
+}: {
+  teamId: string;
+  labelIds: string[];
+  onChange: (labelIds: string[]) => void;
+  look?: Look;
+}) {
+  const { labels } = useWorkspace();
+  const usable = labels.filter(
+    (label) => label.teamId === null || label.teamId === teamId
+  );
+  const selected = usable.filter((label) => labelIds.includes(label.id));
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        onClick={stopRowClick}
+        render={triggerButton(look, "Labels")}
+      >
+        <TagIcon className="text-muted-foreground" />
+        {look === "full" &&
+          (selected.length > 0
+            ? selected.map((label) => label.name).join(", ")
+            : "Add labels")}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-48" onClick={stopRowClick}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {usable.length > 0 ? "Labels" : "No labels yet: add them in Labels"}
+          </DropdownMenuLabel>
+          {usable.map((label) => (
+            <DropdownMenuCheckboxItem
+              checked={labelIds.includes(label.id)}
+              closeOnClick={false}
+              key={label.id}
+              onCheckedChange={(checked) =>
+                onChange(
+                  checked
+                    ? [...labelIds, label.id]
+                    : labelIds.filter((id) => id !== label.id)
+                )
+              }
+            >
+              <LabelDot color={label.color} />
+              {label.name}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Small colored chips for an issue's labels. */
+export function LabelChips({ labelIds }: { labelIds: string[] }) {
+  const { labels } = useWorkspace();
+  const shown = labels.filter((label) => labelIds.includes(label.id));
+  return (
+    <>
+      {shown.map((label) => (
+        <span
+          className="ring-border inline-flex h-5 items-center gap-1 px-1.5 text-[11px] ring-1"
+          key={label.id}
+        >
+          <LabelDot color={label.color} />
+          {label.name}
+        </span>
+      ))}
+    </>
+  );
+}
