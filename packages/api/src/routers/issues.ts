@@ -12,6 +12,11 @@ import {
   setIssueLabels,
   updateIssue,
 } from "../services/issues";
+import {
+  addRelation,
+  listRelations,
+  removeRelation,
+} from "../services/relations";
 import { searchIssues } from "../services/search";
 
 const workspaceId = z.string().min(1);
@@ -190,5 +195,53 @@ export const issuesRouter = {
         actorId,
       });
       return result;
+    }),
+
+  relations: protectedProcedure
+    .input(z.object({ workspaceId, issueId }))
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) =>
+      listRelations(context.db, input.workspaceId, input.issueId)
+    ),
+
+  addRelation: protectedProcedure
+    .input(
+      z.object({
+        workspaceId,
+        issueId,
+        relatedIssueId: issueId,
+        kind: z.enum(["blocks", "blocked_by", "duplicate_of", "related"]),
+      })
+    )
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      const actorId = context.session.user.id;
+      const result = await addRelation(context.db, { ...input, actorId });
+      for (const id of result.issueIds) {
+        context.publish(input.workspaceId, {
+          entity: "issue",
+          action: "updated",
+          id,
+          actorId,
+        });
+      }
+      return result.relations;
+    }),
+
+  removeRelation: protectedProcedure
+    .input(z.object({ workspaceId, relationId: z.uuid() }))
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      const actorId = context.session.user.id;
+      const result = await removeRelation(context.db, { ...input, actorId });
+      for (const id of result.issueIds) {
+        context.publish(input.workspaceId, {
+          entity: "issue",
+          action: "updated",
+          id,
+          actorId,
+        });
+      }
+      return { id: result.id };
     }),
 };
