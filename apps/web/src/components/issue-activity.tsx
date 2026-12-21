@@ -29,6 +29,9 @@ function idList(value: unknown): string[] {
 
 /** Who to name when an event has no actor: track0 itself, or a deleted user. */
 function actorFallback(event: IssueActivity): string {
+  if (event.data.pullRequest || event.type === "pull_request_linked") {
+    return "GitHub";
+  }
   return event.data.rollover ? "track0" : "Someone";
 }
 
@@ -127,6 +130,8 @@ function useDescribeEvent(issue: Issue) {
         return to
           ? `added it to ${projectName(to)}`
           : `removed it from ${projectName(from)}`;
+      case "pull_request_linked":
+        return `linked pull request ${String(event.data.repository)}#${String(event.data.number)}`;
       case "relation_added":
       case "relation_removed":
         return describeRelationChange(event);

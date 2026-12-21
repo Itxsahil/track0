@@ -27,6 +27,7 @@ import {
   PriorityPicker,
   StatePicker,
 } from "@/components/issue-pickers";
+import { IssuePullRequests } from "@/components/issue-pull-requests";
 import { IssueRelations } from "@/components/issue-relations";
 import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
@@ -454,6 +455,7 @@ export default function IssuePage() {
           </div>
           <SubIssues issue={data} />
           <IssueRelations issue={data} />
+          <IssuePullRequests issue={data} />
           <IssueActivityFeed issue={data} />
         </div>
       </div>

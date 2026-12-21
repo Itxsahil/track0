@@ -1,5 +1,6 @@
 import type { Context as ApiContext } from "@track0/api/context";
 import type { Context as HonoContext } from "hono";
+import { githubSettings } from "./github";
 import { publish } from "./realtime";
 import { auth, db } from "./services";
 
@@ -17,6 +18,7 @@ export async function createContext({
     db,
     publish,
     session,
+    github: githubSettings,
   };
 }
 

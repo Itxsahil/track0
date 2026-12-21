@@ -1,6 +1,7 @@
 import type { SQL } from "drizzle-orm";
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   customType,
@@ -564,6 +565,69 @@ export const savedView = pgTable(
     ...timestamps,
   },
   (table) => [index("saved_view_workspace_idx").on(table.workspaceId)]
+);
+
+/** A GitHub App installation, connected to one workspace. */
+export const githubInstallation = pgTable(
+  "github_installation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    installationId: bigint("installation_id", { mode: "number" }).notNull(),
+    /** The GitHub user or organization the app is installed on. */
+    accountLogin: text("account_login").notNull(),
+    connectedById: text("connected_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("github_installation_installation_unique").on(table.installationId),
+    index("github_installation_workspace_idx").on(table.workspaceId),
+  ]
+);
+
+/** A pull request linked to an issue, kept up to date by webhooks. */
+export const pullRequestState = pgEnum("pull_request_state", [
+  "open",
+  "draft",
+  "closed",
+  "merged",
+]);
+
+export const issuePullRequest = pgTable(
+  "issue_pull_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    /** owner/name */
+    repository: text("repository").notNull(),
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    branch: text("branch").notNull(),
+    authorLogin: text("author_login"),
+    state: pullRequestState("state").notNull(),
+    mergedAt: timestamp("merged_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("issue_pull_request_unique").on(
+      table.issueId,
+      table.repository,
+      table.number
+    ),
+    index("issue_pull_request_pr_idx").on(table.repository, table.number),
+  ]
 );
 
 export const trackerRelations = defineRelationsPart(
