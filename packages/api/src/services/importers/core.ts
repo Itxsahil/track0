@@ -410,16 +410,23 @@ export async function runImport(db: Database, input: RunImportInput) {
   let skipped = 0;
   try {
     const context = await loadContext(db, input);
-    for await (const page of input.pages) {
-      // In order: issue numbers follow the source's creation order.
-      for (const item of page) {
-        const outcome = await importOne(db, context, item);
-        if (outcome === "imported") {
-          imported += 1;
-        } else {
-          skipped += 1;
-        }
+    const importItem = async (item: ImportedIssue) => {
+      const outcome = await importOne(db, context, item);
+      if (outcome === "imported") {
+        imported += 1;
+      } else {
+        skipped += 1;
       }
+    };
+    // One at a time, in order: issue numbers follow the source's
+    // creation order.
+    const importPage = (page: ImportedIssue[]) =>
+      page.reduce<Promise<void>>(
+        (previous, item) => previous.then(() => importItem(item)),
+        Promise.resolve()
+      );
+    for await (const page of input.pages) {
+      await importPage(page);
       await db
         .update(importJob)
         .set({ importedCount: imported, skippedCount: skipped })

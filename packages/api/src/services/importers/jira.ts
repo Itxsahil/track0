@@ -7,7 +7,7 @@ import type {
   ImportedIssue,
   IssuePages,
 } from "./types";
-import { ImportProblem } from "./types";
+import { ImportProblem, pagesFrom } from "./types";
 
 const PAGE_SIZE = 50;
 const SITE_PATTERN = /^https:\/\/[a-z0-9][a-z0-9-]*\.atlassian\.net$/u;
@@ -169,17 +169,17 @@ export interface JiraSource {
 }
 
 /** Reads a Jira Cloud project's issues, oldest first, a page at a time. */
-export async function* jiraIssues(source: JiraSource): IssuePages {
+export function jiraIssues(source: JiraSource): IssuePages {
   const fetchImpl = source.fetch ?? fetch;
-  const site = normalizeJiraSite(source.site);
-  if (!PROJECT_KEY.test(source.projectKey)) {
-    throw new ImportProblem("A Jira project key looks like PROJ");
-  }
   const auth = Buffer.from(`${source.email}:${source.apiToken}`).toString(
     "base64"
   );
-  let nextPageToken: string | null = null;
-  while (true) {
+  // Checked when the first page is read, so a bad value fails the job.
+  const fetchPage = async (nextPageToken: string | null) => {
+    const site = normalizeJiraSite(source.site);
+    if (!PROJECT_KEY.test(source.projectKey)) {
+      throw new ImportProblem("A Jira project key looks like PROJ");
+    }
     const response = await fetchImpl(`${site}/rest/api/3/search/jql`, {
       method: "POST",
       headers: {
@@ -206,10 +206,11 @@ export async function* jiraIssues(source: JiraSource): IssuePages {
     if (!parsed.success) {
       throw new ImportProblem("Jira sent a response track0 couldn't read");
     }
-    yield parsed.data.issues.map((node) => toImported(node, site));
-    if (parsed.data.isLast === true || !parsed.data.nextPageToken) {
-      return;
-    }
-    ({ nextPageToken } = parsed.data);
-  }
+    const { issues, isLast, nextPageToken: next } = parsed.data;
+    return {
+      items: issues.map((node) => toImported(node, site)),
+      next: isLast === true ? null : (next ?? null),
+    };
+  };
+  return pagesFrom(fetchPage, null);
 }

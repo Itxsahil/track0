@@ -46,3 +46,24 @@ export type IssuePages = AsyncIterable<ImportedIssue[]>;
 export class ImportProblem extends Error {
   override name = "ImportProblem";
 }
+
+export interface FetchedPage<Cursor> {
+  items: ImportedIssue[];
+  /** Where the next page starts, or null after the last one. */
+  next: Cursor | null;
+}
+
+/**
+ * Walks a source's pages one at a time. Each request needs the cursor
+ * from the page before it, so the pages can't be fetched in parallel.
+ */
+export async function* pagesFrom<Cursor>(
+  fetchPage: (cursor: Cursor | null) => Promise<FetchedPage<Cursor>>,
+  cursor: Cursor | null
+): IssuePages {
+  const page = await fetchPage(cursor);
+  yield page.items;
+  if (page.next !== null) {
+    yield* pagesFrom(fetchPage, page.next);
+  }
+}
