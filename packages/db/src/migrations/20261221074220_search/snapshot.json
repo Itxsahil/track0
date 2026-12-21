@@ -3,54 +3,31 @@
   "version": "10",
   "dialect": "postgres",
   "id": "6019d65b-9885-4c66-a1d4-613aa8966863",
-  "prevIds": [
-    "3b1f500e-399b-4fbc-acbb-53f37d051626"
-  ],
+  "prevIds": ["3b1f500e-399b-4fbc-acbb-53f37d051626"],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "comment",
-        "search_vector"
-      ],
+      "statementTarget": ["column", "public", "comment", "search_vector"],
       "writes": [
         "s|col|public.comment.search_vector",
         "n|col|public.comment.search_vector",
         "e|col|public.comment.search_vector"
       ],
-      "reads": [
-        "n|tbl|public.comment",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.comment", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "issue",
-        "search_vector"
-      ],
+      "statementTarget": ["column", "public", "issue", "search_vector"],
       "writes": [
         "s|col|public.issue.search_vector",
         "n|col|public.issue.search_vector",
         "e|col|public.issue.search_vector"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "comment",
-        "comment_search_idx"
-      ],
+      "statementTarget": ["index", "public", "comment", "comment_search_idx"],
       "writes": [
         "s|idx|public.comment_search_idx",
         "n|idx|public.comment_search_idx",
@@ -65,12 +42,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_search_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_search_idx"],
       "writes": [
         "s|idx|public.issue_search_idx",
         "n|idx|public.issue_search_idx",
@@ -85,22 +57,14 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "issue",
-        "issue_title_trgm_idx"
-      ],
+      "statementTarget": ["index", "public", "issue", "issue_title_trgm_idx"],
       "writes": [
         "s|idx|public.issue_title_trgm_idx",
         "n|idx|public.issue_title_trgm_idx",
         "e|idx|public.issue_title_trgm_idx",
         "n|rel|public.issue_title_trgm_idx"
       ],
-      "reads": [
-        "n|tbl|public.issue",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
     }
   ],
   "deltas": [
