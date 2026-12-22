@@ -6,7 +6,7 @@ import { useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
 /** The filters a view keeps, in the order the server stores them. */
-const VIEW_PARAMS = ["assignee", "priority", "label", "view"] as const;
+const VIEW_PARAMS = ["assignee", "priority", "label", "q", "view"] as const;
 
 /** The same normalization the server applies, so views compare equal. */
 export function viewQueryFrom(params: URLSearchParams): string {
