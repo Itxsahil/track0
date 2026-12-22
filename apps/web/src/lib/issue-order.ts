@@ -11,10 +11,17 @@ export function bySortOrder(a: Issue, b: Issue): number {
   return a.sortOrder < b.sortOrder ? -1 : 1;
 }
 
-/** Groups issues by state id, each group in board order. */
-export function groupByState(issues: Issue[]): Map<string, Issue[]> {
+/**
+ * Groups issues by state id, each group in board order, or in the order
+ * given when the server already sorted them (a query with sort:).
+ */
+export function groupByState(
+  issues: Issue[],
+  keepOrder = false
+): Map<string, Issue[]> {
   const groups = new Map<string, Issue[]>();
-  for (const issue of [...issues].sort(bySortOrder)) {
+  const ordered = keepOrder ? issues : [...issues].sort(bySortOrder);
+  for (const issue of ordered) {
     const group = groups.get(issue.stateId);
     if (group) {
       group.push(issue);

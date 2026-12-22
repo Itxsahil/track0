@@ -9,10 +9,11 @@ import {
   team,
   workflowState,
 } from "@track0/db/schema/tracker";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { and, asc, eq, inArray, isNull, min, ne, or, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { teamFilter } from "../access";
+import type { CompiledQuery } from "../tql";
 import { assertCycleForTeam } from "./cycles";
 import { badRequest, notFound } from "./errors";
 import { assertMilestoneInProject, assertProjectForTeam } from "./projects";
@@ -341,6 +342,8 @@ export function createIssue(db: Database, input: CreateIssueInput) {
 export interface ListIssuesInput {
   /** A user id, or null for unassigned issues. */
   assigneeId?: string | null;
+  /** A compiled TQL query (see tql/), applied on top of the other filters. */
+  compiled?: CompiledQuery;
   /** A cycle id, or null for issues in no cycle. */
   cycleId?: string | null;
   includeArchived?: boolean;
@@ -358,61 +361,48 @@ export interface ListIssuesInput {
   workspaceId: string;
 }
 
+/** column = value; null means "is null"; undefined means no filter. */
+function matching(
+  column: SQLWrapper,
+  value: string | number | null | undefined
+): SQL | undefined {
+  if (value === undefined) {
+    return;
+  }
+  return value === null ? isNull(column) : eq(column, value);
+}
+
 export function listIssues(db: Database, input: ListIssuesInput) {
-  const filters: SQL[] = [eq(issue.workspaceId, input.workspaceId)];
-  const visible = teamFilter(issue.teamId, input.teamIds);
-  if (visible) {
-    filters.push(visible);
-  }
-  if (input.teamId) {
-    filters.push(eq(issue.teamId, input.teamId));
-  }
-  if (input.stateId) {
-    filters.push(eq(issue.stateId, input.stateId));
-  }
-  if (input.assigneeId !== undefined) {
-    filters.push(
-      input.assigneeId === null
-        ? isNull(issue.assigneeId)
-        : eq(issue.assigneeId, input.assigneeId)
-    );
-  }
-  if (input.priority !== undefined) {
-    filters.push(eq(issue.priority, input.priority));
-  }
-  if (input.cycleId !== undefined) {
-    filters.push(
-      input.cycleId === null
-        ? isNull(issue.cycleId)
-        : eq(issue.cycleId, input.cycleId)
-    );
-  }
-  if (input.projectId !== undefined) {
-    filters.push(
-      input.projectId === null
-        ? isNull(issue.projectId)
-        : eq(issue.projectId, input.projectId)
-    );
-  }
-  if (input.milestoneId) {
-    filters.push(eq(issue.milestoneId, input.milestoneId));
-  }
-  if (input.parentId) {
-    filters.push(eq(issue.parentId, input.parentId));
-  }
-  if (input.labelId) {
-    filters.push(
-      sql`exists (select 1 from ${issueLabel} where ${issueLabel.issueId} = ${issue.id} and ${issueLabel.labelId} = ${input.labelId})`
-    );
-  }
-  if (!input.includeArchived) {
+  const { compiled } = input;
+  const filters = [
+    eq(issue.workspaceId, input.workspaceId),
+    compiled?.where,
+    teamFilter(issue.teamId, input.teamIds),
+    matching(issue.teamId, input.teamId),
+    matching(issue.stateId, input.stateId),
+    matching(issue.assigneeId, input.assigneeId),
+    matching(issue.priority, input.priority),
+    matching(issue.cycleId, input.cycleId),
+    matching(issue.projectId, input.projectId),
+    matching(issue.milestoneId, input.milestoneId),
+    matching(issue.parentId, input.parentId),
+    input.labelId
+      ? sql`exists (select 1 from ${issueLabel} where ${issueLabel.issueId} = ${issue.id} and ${issueLabel.labelId} = ${input.labelId})`
+      : undefined,
+  ];
+  if (!(input.includeArchived || compiled?.includeArchived)) {
     filters.push(isNull(issue.archivedAt));
   }
   return (
     selectIssues(db)
       .where(and(...filters))
-      // The id breaks ties if two moves ever produce the same sort key.
-      .orderBy(asc(issue.sortOrder), asc(issue.id))
+      // A query's sort: comes first; the board order breaks ties, and the
+      // id breaks ties if two moves ever produce the same sort key.
+      .orderBy(
+        ...(compiled?.orderBy ?? []),
+        asc(issue.sortOrder),
+        asc(issue.id)
+      )
       .limit(input.limit ?? DEFAULT_LIST_LIMIT)
   );
 }

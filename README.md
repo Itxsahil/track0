@@ -127,6 +127,27 @@ Deleting a state moves its issues to a state you pick. Each move shows in the is
 
 Press ⌘K and type to search issues, or open the Search page for snippets and a team filter. Search uses Postgres full-text search over titles, descriptions and comments (every word matches as a prefix, so "logi" finds "login"), plus `pg_trgm` for typos in titles. An identifier like `ENG-142` jumps straight to that issue. The migration enables `pg_trgm`; it's a trusted extension, so the database owner can create it without superuser rights.
 
+### Queries (TQL)
+
+The box above every issue list takes a query. Press Enter to apply it, or the `?` button for examples. Queries live in the URL (`?q=`) and in saved views, and the API (`issues.list`'s `query`) and the MCP server's `list_issues` take the same text.
+
+```text
+assignee:me is:open sort:priority
+label:bug,regression -state:Done team:ENG
+(is:overdue OR due:<+7d) priority:urgent,high
+"Customer tier":Gold created:>-30d checkout
+```
+
+- `key:value` filters must all match. Commas mean either value (`label:bug,regression`), `-` or `NOT` excludes, and `OR` with parentheses combines. Quote anything with spaces: `state:"In Progress"`.
+- `team`, `state`, `assignee` / `creator` (`me`, `none`, a name or email), `label`, `priority` (`urgent`, `high`, `medium`, `low`, `none`), `cycle` (`current`, `next`, `previous`, a number), `project`, `parent` (`ENG-12`), `title`, and `none` wherever a value can be missing.
+- `is:` takes `open`, `closed`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `blocked`, `blocking`, `overdue` and `archived` (archived issues are left out otherwise).
+- `due`, `created`, `updated`, `completed` and `estimate` compare with `<`, `<=`, `>`, `>=`. Dates are `2027-01-31`, `today`, `yesterday`, `tomorrow`, or relative to now: `-7d`, `+2w`.
+- Any custom field works by its name, quoted if it has spaces: select options by name, numbers and dates with comparisons, checkboxes with `yes` / `no`, text and links by what they contain.
+- `sort:` takes `priority`, `created`, `updated`, `due`, `title` or `identifier`; `-` reverses it (`sort:-created`).
+- Words without a key search titles and descriptions; an identifier finds that issue.
+
+A query only sees the teams you can see. A misspelled name is an error with a suggestion (`No label "bgu". Did you mean "Bug"?`), never a silently empty list.
+
 ### Saved views and relations
 
 Filter a team's issues, then use the bookmark button to save the filters as a view: shared with the workspace, or private to you. Views appear in the sidebar. Issues can block each other, duplicate one another or just be related. Blocked issues show a "Blocked" tag until their blockers are done, and an issue marked as a duplicate moves to its team's Duplicate state.

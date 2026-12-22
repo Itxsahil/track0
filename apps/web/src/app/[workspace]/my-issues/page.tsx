@@ -19,6 +19,7 @@ function MyIssues() {
         workspaceId: workspace.id,
         priority: filters.priority,
         labelId: filters.labelId,
+        query: filters.query,
         assigneeId: me.id,
         limit: 1000,
       },

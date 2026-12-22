@@ -198,8 +198,15 @@ function registerTools(server: McpServer, context: KeyContext) {
     {
       title: "List issues",
       description:
-        'Issues in the workspace, optionally filtered. assignee takes "me", "unassigned", a name or an email.',
+        'Issues in the workspace, optionally filtered. assignee takes "me", "unassigned", a name or an email. For anything more, use query (TQL).',
       inputSchema: {
+        query: z
+          .string()
+          .max(1000)
+          .optional()
+          .describe(
+            'TQL, combined with the other filters. key:value terms must all match: team:ENG state:"In Progress" assignee:me|none|name label:bug,regression priority:urgent,high is:open|closed|started|blocked|overdue|archived cycle:current project:Name parent:ENG-12 due:<2027-01-01 created:>-7d (last 7 days) estimate:>=3, a custom field by name ("Customer tier":Gold), and sort:priority|created|updated|due|title (-created reverses). Bare words search titles and descriptions. -term or NOT excludes, OR and parentheses combine.'
+          ),
         team: z.string().optional().describe("Team key, such as ENG"),
         assignee: z.string().optional(),
         state: z
@@ -224,6 +231,7 @@ function registerTools(server: McpServer, context: KeyContext) {
         appRouter.issues.list,
         {
           workspaceId,
+          query: input.query,
           teamId: team?.id,
           stateId: state?.id,
           assigneeId:

@@ -65,11 +65,14 @@ function GroupSection({ group }: { group: Group }) {
 export function TeamIssueList({
   issues,
   states,
+  sorted = false,
 }: {
   issues: Issue[];
   states: WorkflowState[];
+  /** The query sorts them (sort:), so keep the server's order. */
+  sorted?: boolean;
 }) {
-  const grouped = groupByState(issues);
+  const grouped = groupByState(issues, sorted);
   const groups: Group[] = states
     .map((state) => ({
       key: state.id,
