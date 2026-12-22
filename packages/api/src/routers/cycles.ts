@@ -96,7 +96,11 @@ export const cyclesRouter = {
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
       assertNotGuest(context.access);
-      await visibleCycle(context, input.workspaceId, input.cycleId);
+      const { teamId } = await visibleCycle(
+        context,
+        input.workspaceId,
+        input.cycleId
+      );
       const actorId = context.session.user.id;
       const deleted = await deleteCycle(context.db, { ...input, actorId });
       context.publish(input.workspaceId, {
@@ -104,6 +108,7 @@ export const cyclesRouter = {
         action: "deleted",
         id: deleted.id,
         actorId,
+        teamId,
       });
       for (const issueId of deleted.issueIds) {
         context.publish(input.workspaceId, {
