@@ -191,6 +191,14 @@ How they run:
 - **No loops:** changes an automation makes never start another automation.
 - **Run log:** every run is logged under its rule with what it did, or why it failed (for example, the person it assigns has left). Failures in the last week are counted on the rule.
 - **Audit:** creating, changing, turning on or off and deleting a rule is recorded in the audit log.
+### Roadmap
+
+**Roadmap** in the sidebar shows projects on a timeline: one bar per project from its start to its target date, filled as far as its issues are done, with its milestones as diamonds (filled once all their issues are done) and a dashed line for today.
+
+- **Moving dates:** drag a bar to move it, or drag either end to change that date; dates snap to whole days. Projects with no dates get a row to click on, which places a four-week bar on the day you click.
+- **Keyboard:** focus a bar with Tab, then use ← and → to move it a day. Hold Shift to change the target date, or Alt for the start date.
+- **Views:** zoom between weeks, months and quarters, filter by team, show or hide finished projects, and switch to a table with the same dates and progress.
+- **Who sees what:** guests don't see it, and private teams' projects show only to people who can see them.
 
 ### Workflows
 

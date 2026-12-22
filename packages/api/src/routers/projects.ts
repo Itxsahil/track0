@@ -10,6 +10,7 @@ import {
   deleteMilestone,
   deleteProject,
   getProject,
+  listMilestonesOf,
   listProjects,
   updateMilestone,
   updateProject,
@@ -88,6 +89,28 @@ export const projectsRouter = {
       return projects.filter((project) =>
         canSeeProject(context.access, project.teamIds)
       );
+    }),
+
+  /**
+   * The roadmap: projects the caller can see (optionally one team's),
+   * with every milestone of theirs in one call.
+   */
+  timeline: protectedProcedure
+    .input(z.object({ workspaceId, teamId: z.uuid().optional() }))
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
+      const projects = (await listProjects(context.db, input)).filter(
+        (project) => canSeeProject(context.access, project.teamIds)
+      );
+      const milestones = await listMilestonesOf(
+        context.db,
+        projects.map((project) => project.id)
+      );
+      return { projects, milestones };
     }),
 
   get: protectedProcedure
