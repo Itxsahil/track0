@@ -174,6 +174,15 @@ Marking an issue a duplicate, or changing its status anywhere, also takes it out
 - **Queries:** `sla:breached`, `sla:at-risk`, `sla:on-track`, `sla:met`, `sla:missed` and `sla:none`.
 - **Changing the policy** moves the deadlines of the team's open issues.
 
+### Roadmap
+
+**Roadmap** in the sidebar shows projects on a timeline: one bar per project from its start to its target date, filled as far as its issues are done, with its milestones as diamonds (filled once all their issues are done) and a dashed line for today.
+
+- **Moving dates:** drag a bar to move it, or drag either end to change that date; dates snap to whole days. Projects with no dates get a row to click on, which places a four-week bar on the day you click.
+- **Keyboard:** focus a bar with Tab, then use ← and → to move it a day. Hold Shift to change the target date, or Alt for the start date.
+- **Views:** zoom between weeks, months and quarters, filter by team, show or hide finished projects, and switch to a table with the same dates and progress.
+- **Who sees what:** guests don't see it, and private teams' projects show only to people who can see them.
+
 ### Workflows
 
 Each team has its own workflow, on its Workflow tab. Workspace owners and admins can add, rename, recolor and reorder states. Every state belongs to one of five fixed categories:

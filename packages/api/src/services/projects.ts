@@ -99,6 +99,18 @@ export function listProjects(db: Executor, input: ListProjectsInput) {
     );
 }
 
+/** Milestones of several projects, for the roadmap. */
+export function listMilestonesOf(db: Executor, projectIds: string[]) {
+  if (projectIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  return db
+    .select(milestoneFields)
+    .from(projectMilestone)
+    .where(inArray(projectMilestone.projectId, projectIds))
+    .orderBy(asc(projectMilestone.sortOrder), asc(projectMilestone.id));
+}
+
 function listMilestones(db: Executor, projectId: string) {
   return db
     .select(milestoneFields)
