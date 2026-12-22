@@ -11,6 +11,7 @@ import {
 import { and, eq } from "drizzle-orm";
 
 import { CLIENT_IP_HEADER } from "./audit";
+import { isPublicHost } from "./network";
 
 /**
  * Prefix of the DNS TXT record that proves a workspace owns an email
@@ -158,6 +159,139 @@ export const ssoResolveUser: NonNullable<SSOOptions["resolveUser"]> = async (
     : { action: "continue" };
 };
 
+const DISCOVERY_TIMEOUT_MS = 10_000;
+const MAX_DISCOVERY_BYTES = 256 * 1024;
+const TRAILING_SLASH = /\/$/u;
+
+const withoutSlash = (url: string) => url.replace(TRAILING_SLASH, "");
+
+function badDiscovery(message: string): APIError {
+  return new APIError("BAD_REQUEST", { message });
+}
+
+/** The provider's OIDC endpoints, as Better Auth's SSO plugin stores them. */
+export interface DiscoveredOidc {
+  authorizationEndpoint: string;
+  discoveryEndpoint: string;
+  jwksEndpoint: string;
+  skipDiscovery: true;
+  tokenEndpoint: string;
+  tokenEndpointAuthentication: "client_secret_basic" | "client_secret_post";
+  userInfoEndpoint?: string;
+}
+
+/**
+ * Reads an OpenID provider's discovery document and returns its endpoints.
+ *
+ * The SSO plugin can do this itself, but it only fetches discovery URLs
+ * listed in Better Auth's trustedOrigins, which would refuse Okta, Entra ID,
+ * Google and every other real provider. Adding issuers to trustedOrigins
+ * isn't an option either: that list is also the CSRF allowlist. So track0
+ * fetches the document here, refusing private addresses (as webhooks do),
+ * and hands the plugin explicit endpoints with skipDiscovery, which it
+ * checks are public.
+ */
+export async function discoverOidc(
+  issuer: string,
+  discoveryEndpoint?: string | null
+): Promise<DiscoveredOidc> {
+  let url: URL;
+  try {
+    url = new URL(
+      discoveryEndpoint ??
+        `${withoutSlash(issuer)}/.well-known/openid-configuration`
+    );
+  } catch (error) {
+    throw new APIError("BAD_REQUEST", {
+      message: "The issuer must be a URL, such as https://login.example.com",
+      cause: error,
+    });
+  }
+  if (url.protocol !== "https:") {
+    throw badDiscovery("The issuer must use https");
+  }
+  if (!(await isPublicHost(url.hostname))) {
+    throw badDiscovery(
+      `${url.hostname} doesn't resolve, or is on a private network`
+    );
+  }
+  let body: string;
+  try {
+    const response = await fetch(url, {
+      headers: { accept: "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw badDiscovery(
+        `${url.toString()} answered ${response.status}. Check the issuer URL.`
+      );
+    }
+    body = await response.text();
+  } catch (error) {
+    if (error instanceof APIError) {
+      throw error;
+    }
+    throw new APIError("BAD_REQUEST", {
+      message: `Couldn't read the OpenID configuration from ${url.origin}`,
+      cause: error,
+    });
+  }
+  if (body.length > MAX_DISCOVERY_BYTES) {
+    throw badDiscovery("The OpenID configuration is too large");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch (error) {
+    throw new APIError("BAD_REQUEST", {
+      message: `${url.toString()} didn't return JSON`,
+      cause: error,
+    });
+  }
+  const doc = record(parsed);
+  const docIssuer = text(doc.issuer);
+  if (!docIssuer || withoutSlash(docIssuer) !== withoutSlash(issuer)) {
+    throw badDiscovery(
+      `The provider says its issuer is ${docIssuer ?? "missing"}, not ${issuer}`
+    );
+  }
+  const authorizationEndpoint = text(doc.authorization_endpoint);
+  const tokenEndpoint = text(doc.token_endpoint);
+  const jwksEndpoint = text(doc.jwks_uri);
+  if (!(authorizationEndpoint && tokenEndpoint && jwksEndpoint)) {
+    throw badDiscovery(
+      "The OpenID configuration is missing its authorization, token or keys endpoint"
+    );
+  }
+  const methods = Array.isArray(doc.token_endpoint_auth_methods_supported)
+    ? doc.token_endpoint_auth_methods_supported
+    : ["client_secret_basic"];
+  const userInfoEndpoint = text(doc.userinfo_endpoint);
+  return {
+    discoveryEndpoint: url.toString(),
+    authorizationEndpoint,
+    tokenEndpoint,
+    jwksEndpoint,
+    ...(userInfoEndpoint ? { userInfoEndpoint } : {}),
+    tokenEndpointAuthentication:
+      !methods.includes("client_secret_basic") &&
+      methods.includes("client_secret_post")
+        ? "client_secret_post"
+        : "client_secret_basic",
+    skipDiscovery: true,
+  };
+}
+
+/** True when an OIDC config still needs its endpoints discovered. */
+function needsEndpoints(config: Record<string, unknown>) {
+  return !(
+    text(config.authorizationEndpoint) &&
+    text(config.tokenEndpoint) &&
+    text(config.jwksEndpoint)
+  );
+}
+
 type ProviderRow = typeof ssoProvider.$inferSelect;
 
 /** The audit entry for a change to a connection, or null for none. */
@@ -265,6 +399,16 @@ export function ssoPolicy(db: Database): BetterAuthPlugin {
     }
     const domains = assertDomains(text(body.domain) ?? "");
     await assertDomainFree(db, domains, workspaceId);
+    const oidc = body.oidcConfig ? record(body.oidcConfig) : null;
+    if (oidc && needsEndpoints(oidc)) {
+      const found = await discoverOidc(
+        text(body.issuer) ?? "",
+        text(oidc.discoveryEndpoint)
+      );
+      return {
+        context: { body: { ...body, oidcConfig: { ...oidc, ...found } } },
+      };
+    }
   });
 
   const beforeUpdate = createAuthMiddleware(async (ctx: AuthContext) => {
@@ -283,6 +427,16 @@ export function ssoPolicy(db: Database): BetterAuthPlugin {
         existing.organizationId,
         existing.providerId
       );
+    }
+    // A new issuer means new endpoints: the plugin merges what it's sent
+    // into the stored config and doesn't look them up again.
+    const issuer = text(body.issuer);
+    if (existing.oidcConfig && issuer && issuer !== existing.issuer) {
+      const oidc = body.oidcConfig ? record(body.oidcConfig) : {};
+      const found = await discoverOidc(issuer, text(oidc.discoveryEndpoint));
+      return {
+        context: { body: { ...body, oidcConfig: { ...oidc, ...found } } },
+      };
     }
   });
 

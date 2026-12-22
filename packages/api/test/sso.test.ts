@@ -43,10 +43,22 @@ const resolveTxt = (name: string): Promise<string[][]> => {
   }
   return realDns.resolveTxt(name);
 };
+// Test hosts resolve to a public address, except internal.* ones, which
+// stand in for a provider on a private network.
+const lookup = ((hostname: string, options?: unknown) => {
+  if (hostname.endsWith(".test")) {
+    const address = hostname.startsWith("internal.")
+      ? "10.0.0.5"
+      : "93.184.216.34";
+    return Promise.resolve([{ address, family: 4 }]);
+  }
+  return realDns.lookup(hostname, options as never);
+}) as typeof realDns.lookup;
 mock.module("node:dns/promises", () => ({
   ...realDns,
-  default: { ...realDns, resolveTxt },
+  default: { ...realDns, resolveTxt, lookup },
   resolveTxt,
+  lookup,
 }));
 
 // samlify validates messages against the SAML schema only when given a
@@ -636,5 +648,143 @@ describe("signing in with SAML", () => {
       providerId,
     });
     expect(response.status).toBe(302);
+  });
+});
+
+describe("OpenID Connect connections", () => {
+  const ISSUER = "https://login.oidc.test/tenant";
+  const discoveryDoc = (issuer: string) => ({
+    issuer,
+    authorization_endpoint: `${issuer}/authorize`,
+    token_endpoint: `${issuer}/token`,
+    jwks_uri: `${issuer}/keys`,
+    userinfo_endpoint: `${issuer}/userinfo`,
+    token_endpoint_auth_methods_supported: ["client_secret_post"],
+  });
+
+  /** Serves discovery documents for *.oidc.test; everything else is real. */
+  function serveDiscovery(answer: (url: string) => unknown) {
+    const realFetch = globalThis.fetch;
+    const fetched: string[] = [];
+    const fake = (input: Request | string | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).hostname.endsWith("oidc.test")) {
+        fetched.push(url);
+        return Promise.resolve(Response.json(answer(url)));
+      }
+      return realFetch(input, init);
+    };
+    globalThis.fetch = Object.assign(fake, {
+      preconnect: realFetch.preconnect,
+    });
+    return {
+      fetched,
+      restore: () => {
+        globalThis.fetch = realFetch;
+      },
+    };
+  }
+
+  async function register(issuer: string) {
+    const ada = await signUp("Ada");
+    const workspace = await workspaceOf(ada);
+    const providerId = randomProviderId();
+    const result = auth.api.registerSSOProvider({
+      headers: ada.headers,
+      body: {
+        providerId,
+        organizationId: workspace.id,
+        domain: randomDomain(),
+        issuer,
+        oidcConfig: { clientId: "track0", clientSecret: "not-a-secret" },
+      },
+    });
+    return { ada, providerId, result };
+  }
+
+  test("reads the provider's discovery document and stores its endpoints", async () => {
+    const discovery = serveDiscovery(() => discoveryDoc(ISSUER));
+    try {
+      const { providerId, result } = await register(ISSUER);
+      expect(await statusOf(result)).toBe("ok");
+      expect(discovery.fetched).toEqual([
+        `${ISSUER}/.well-known/openid-configuration`,
+      ]);
+      const [row] = await db
+        .select({ oidcConfig: ssoProvider.oidcConfig })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, providerId));
+      expect(JSON.parse(row?.oidcConfig ?? "{}")).toMatchObject({
+        authorizationEndpoint: `${ISSUER}/authorize`,
+        tokenEndpoint: `${ISSUER}/token`,
+        jwksEndpoint: `${ISSUER}/keys`,
+        userInfoEndpoint: `${ISSUER}/userinfo`,
+        tokenEndpointAuthentication: "client_secret_post",
+      });
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("refuses a provider on a private network without fetching it", async () => {
+    const discovery = serveDiscovery(() =>
+      discoveryDoc("https://internal.oidc.test")
+    );
+    try {
+      const { result } = await register("https://internal.oidc.test");
+      const error = await result.then(
+        () => null,
+        (caught: unknown) => caught
+      );
+      expect(error instanceof Error && error.message).toContain(
+        "private network"
+      );
+      expect(discovery.fetched).toEqual([]);
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("refuses a discovery document for another issuer", async () => {
+    const discovery = serveDiscovery(() =>
+      discoveryDoc("https://login.oidc.test/someone-else")
+    );
+    try {
+      const { result } = await register(ISSUER);
+      const error = await result.then(
+        () => null,
+        (caught: unknown) => caught
+      );
+      expect(error instanceof Error && error.message).toContain(
+        "says its issuer is https://login.oidc.test/someone-else"
+      );
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("a new issuer gets its own endpoints", async () => {
+    const discovery = serveDiscovery((url) =>
+      discoveryDoc(url.replace("/.well-known/openid-configuration", ""))
+    );
+    try {
+      const { ada, providerId, result } = await register(ISSUER);
+      await result;
+      const moved = "https://login.oidc.test/new-tenant";
+      await auth.api.updateSSOProvider({
+        headers: ada.headers,
+        body: { providerId, issuer: moved },
+      });
+      const [row] = await db
+        .select({ oidcConfig: ssoProvider.oidcConfig })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, providerId));
+      expect(JSON.parse(row?.oidcConfig ?? "{}")).toMatchObject({
+        tokenEndpoint: `${moved}/token`,
+        jwksEndpoint: `${moved}/keys`,
+      });
+    } finally {
+      discovery.restore();
+    }
   });
 });
