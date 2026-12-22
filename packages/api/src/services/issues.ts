@@ -493,13 +493,16 @@ export async function getIssueByIdentifier(
 }
 
 export interface UpdateIssueInput {
-  actorId: string;
+  /** Null when track0 itself acts (an automation, say). */
+  actorId: string | null;
   assigneeId?: string | null;
   /** A cycle of the issue's team, or null to take it out of its cycle. */
   cycleId?: string | null;
   description?: string | null;
   /** YYYY-MM-DD, or null to clear. */
   dueDate?: string | null;
+  /** Added to the data of every event this records, such as which automation. */
+  eventData?: Record<string, unknown>;
   issueId: string;
   /** A milestone of the issue's (new) project, or null. */
   milestoneId?: string | null;
@@ -642,7 +645,7 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
         issueId: current.id,
         actorId: input.actorId,
         type,
-        data: { from, to },
+        data: { from, to, ...input.eventData },
       });
     };
 
@@ -780,8 +783,11 @@ export function moveIssue(db: Database, input: MoveIssueInput) {
 }
 
 export interface ArchiveIssueInput {
-  actorId: string;
+  /** Null when track0 itself acts (an automation, say). */
+  actorId: string | null;
   archived: boolean;
+  /** Added to the data of every event this records, such as which automation. */
+  eventData?: Record<string, unknown>;
   issueId: string;
   workspaceId: string;
 }
@@ -799,6 +805,7 @@ export function setIssueArchived(db: Database, input: ArchiveIssueInput) {
         issueId: current.id,
         actorId: input.actorId,
         type: input.archived ? "archived" : "unarchived",
+        data: { ...input.eventData },
       });
     }
     return getIssueById(tx, input.workspaceId, current.id);
@@ -806,7 +813,10 @@ export function setIssueArchived(db: Database, input: ArchiveIssueInput) {
 }
 
 export interface SetIssueLabelsInput {
-  actorId: string;
+  /** Null when track0 itself acts (an automation, say). */
+  actorId: string | null;
+  /** Added to the data of every event this records, such as which automation. */
+  eventData?: Record<string, unknown>;
   issueId: string;
   labelIds: string[];
   workspaceId: string;
@@ -864,7 +874,7 @@ export function setIssueLabels(db: Database, input: SetIssueLabelsInput) {
         issueId: current.id,
         actorId: input.actorId,
         type: "labels_changed",
-        data: { added, removed },
+        data: { added, removed, ...input.eventData },
       });
       // Labels live in another table, so bump updatedAt by hand.
       await tx

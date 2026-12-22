@@ -167,7 +167,10 @@ async function notificationsFor(
       data: { dueAt: event.data.dueAt },
     }));
   }
-  if (!actorId) {
+  // track0's own changes notify nobody, except an automation's: those
+  // read like a person's, with the automation named instead.
+  const { automationName } = event.data;
+  if (!actorId && typeof automationName !== "string") {
     return [];
   }
   const base = {
@@ -176,6 +179,7 @@ async function notificationsFor(
     eventId: event.id,
     actorId,
   };
+  const extra = typeof automationName === "string" ? { automationName } : {};
   const toPerson = async (userId: string | null, type: string) => {
     if (
       !userId ||
@@ -184,12 +188,17 @@ async function notificationsFor(
     ) {
       return [];
     }
-    return [{ ...base, userId, type, data: {} }];
+    return [{ ...base, userId, type, data: { ...extra } }];
   };
   const toSubscribers = async (type: string, data = {}) =>
     (await subscribersOf(tx, event))
       .filter((userId) => userId !== actorId)
-      .map((userId) => ({ ...base, userId, type, data }));
+      .map((userId) => ({
+        ...base,
+        userId,
+        type,
+        data: { ...data, ...extra },
+      }));
 
   switch (event.type) {
     case "created": {
@@ -308,6 +317,7 @@ const inboxFields = {
   id: notification.id,
   workspaceId: notification.workspaceId,
   type: notification.type,
+  data: notification.data,
   readAt: notification.readAt,
   createdAt: notification.createdAt,
   issueId: issue.id,
@@ -335,10 +345,16 @@ type InboxRow = Awaited<ReturnType<typeof selectInbox>>[number];
 /** "Sam assigned you", "Sam moved it to Done", … */
 export function describeNotification(
   row: Pick<InboxRow, "type" | "stateName"> & {
+    data?: Record<string, unknown>;
     actor: { name: string | null } | null;
   }
 ): string {
-  const who = row.actor?.name ?? "Someone";
+  const automationName = row.data?.automationName;
+  const who =
+    row.actor?.name ??
+    (typeof automationName === "string"
+      ? `Automation “${automationName}”`
+      : "Someone");
   switch (row.type) {
     case "assigned":
       return `${who} assigned you`;
