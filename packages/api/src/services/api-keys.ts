@@ -106,7 +106,7 @@ export async function revokeApiKey(
     .update(apiKey)
     .set({ revokedAt: new Date() })
     .where(and(...filters))
-    .returning({ id: apiKey.id });
+    .returning({ id: apiKey.id, name: apiKey.name, prefix: apiKey.prefix });
   if (!revoked) {
     throw notFound("API key");
   }

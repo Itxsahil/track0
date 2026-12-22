@@ -6,6 +6,7 @@ import { invitationEmail } from "@track0/email";
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 
+import { auditHooks, CLIENT_IP_HEADER } from "./audit";
 import { ac, roles } from "./roles";
 
 export interface AuthConfig {
@@ -38,6 +39,8 @@ export function createAuth(
   desktopOrigins: readonly string[] = []
 ) {
   return betterAuth({
+    // Member, invitation and workspace changes go to the audit log.
+    hooks: auditHooks(database),
     database: drizzleAdapter(database, {
       provider: "pg",
       schema,
@@ -48,6 +51,8 @@ export function createAuth(
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
+      // The server puts the client's address here (see CLIENT_IP_HEADER).
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       defaultCookieAttributes: {
         sameSite: "none",
         secure: true,

@@ -319,6 +319,8 @@ export function deleteState(
     );
     return {
       teamId: doomed.teamId,
+      name: doomed.name,
+      movedTo: target.name,
       movedIssueIds: moving.map((row) => row.id),
     };
   });

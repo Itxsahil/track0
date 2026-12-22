@@ -317,7 +317,11 @@ export async function completeGitHubInstallation(
     .from(organization)
     .where(eq(organization.id, state.workspaceId))
     .limit(1);
-  return { workspaceId: state.workspaceId, slug: workspace?.slug ?? "" };
+  return {
+    workspaceId: state.workspaceId,
+    slug: workspace?.slug ?? "",
+    accountLogin: match.account?.login ?? "unknown",
+  };
 }
 
 const IDENTIFIER_IN_TEXT =

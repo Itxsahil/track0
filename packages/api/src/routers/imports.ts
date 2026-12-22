@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assertNotGuest } from "../access";
+import { audit, teamName } from "../audit";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { badRequest } from "../services/errors";
@@ -21,7 +22,7 @@ const teamId = z.uuid();
  * credentials live only in this run's memory; they're never stored.
  */
 async function start(
-  context: Context & { session: { user: { id: string } } },
+  context: Context & { session: NonNullable<Context["session"]> },
   input: {
     pages: IssuePages;
     source: "linear" | "jira";
@@ -46,6 +47,15 @@ async function start(
     .catch((error: unknown) => {
       console.error(`[import] ${job.id} failed to finish`, error);
     });
+  await audit(context, {
+    workspaceId: input.workspaceId,
+    action: "import.started",
+    target: { type: "import", id: job.id, name: input.sourceName },
+    data: {
+      source: input.source,
+      team: await teamName(context.db, input.teamId),
+    },
+  });
   return job;
 }
 

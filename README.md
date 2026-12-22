@@ -66,6 +66,20 @@ Workspaces are Better Auth organizations, with members, roles and invitations.
 
 A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent). Live updates follow the same rules: an open tab only hears about issues, comments, labels and cycles in teams its person can see, and only about its own inbox.
 
+### Audit log
+
+Settings → Audit log shows owners and admins who changed what in the workspace's settings and access, and from where:
+
+- members: invitations, joining, role changes, removals
+- teams, private teams and team membership
+- workflows, labels and custom fields
+- API keys, agents and webhooks (including revealing or rotating a webhook secret)
+- GitHub and imports
+
+Changes made with an API key say which key. Filter by area or person, page back through history, or download a CSV. Entries can't be edited and are kept until the workspace is deleted. Issue changes stay in each issue's own history.
+
+Behind a reverse proxy, every request seems to come from the proxy. Set `TRUST_PROXY_HEADERS=true` in `apps/server/.env` to take the client's address from `X-Forwarded-For`, which the audit log, the API rate limits and Better Auth's own limits all use. Only do that if your proxy sets the header.
+
 ### Email
 
 track0 sends invitation emails and notification digests through any SMTP server: your own, or a provider's SMTP relay. Set these in `apps/server/.env`:

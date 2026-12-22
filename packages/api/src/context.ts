@@ -18,6 +18,8 @@ export interface Context {
   github?: GitHubConfig & { stateSecret: string };
   /** Tells open tabs in a workspace that something changed. */
   publish: Publish;
+  /** Where the request came from, for the audit log. */
+  request?: { ip?: string | null; userAgent?: string | null };
   session: Session | null;
   /**
    * Whether webhooks may point at private and local addresses. Off unless
