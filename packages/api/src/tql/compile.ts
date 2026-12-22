@@ -19,6 +19,7 @@ import { and, asc, desc, eq, inArray, not, or, sql } from "drizzle-orm";
 import type { TeamAccess } from "../access";
 import { canSeeProject, teamFilter, visibleTeamIds } from "../access";
 import { identifierMatch, toPrefixQuery } from "../services/search";
+import { slaStatusSql } from "../services/sla";
 import type { Executor } from "../services/workspaces";
 import type { Span } from "./errors";
 import { TqlError } from "./errors";
@@ -56,6 +57,7 @@ const BUILT_IN_KEYS = [
   "parent",
   "priority",
   "project",
+  "sla",
   "sort",
   "state",
   "team",
@@ -89,6 +91,17 @@ const IS_VALUES = [
   "blocked",
   "blocking",
   "overdue",
+  "triage",
+] as const;
+
+/** sla: values, as written in queries (hyphens; underscores work too). */
+const SLA_VALUES = [
+  "on-track",
+  "at-risk",
+  "breached",
+  "met",
+  "missed",
+  "none",
 ] as const;
 
 const SORT_KEYS = [
@@ -587,6 +600,8 @@ class Compiler {
         return priorityCondition(term);
       case "estimate":
         return estimateCondition(term);
+      case "sla":
+        return this.sla(term);
       case "is":
         return this.is(term);
       case "due":
@@ -723,6 +738,25 @@ class Compiler {
     return anyOf(conditions);
   }
 
+  private sla(term: TermNode): SQL {
+    noComparison(term, "sla");
+    const statuses = term.values.map((value) => {
+      const written = value.toLowerCase().replaceAll("_", "-");
+      const known = SLA_VALUES.find((candidate) => candidate === written);
+      if (!known) {
+        throw new TqlError(
+          `sla: takes ${SLA_VALUES.join(", ")}, not "${value}".${suggest(value, [...SLA_VALUES])}`,
+          term
+        );
+      }
+      return known.replace("-", "_");
+    });
+    return sql`${slaStatusSql(this.context.now)} in (${sql.join(
+      statuses.map((status) => sql`${status}`),
+      sql`, `
+    )})`;
+  }
+
   private is(term: TermNode): SQL {
     noComparison(term, "is");
     const today = dayString(this.context.now);
@@ -762,6 +796,8 @@ class Compiler {
           )`;
         case "overdue":
           return sql`(${issue.dueDate} < ${today} and ${workflowState.category} not in ('completed', 'canceled'))`;
+        case "triage":
+          return sql`${issue.inTriage}`;
         default:
           throw new TqlError(
             `is: takes ${IS_VALUES.join(", ")}, not "${value}".${suggest(value, [...IS_VALUES])}`,

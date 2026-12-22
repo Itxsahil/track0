@@ -70,6 +70,9 @@ export const stateCategory = pgEnum("state_category", [
   "canceled",
 ]);
 
+/** Hours to finish an issue, keyed by priority: "1" urgent … "4" low. */
+export type SlaHours = Partial<Record<"1" | "2" | "3" | "4", number | null>>;
+
 export const team = pgTable(
   "team",
   {
@@ -95,6 +98,17 @@ export const team = pgTable(
      * workspace owners and admins.
      */
     private: boolean("private").default(false).notNull(),
+    /**
+     * New issues filed without a chosen state, and every issue a guest or
+     * agent files, wait in the team's triage queue until someone accepts,
+     * declines or snoozes them.
+     */
+    triageEnabled: boolean("triage_enabled").default(false).notNull(),
+    /**
+     * Hours to finish an issue, by priority ("1" urgent … "4" low). A
+     * missing or null entry means no deadline for that priority.
+     */
+    slaHours: jsonb("sla_hours").$type<SlaHours>().default({}).notNull(),
     ...timestamps,
   },
   (table) => [
@@ -337,6 +351,18 @@ export const issue = pgTable(
     canceledAt: timestamp("canceled_at", { withTimezone: true }),
     /** Archived issues are hidden from lists but keep their number. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** Waiting in the team's triage queue. Cleared by any state change. */
+    inTriage: boolean("in_triage").default(false).notNull(),
+    /** Hidden from the triage queue until then. */
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    /** When the SLA clock started (creation, or when it first got one). */
+    slaStartedAt: timestamp("sla_started_at", { withTimezone: true }),
+    /** When the issue must be done by, from the team's SLA for its priority. */
+    slaDueAt: timestamp("sla_due_at", { withTimezone: true }),
+    /** When track0 warned that the deadline is close (75% of the time used). */
+    slaWarnedAt: timestamp("sla_warned_at", { withTimezone: true }),
+    /** When the deadline passed with the issue still open. */
+    slaBreachedAt: timestamp("sla_breached_at", { withTimezone: true }),
     searchVector: searchDocument(
       sql`setweight(to_tsvector('simple', coalesce(title, '')), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')`
     ),
@@ -356,6 +382,11 @@ export const issue = pgTable(
     index("issue_cycle_idx").on(table.cycleId),
     index("issue_project_idx").on(table.projectId),
     index("issue_milestone_idx").on(table.milestoneId),
+    index("issue_triage_idx").on(table.teamId).where(sql`${table.inTriage}`),
+    // The SLA job looks for open deadlines it hasn't flagged yet.
+    index("issue_sla_due_idx")
+      .on(table.slaDueAt)
+      .where(sql`${table.slaBreachedAt} is null`),
     index("issue_search_idx").using("gin", table.searchVector),
     // Needs the pg_trgm extension, created in the migration that adds this.
     index("issue_title_trgm_idx").using(

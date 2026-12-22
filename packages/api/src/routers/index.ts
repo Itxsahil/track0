@@ -15,6 +15,7 @@ import { labelsRouter } from "./labels";
 import { notificationsRouter } from "./notifications";
 import { projectsRouter } from "./projects";
 import { teamsRouter } from "./teams";
+import { triageRouter } from "./triage";
 import { viewsRouter } from "./views";
 import { webhooksRouter } from "./webhooks";
 import { workspacesRouter } from "./workspaces";
@@ -23,6 +24,7 @@ export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
   workspaces: workspacesRouter,
   teams: teamsRouter,
+  triage: triageRouter,
   issues: issuesRouter,
   labels: labelsRouter,
   comments: commentsRouter,

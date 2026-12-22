@@ -33,6 +33,7 @@ import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
 import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
+import { SlaBadge } from "@/components/sla-badge";
 import { useTeamCycles } from "@/lib/cycles";
 import {
   useArchiveIssue,
@@ -388,6 +389,11 @@ function Properties({ issue }: { issue: Issue }) {
           value={issue.dueDate ?? ""}
         />
       </Property>
+      {issue.slaDueAt ? (
+        <Property label="SLA">
+          <SlaBadge issue={issue} showFinished />
+        </Property>
+      ) : null}
       <CustomFieldProperties issue={issue} />
       <div className="grid justify-items-start gap-1 border-t pt-3">
         <SubscribeButton issue={issue} />

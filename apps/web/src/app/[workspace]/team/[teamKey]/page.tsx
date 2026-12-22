@@ -18,6 +18,8 @@ import type { Issue, WorkflowState } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
+const TRIAGE_QUERY = /\bis:[^\s]*triage/iu;
+
 function IssuesView({
   issues,
   states,
@@ -52,6 +54,8 @@ function TeamIssues() {
         workspaceId: workspace.id,
         teamId: team?.id,
         ...filters,
+        // Waiting issues live on the Triage tab, unless the query asks.
+        excludeTriage: !TRIAGE_QUERY.test(filters.query ?? ""),
         limit: 1000,
       },
     }),
