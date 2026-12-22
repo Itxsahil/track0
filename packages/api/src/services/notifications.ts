@@ -25,7 +25,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { teamFilter } from "../access";
+import { teamFilter, userCanSeeTeamSql } from "../access";
 
 import { notFound } from "./errors";
 import type { Executor } from "./workspaces";
@@ -531,8 +531,9 @@ async function sendDigestTo(
           isNull(notification.readAt),
           isNull(notification.emailedAt),
           lt(notification.createdAt, new Date(now.getTime() - DIGEST_GRACE_MS)),
-          // Only workspaces they still belong to.
-          sql`exists (select 1 from ${member} where ${member.organizationId} = ${notification.workspaceId} and ${member.userId} = ${userId})`
+          // Only issues in teams they can still see, in workspaces they
+          // still belong to.
+          userCanSeeTeamSql(userId)
         )
       )
       .orderBy(desc(notification.createdAt))

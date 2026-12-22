@@ -1,9 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
-
+import { createMemoryMailer } from "@track0/email";
 import { appRouter } from "../src/routers/index";
 import { createIssue } from "../src/services/issues";
-import { processIssueEvents } from "../src/services/notifications";
+
+import {
+  processIssueEvents,
+  sendNotificationDigests,
+} from "../src/services/notifications";
 import { createTeam } from "../src/services/teams";
 import {
   addMember,
@@ -261,6 +265,40 @@ describe("who sees which teams", () => {
       (await call(appRouter.notifications.unreadCount, W, as.member)).count
     ).toBe(0);
   });
+});
+
+test("email digests leave out issues the person can no longer see", async () => {
+  const { W, as, member, owner, eng, ops } = await setup();
+  await Promise.all(
+    [
+      [eng.id, "Becomes private"],
+      [ops.id, "Stays public"],
+    ].map(([teamId = "", title = ""]) =>
+      createIssue(db, {
+        ...W,
+        teamId,
+        actorId: owner.id,
+        title,
+        assigneeId: member.id,
+      })
+    )
+  );
+  await processIssueEvents(db);
+  await call(
+    appRouter.teams.setPrivate,
+    { ...W, teamId: eng.id, private: true },
+    as.owner
+  );
+  const mailer = createMemoryMailer();
+  const later = new Date(Date.now() + 60 * 60 * 1000);
+  await sendNotificationDigests(db, {
+    mailer,
+    appUrl: "http://localhost:3001",
+    now: later,
+  });
+  const text = mailer.sent.map((mail) => mail.text).join("\n");
+  expect(text).toContain("Stays public");
+  expect(text).not.toContain("Becomes private");
 });
 
 describe("guests", () => {
