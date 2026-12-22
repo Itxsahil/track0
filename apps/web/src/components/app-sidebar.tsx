@@ -16,6 +16,7 @@ import {
   BotIcon,
   BoxIcon,
   ChartColumnIcon,
+  ChartGanttIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
   DownloadIcon,
@@ -262,6 +263,14 @@ export function AppSidebar() {
             icon={<BoxIcon className="size-4" />}
           >
             Projects
+          </NavLink>
+        )}
+        {isGuest ? null : (
+          <NavLink
+            href={`${base}/roadmap`}
+            icon={<ChartGanttIcon className="size-4" />}
+          >
+            Roadmap
           </NavLink>
         )}
         {isGuest ? null : (
