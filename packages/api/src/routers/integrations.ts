@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { assertNotGuest } from "../access";
+import { audit } from "../audit";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   disconnectGitHub,
@@ -40,7 +41,16 @@ export const integrationsRouter = {
   disconnectGitHub: protectedProcedure
     .input(z.object({ workspaceId, id: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      disconnectGitHub(context.db, { ...input, role: context.workspaceRole })
-    ),
+    .handler(async ({ context, input }) => {
+      const result = await disconnectGitHub(context.db, {
+        ...input,
+        role: context.workspaceRole,
+      });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "integration.github_disconnected",
+        target: { type: "github_installation", id: input.id },
+      });
+      return result;
+    }),
 };

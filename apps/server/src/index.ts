@@ -10,22 +10,29 @@ import {
 } from "@track0/api/public-api";
 import { createRateLimiter, rateLimitHeaders } from "@track0/api/rate-limit";
 import { appRouter } from "@track0/api/routers/index";
+import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import type { Server } from "bun";
 import type { MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-
 import { createContext } from "./context";
 import { ENV } from "./env.server";
 import { githubSettings, mountGitHubRoutes } from "./github";
 import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
+import type { ServerEnv } from "./server-env";
 import { auth, db, mailer } from "./services";
 
-/** The caller's address, passed in by fetch below for rate limiting. */
-interface ServerEnv {
-  Bindings: { ip?: string };
+/** The client's address: the socket's, or X-Forwarded-For behind a proxy. */
+function clientIp(request: Request, socketIp: string | undefined) {
+  if (ENV.TRUST_PROXY_HEADERS === true) {
+    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0];
+    if (forwarded?.trim()) {
+      return forwarded.trim();
+    }
+  }
+  return socketIp;
 }
 
 const app = new Hono<ServerEnv>();
@@ -52,7 +59,27 @@ app.use(
   })
 );
 
-app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
+app.on(["POST", "GET"], "/api/auth/*", (c) => {
+  // Better Auth reads the client's address from this header (for its rate
+  // limits and the audit log); never trust one the client sent.
+  const headers = new Headers(c.req.raw.headers);
+  headers.delete(CLIENT_IP_HEADER);
+  if (c.env.ip) {
+    headers.set(CLIENT_IP_HEADER, c.env.ip);
+  }
+  return auth.handler(new Request(c.req.raw, { headers }));
+});
+
+/** Where a request came from, for the audit log. */
+function requestOf(c: {
+  env: ServerEnv["Bindings"];
+  req: { header: (name: string) => string | undefined };
+}) {
+  return {
+    ip: c.env.ip ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+  };
+}
 
 mountGitHubRoutes(app);
 
@@ -112,13 +139,20 @@ app.all(MCP_PATH, (c) =>
     publish,
     github: githubSettings,
     webhooksAllowPrivateUrls,
+    request: requestOf(c),
   })
 );
 
 // The public API signs requests in with API keys only (see publicApiContext).
 app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
   const context = await publicApiContext(
-    { db, publish, github: githubSettings, webhooksAllowPrivateUrls },
+    {
+      db,
+      publish,
+      github: githubSettings,
+      webhooksAllowPrivateUrls,
+      request: requestOf(c),
+    },
     c.req.raw.headers
   );
   const result = await publicApiHandler.handle(c.req.raw, {
@@ -133,7 +167,7 @@ app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
 
 // The web app's own calls, signed in with the session cookie.
 app.use("/rpc/*", async (c, next) => {
-  const context = await createContext({ context: c });
+  const context = await createContext({ context: c, request: requestOf(c) });
   const result = await rpcHandler.handle(c.req.raw, {
     prefix: "/rpc",
     context,
@@ -162,7 +196,9 @@ export default {
     if (new URL(request.url).pathname === "/ws") {
       return upgradeToWebSocket(request, server);
     }
-    return app.fetch(request, { ip: server.requestIP(request)?.address });
+    return app.fetch(request, {
+      ip: clientIp(request, server.requestIP(request)?.address),
+    });
   },
   websocket,
 };

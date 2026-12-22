@@ -4,10 +4,11 @@ import {
   handleGitHubWebhook,
   verifyWebhookSignature,
 } from "@track0/api/services/github";
-import type { Env, Hono } from "hono";
-
+import { recordAudit } from "@track0/db/audit";
+import type { Hono } from "hono";
 import { ENV } from "./env.server";
 import { publish } from "./realtime";
+import type { ServerEnv } from "./server-env";
 import { auth, db } from "./services";
 
 /** The GitHub App settings, or undefined when the server has none. */
@@ -29,7 +30,7 @@ export const githubSettings =
  * GitHub's two calls into track0: the redirect after someone installs the
  * app (its "Callback URL"), and webhook deliveries.
  */
-export function mountGitHubRoutes<E extends Env>(app: Hono<E>) {
+export function mountGitHubRoutes(app: Hono<ServerEnv>) {
   app.get("/api/github/setup", async (c) => {
     const settings = githubSettings;
     const installationId = Number(c.req.query("installation_id"));
@@ -50,6 +51,22 @@ export function mountGitHubRoutes<E extends Env>(app: Hono<E>) {
         signedInUserId: session?.user.id ?? null,
         state,
       });
+      if (session) {
+        await recordAudit(db, {
+          workspaceId: result.workspaceId,
+          action: "integration.github_connected",
+          actor: { id: session.user.id, name: session.user.name },
+          target: {
+            type: "github_installation",
+            id: String(installationId),
+            name: result.accountLogin,
+          },
+          request: {
+            ip: c.env.ip ?? null,
+            userAgent: c.req.header("user-agent") ?? null,
+          },
+        });
+      }
       const back = new URL(
         `/${result.slug}/settings/integrations?github=connected`,
         ENV.CORS_ORIGIN

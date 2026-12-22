@@ -3,6 +3,7 @@ import type { RouterClient } from "@orpc/server";
 import { publicProcedure } from "../index";
 import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
+import { auditLogRouter } from "./audit-log";
 import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
 import { fieldsRouter } from "./fields";
@@ -34,6 +35,7 @@ export const appRouter = {
   agents: agentsRouter,
   webhooks: webhooksRouter,
   fields: fieldsRouter,
+  auditLog: auditLogRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { audit } from "../audit";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { assertNotApiKey } from "../services/api-keys";
@@ -48,13 +48,20 @@ export const webhooksRouter = {
       })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertCanManageWebhooks(context.workspaceRole);
-      return createWebhook(context.db, {
+      const created = await createWebhook(context.db, {
         ...input,
         actorId: context.session.user.id,
         allowPrivateUrls: allowPrivate(context),
       });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "webhook.created",
+        target: { type: "webhook", id: created.id, name: created.url },
+        data: { events: created.events },
+      });
+      return created;
     }),
 
   update: protectedProcedure
@@ -69,38 +76,67 @@ export const webhooksRouter = {
       })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertCanManageWebhooks(context.workspaceRole);
-      return updateWebhook(context.db, {
+      const updated = await updateWebhook(context.db, {
         ...input,
         allowPrivateUrls: allowPrivate(context),
       });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "webhook.changed",
+        target: { type: "webhook", id: input.id, name: updated?.url },
+        data: {
+          url: input.url,
+          events: input.events,
+          enabled: input.enabled,
+        },
+      });
+      return updated;
     }),
 
   delete: protectedProcedure
     .input(z.object({ workspaceId, id }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertCanManageWebhooks(context.workspaceRole);
-      return deleteWebhook(context.db, input);
+      const deleted = await deleteWebhook(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "webhook.deleted",
+        target: { type: "webhook", id: deleted.id, name: deleted.url },
+      });
+      return { id: deleted.id };
     }),
 
   revealSecret: protectedProcedure
     .input(z.object({ workspaceId, id }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertNotApiKey(context.apiKey);
       assertCanManageWebhooks(context.workspaceRole);
-      return revealWebhookSecret(context.db, input);
+      const revealed = await revealWebhookSecret(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "webhook.secret_revealed",
+        target: { type: "webhook", id: input.id },
+      });
+      return revealed;
     }),
 
   rotateSecret: protectedProcedure
     .input(z.object({ workspaceId, id }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertNotApiKey(context.apiKey);
       assertCanManageWebhooks(context.workspaceRole);
-      return rotateWebhookSecret(context.db, input);
+      const rotated = await rotateWebhookSecret(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "webhook.secret_rotated",
+        target: { type: "webhook", id: input.id },
+      });
+      return rotated;
     }),
 
   /** The latest 50 deliveries, newest first. */

@@ -936,6 +936,53 @@ export const apiKey = pgTable(
   ]
 );
 
+/**
+ * Who changed what in a workspace's settings and access: members, roles,
+ * teams, keys, webhooks and so on. Append-only. Issue edits live in
+ * issue_event instead. Names are copied in, so an entry still reads
+ * right after the person or thing is gone.
+ */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Null for changes track0 makes itself. */
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    actorName: text("actor_name"),
+    /** Set when the change came through an API key. */
+    apiKeyId: uuid("api_key_id").references(() => apiKey.id, {
+      onDelete: "set null",
+    }),
+    /** What happened, as area.verb: member.role_changed, team.created. */
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    targetName: text("target_name"),
+    /** Details of the change, such as { from: "member", to: "admin" }. */
+    data: jsonb("data")
+      .$type<Record<string, unknown>>()
+      .default(sql`'{}'::jsonb`)
+      .notNull(),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("audit_log_workspace_idx").on(
+      table.workspaceId,
+      table.createdAt.desc(),
+      table.id
+    ),
+  ]
+);
+
 export const trackerRelations = defineRelationsPart(
   {
     organization,
