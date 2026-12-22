@@ -131,7 +131,7 @@ Press ⌘K and type to search issues, or open the Search page for snippets and a
 
 ### Queries (TQL)
 
-The box above every issue list takes a query. Press Enter to apply it, or the `?` button for examples. Queries live in the URL (`?q=`) and in saved views, and the API (`issues.list`'s `query`) and the MCP server's `list_issues` take the same text.
+The box above every issue list takes a query. It suggests filter names and values as you type (Tab completes, ↑↓ choose); press Enter to run it, or the `?` button for examples. Queries live in the URL (`?q=`) and in saved views, and the API (`issues.list`'s `query`) and the MCP server's `list_issues` take the same text.
 
 ```text
 assignee:me is:open sort:priority
@@ -146,7 +146,7 @@ label:bug,regression -state:Done team:ENG
 - `due`, `created`, `updated`, `completed` and `estimate` compare with `<`, `<=`, `>`, `>=`. Dates are `2027-01-31`, `today`, `yesterday`, `tomorrow`, or relative to now: `-7d`, `+2w`.
 - Any custom field works by its name, quoted if it has spaces: select options by name, numbers and dates with comparisons, checkboxes with `yes` / `no`, text and links by what they contain.
 - `sort:` takes `priority`, `created`, `updated`, `due`, `title` or `identifier`; `-` reverses it (`sort:-created`).
-- Words without a key search titles and descriptions; an identifier finds that issue.
+- Words without a key search titles, descriptions and comments; an identifier finds that issue.
 
 A query only sees the teams you can see. A misspelled name is an error with a suggestion (`No label "bgu". Did you mean "Bug"?`), never a silently empty list.
 

@@ -5,7 +5,8 @@ import { compileQuery } from "./compile";
 import { TqlError } from "./errors";
 import { parseQuery } from "./parse";
 
-export type { CompiledQuery } from "./compile";
+export type { CompiledQuery, QueryVocabulary } from "./compile";
+export { loadQueryVocabulary } from "./compile";
 export { MAX_QUERY_LENGTH } from "./parse";
 
 /**
