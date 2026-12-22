@@ -2,6 +2,11 @@ import type { Database } from "@track0/db";
 import type { Mailer } from "@track0/email";
 
 import type { Publish } from "./realtime";
+import type { AutomationTouch } from "./services/automations";
+import {
+  processAutomationEvents,
+  processStaleAutomations,
+} from "./services/automations";
 import type { RolloverResult } from "./services/cycles";
 import { planCyclesForAllTeams, rolloverDueCycles } from "./services/cycles";
 import { failStaleImports } from "./services/importers/core";
@@ -73,6 +78,22 @@ export async function runWebhookJob(db: Database, options: JobOptions) {
   });
 }
 
+function publishTouched(publish: Publish, touched: AutomationTouch[]) {
+  for (const row of touched) {
+    publish(row.workspaceId, {
+      entity: "issue",
+      action: "updated",
+      id: row.issueId,
+      actorId: null,
+    });
+  }
+}
+
+/** Runs automations on new issue events. Runs every few seconds. */
+export async function runAutomationJob(db: Database, publish: Publish) {
+  publishTouched(publish, await processAutomationEvents(db));
+}
+
 /** Turns new issue events into notifications. Runs every few seconds. */
 export async function runNotificationJob(db: Database, publish: Publish) {
   publishNotifications(publish, await processIssueEvents(db));
@@ -90,6 +111,7 @@ export async function runScheduledJobs(
 ) {
   publishRollover(publish, await rolloverDueCycles(db, now));
   publishRollover(publish, await planCyclesForAllTeams(db, now));
+  publishTouched(publish, await processStaleAutomations(db, now));
   const flagged = await flagSlaDeadlines(db, now);
   for (const row of [...flagged.breached, ...flagged.atRisk]) {
     publish(row.workspaceId, {
@@ -146,6 +168,9 @@ export function startScheduledJobs(
       runScheduledJobs(db, publish, options)
     ),
     every("webhooks", WEBHOOK_INTERVAL_MS, () => runWebhookJob(db, options)),
+    every("automations", NOTIFICATION_INTERVAL_MS, () =>
+      runAutomationJob(db, publish)
+    ),
   ];
   return () => {
     for (const stop of stops) {

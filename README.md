@@ -174,6 +174,24 @@ Marking an issue a duplicate, or changing its status anywhere, also takes it out
 - **Queries:** `sla:breached`, `sla:at-risk`, `sla:on-track`, `sla:met`, `sla:missed` and `sla:none`.
 - **Changing the policy** moves the deadlines of the team's open issues.
 
+### Automations
+
+Owners and admins set up rules under **Settings → Automations**. A rule has three parts:
+
+- **A trigger:** an issue is created, changes status (optionally into a kind of status, such as completed), changes priority, gets a label, changes assignee or gets a comment. Or a time-based one: an open issue hasn't changed for some number of days.
+- **An optional condition:** a TQL query the issue must match, such as `priority:urgent assignee:none`.
+- **Up to five actions:** set the status, set the priority, assign someone (or the issue's creator), add or remove a label, comment, or archive.
+
+A rule can be limited to one team. The page starts with a few examples to adapt.
+
+How they run:
+
+- **Timing:** a background job inside the server checks new issue events every few seconds. Time-based rules are checked once a minute, and each acts once per issue until the issue changes again.
+- **As track0:** automations act as track0 itself, so the activity feed and notifications read "Automation “Urgent issues go to Grace” assigned it to Grace Hopper".
+- **No loops:** changes an automation makes never start another automation.
+- **Run log:** every run is logged under its rule with what it did, or why it failed (for example, the person it assigns has left). Failures in the last week are counted on the rule.
+- **Audit:** creating, changing, turning on or off and deleting a rule is recorded in the audit log.
+
 ### Workflows
 
 Each team has its own workflow, on its Workflow tab. Workspace owners and admins can add, rename, recolor and reorder states. Every state belongs to one of five fixed categories:

@@ -427,6 +427,10 @@ export const comment = pgTable(
     authorId: text("author_id").references(() => user.id, {
       onDelete: "set null",
     }),
+    /** Set when an automation posted it; it then has no author. */
+    automationId: uuid("automation_id").references(() => automation.id, {
+      onDelete: "set null",
+    }),
     body: text("body").notNull(),
     searchVector: searchDocument(
       sql`to_tsvector('simple', coalesce(body, ''))`
@@ -467,6 +471,10 @@ export const issueEvent = pgTable(
     processedAt: timestamp("processed_at", { withTimezone: true }),
     /** Set once webhook deliveries for this event have been queued. */
     webhookQueuedAt: timestamp("webhook_queued_at", { withTimezone: true }),
+    /** Set once automations have looked at this event. */
+    automationCheckedAt: timestamp("automation_checked_at", {
+      withTimezone: true,
+    }),
   },
   (table) => [
     index("issue_event_issue_idx").on(table.issueId, table.createdAt),
@@ -476,6 +484,9 @@ export const issueEvent = pgTable(
     index("issue_event_webhook_pending_idx")
       .on(table.createdAt)
       .where(sql`${table.webhookQueuedAt} is null`),
+    index("issue_event_automation_pending_idx")
+      .on(table.createdAt)
+      .where(sql`${table.automationCheckedAt} is null`),
   ]
 );
 
@@ -1113,4 +1124,115 @@ export const trackerRelations = defineRelationsPart(
       actor: r.one.user({ from: r.issueEvent.actorId, to: r.user.id }),
     },
   })
+);
+
+/** What starts an automation. */
+export const automationTrigger = pgEnum("automation_trigger", [
+  "issue_created",
+  "status_changed",
+  "priority_changed",
+  "label_added",
+  "assignee_changed",
+  "commented",
+  "stale",
+]);
+
+/** Narrows a trigger: which status, priority, label, or how many days. */
+export interface AutomationTriggerConfig {
+  /** assignee_changed: to nobody, or to anyone. */
+  assignee?: "none" | "anyone";
+  /** status_changed: into a state of this category. */
+  category?: StateCategoryValue;
+  /** stale: no change to the issue for this many days. */
+  days?: number;
+  /** label_added: this label. */
+  labelId?: string;
+  /** priority_changed: to this priority. */
+  priority?: number;
+}
+
+export type AutomationAction =
+  | { category: StateCategoryValue; type: "set_status" }
+  | { stateId: string; type: "set_status" }
+  | { priority: number; type: "set_priority" }
+  | { type: "assign"; userId: string | null }
+  | { type: "assign_creator" }
+  | { labelId: string; type: "add_label" }
+  | { labelId: string; type: "remove_label" }
+  | { body: string; type: "comment" }
+  | { type: "archive" };
+
+type StateCategoryValue = (typeof stateCategory.enumValues)[number];
+
+/**
+ * A rule: when something happens to an issue (or it sits unchanged for
+ * days), and it matches an optional TQL query, do these things. Changes
+ * an automation makes never start another automation.
+ */
+export const automation = pgTable(
+  "automation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Only this team's issues; null for every team. */
+    teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    enabled: boolean("enabled").default(true).notNull(),
+    trigger: automationTrigger("trigger").notNull(),
+    triggerConfig: jsonb("trigger_config")
+      .$type<AutomationTriggerConfig>()
+      .default({})
+      .notNull(),
+    /** A TQL query the issue must match, such as `label:bug -assignee:none`. */
+    condition: text("condition"),
+    actions: jsonb("actions").$type<AutomationAction[]>().notNull(),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    runCount: integer("run_count").default(0).notNull(),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index("automation_workspace_idx").on(table.workspaceId),
+    check(
+      "automation_name_length",
+      sql`length(${table.name}) BETWEEN 1 AND 100`
+    ),
+  ]
+);
+
+/** Each time an automation acted on an issue, and how it went. */
+export const automationRun = pgTable(
+  "automation_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    automationId: uuid("automation_id")
+      .notNull()
+      .references(() => automation.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    /** The event that started it; null for stale runs. */
+    eventId: uuid("event_id"),
+    ok: boolean("ok").notNull(),
+    /** What it did, or why it failed. */
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("automation_run_rule_idx").on(table.automationId, table.createdAt),
+    index("automation_run_issue_idx").on(
+      table.automationId,
+      table.issueId,
+      table.createdAt
+    ),
+  ]
 );

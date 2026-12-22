@@ -19,6 +19,7 @@ export const AUDIT_AREAS = [
   "integration",
   "import",
   "sso",
+  "automation",
 ] as const;
 
 export type AuditArea = (typeof AUDIT_AREAS)[number];
