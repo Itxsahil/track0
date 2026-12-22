@@ -18,6 +18,7 @@ import {
   ChevronsUpDownIcon,
   CircleUserIcon,
   DownloadIcon,
+  HeartIcon,
   InboxIcon,
   KeyRoundIcon,
   LayersIcon,
@@ -39,6 +40,7 @@ import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { authClient } from "@/lib/auth-client";
 import { Avatar } from "@/lib/issue-meta";
+import { SPONSOR_URL } from "@/lib/sponsor";
 import { useViews } from "@/lib/views";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
@@ -116,8 +118,13 @@ function WorkspaceMenu() {
 }
 
 function AccountMenu() {
-  const { me } = useWorkspace();
+  const { me, members } = useWorkspace();
   const { resolvedTheme, setTheme } = useTheme();
+  // Owners and admins are the ones who can decide to sponsor.
+  const [role = ""] = (
+    members.find((entry) => entry.id === me.id)?.role ?? ""
+  ).split(",");
+  const canSponsor = role === "owner" || role === "admin";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -134,6 +141,14 @@ function AccountMenu() {
         >
           {resolvedTheme === "dark" ? "Light theme" : "Dark theme"}
         </DropdownMenuItem>
+        {canSponsor ? (
+          <DropdownMenuItem
+            onClick={() => window.open(SPONSOR_URL, "_blank", "noopener")}
+          >
+            <HeartIcon className="text-pink-500" />
+            Sponsor track0
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() =>

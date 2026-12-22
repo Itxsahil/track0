@@ -1,5 +1,7 @@
 # track0
 
+A self-hostable, open-source issue tracker: Linear's speed with Jira's flexibility where it's needed, built for AI agents from day one. track0 is completely free and open source under the [AGPL-3.0](LICENSE). There's no enterprise edition and no paid features: SSO, the audit log and everything else ship to everyone. It's funded by [sponsors](#sponsoring).
+
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Hono, ORPC, and more.
 
 ## Features
@@ -310,3 +312,19 @@ track0/
 ## Better Auth Schema Generation
 
 After changing auth plugins or schema options, run `bun run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
+
+## Sponsoring
+
+track0 is free for everyone, and sponsorship is how it stays that way. If your team uses it, please [sponsor track0 on GitHub](https://github.com/sponsors/Itxsahil), monthly or once.
+
+Company sponsors get a logo here and on the website, a mention in release notes, and priority on the issues they report. The higher tiers add a monthly call or help setting up. Sponsorship buys support and visibility, never features: every feature stays free for everyone.
+
+Owners and admins can also find "Sponsor track0" in the account menu at the bottom of the sidebar.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+track0 is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and self-host it freely. If you run a modified version for other people over a network, you must offer them its source code under the same license.
