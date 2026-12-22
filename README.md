@@ -143,6 +143,17 @@ Workspace owners and admins can copy a Linear team or a Jira Cloud project into 
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.
 
+### Insights
+
+**Insights** in the sidebar shows, for all teams or one, over the last 4 to 52 weeks:
+
+- **Throughput:** issues finished and opened each week.
+- **Cycle time:** the median days from started to done, by the week the issue finished. An issue moved straight to done counts from its creation.
+- **Totals:** finished, median cycle time (both against the period before), opened, and in progress now.
+- **By assignee:** how many each person finished, and their median cycle time.
+
+A cycle's page has a **burndown**: the issues still open and the cycle's whole scope at each midnight, against a straight line to zero. It's rebuilt from the issue history, so issues that join, leave or roll over the cycle are counted when they did. Weeks and days are in UTC, canceled issues don't count as done, and each chart has a table view with the same numbers. Insights count only teams the viewer can see, and guests don't see them.
+
 ### Workflows
 
 Each team has its own workflow, on its Workflow tab. Workspace owners and admins can add, rename, recolor and reorder states. Every state belongs to one of five fixed categories:

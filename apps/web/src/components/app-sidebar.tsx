@@ -15,6 +15,7 @@ import { cn } from "@track0/ui/lib/utils";
 import {
   BotIcon,
   BoxIcon,
+  ChartColumnIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
   DownloadIcon,
@@ -260,6 +261,14 @@ export function AppSidebar() {
             icon={<BoxIcon className="size-4" />}
           >
             Projects
+          </NavLink>
+        )}
+        {isGuest ? null : (
+          <NavLink
+            href={`${base}/insights`}
+            icon={<ChartColumnIcon className="size-4" />}
+          >
+            Insights
           </NavLink>
         )}
       </nav>
