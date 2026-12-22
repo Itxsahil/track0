@@ -120,6 +120,12 @@ Press ⌘K and type to search issues, or open the Search page for snippets and a
 
 Filter a team's issues, then use the bookmark button to save the filters as a view: shared with the workspace, or private to you. Views appear in the sidebar. Issues can block each other, duplicate one another or just be related. Blocked issues show a "Blocked" tag until their blockers are done, and an issue marked as a duplicate moves to its team's Duplicate state.
 
+### Custom fields
+
+Workspace owners and admins can add fields to issues under Settings → Custom fields: select (with colored options), text, number, date, checkbox and link. A field applies to every team or to one team. Each issue shows its fields in the sidebar.
+
+A change to a field shows in the issue's history and is sent to webhooks as an `issue.updated` event with `change: "field_changed"`. Renaming a select option keeps it on issues, and removing one clears it from the issues that had it. Through the API, a select field takes an option's id or its name. The MCP server's `get_issue` returns an issue's fields by name, and `set_field` sets one.
+
 ### Public API
 
 Create a key under Settings → API keys and send it as `Authorization: Bearer t0_…`. A key works only in the workspace it was created in, and acts as the person who created it. track0 stores only a hash of each key, so a key is shown once. The API accepts only keys, never browser cookies.

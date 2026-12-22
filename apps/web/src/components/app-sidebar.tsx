@@ -26,6 +26,7 @@ import {
   PlugIcon,
   PlusIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
   TagIcon,
   UsersIcon,
   WebhookIcon,
@@ -277,6 +278,12 @@ export function AppSidebar() {
           icon={<TagIcon className="size-4" />}
         >
           Labels
+        </NavLink>
+        <NavLink
+          href={`${base}/settings/fields`}
+          icon={<SlidersHorizontalIcon className="size-4" />}
+        >
+          Custom fields
         </NavLink>
         <NavLink
           href={`${base}/settings/integrations`}
