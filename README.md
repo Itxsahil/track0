@@ -64,7 +64,7 @@ Workspaces are Better Auth organizations, with members, roles and invitations.
 | Member | Public teams, and private teams they belong to         | Issues, comments, labels, cycles, projects and views in those teams                                 |
 | Guest  | Only teams they're added to, on the team's Members tab | Issues and comments in those teams. No projects, views, settings, API keys or other people's emails |
 
-A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent).
+A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent). Live updates follow the same rules: an open tab only hears about issues, comments, labels and cycles in teams its person can see, and only about its own inbox.
 
 ### Email
 
@@ -172,6 +172,8 @@ curl -X POST http://localhost:3000/api/v1/issues/create \
   -H "Content-Type: application/json" \
   -d '{"workspaceId":"…","teamId":"…","title":"Created from the API"}'
 ```
+
+Each key may make 600 requests a minute to the API and the MCP server together, in bursts of up to 600; requests without a key get 60 a minute per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers, and a refused request gets `429` with `Retry-After`. Set `API_RATE_LIMIT_PER_MINUTE` in `apps/server/.env` to change the limit, or `0` to turn limits off. The limits are kept in each server process.
 
 ### Agents
 

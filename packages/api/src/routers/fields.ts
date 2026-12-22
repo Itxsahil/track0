@@ -102,8 +102,14 @@ export const fieldsRouter = {
     .handler(async ({ context, input }) => {
       assertCanManageFields(context.workspaceRole);
       const deleted = await deleteField(context.db, input);
-      publishFields(context, input.workspaceId, input.fieldId);
-      return deleted;
+      context.publish(input.workspaceId, {
+        entity: "field",
+        action: "deleted",
+        id: deleted.id,
+        actorId: context.session.user.id,
+        teamId: deleted.teamId,
+      });
+      return { id: deleted.id };
     }),
 
   /** An issue's values, as { fieldId, value }. */
