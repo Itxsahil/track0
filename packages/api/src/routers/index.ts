@@ -5,6 +5,7 @@ import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
 import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
+import { fieldsRouter } from "./fields";
 import { importsRouter } from "./imports";
 import { integrationsRouter } from "./integrations";
 import { issuesRouter } from "./issues";
@@ -32,6 +33,7 @@ export const appRouter = {
   apiKeys: apiKeysRouter,
   agents: agentsRouter,
   webhooks: webhooksRouter,
+  fields: fieldsRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

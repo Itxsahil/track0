@@ -152,6 +152,13 @@ function useDescribeEvent(issue: Issue) {
         return to
           ? `added it to ${projectName(to)}`
           : `removed it from ${projectName(from)}`;
+      case "field_changed": {
+        const field = String(event.data.fieldName ?? "a field");
+        const label = event.data.toLabel;
+        return typeof label === "string"
+          ? `set ${field} to ${label}`
+          : `cleared ${field}`;
+      }
       default:
         return describeSimpleEvent(event);
     }

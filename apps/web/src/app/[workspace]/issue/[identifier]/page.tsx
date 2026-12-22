@@ -16,9 +16,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import { useCurrentIssue } from "@/components/command-menu";
 import { useCreateIssue } from "@/components/create-issue-dialog";
+import { CustomFieldProperties } from "@/components/custom-field-properties";
 import { IssueActivityFeed } from "@/components/issue-activity";
 import {
   AssigneePicker,
@@ -388,6 +388,7 @@ function Properties({ issue }: { issue: Issue }) {
           value={issue.dueDate ?? ""}
         />
       </Property>
+      <CustomFieldProperties issue={issue} />
       <div className="grid justify-items-start gap-1 border-t pt-3">
         <SubscribeButton issue={issue} />
         <Button
