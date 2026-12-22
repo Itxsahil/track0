@@ -1,0 +1,7 @@
+# Gitleaks findings checked by hand and known to be harmless. One per line,
+# as commit:file:rule:line, so only that exact finding is skipped.
+#
+# Fake Linear API key in the importer tests.
+d0107bc4794af18b1bd5d68c9a5843d1babf0b87:packages/api/test/importers.test.ts:generic-api-key:425
+# Fake GitHub webhook secret in the GitHub tests.
+9042f854a8774becd79b291ae9c5fdf42e66d29c:packages/api/test/github.test.ts:generic-api-key:35
