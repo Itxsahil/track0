@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { sso } from "@better-auth/sso";
 import type { Database } from "@track0/db";
 import * as schema from "@track0/db/schema/auth";
 import type { Mailer } from "@track0/email";
@@ -8,6 +9,7 @@ import { organization } from "better-auth/plugins/organization";
 
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
 import { ac, roles } from "./roles";
+import { SSO_TOKEN_PREFIX, ssoGetRole, ssoPolicy, ssoResolveUser } from "./sso";
 
 export interface AuthConfig {
   BETTER_AUTH_SECRET: string;
@@ -44,6 +46,9 @@ export function createAuth(
     database: drizzleAdapter(database, {
       provider: "pg",
       schema,
+      // Postgres transactions for multi-step auth writes. The SSO plugin
+      // needs them to check who is signing in before anything is saved.
+      transaction: true,
     }),
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
     emailAndPassword: { enabled: true },
@@ -90,6 +95,24 @@ export function createAuth(
           );
         },
       }),
+      // Single sign-on (SAML and OIDC), free for every workspace. Owners
+      // and admins connect their identity provider in Settings → SSO and
+      // prove they own the email domain with a DNS record.
+      sso({
+        domainVerification: { enabled: true, tokenPrefix: SSO_TOKEN_PREFIX },
+        // People who sign in through a workspace's connection join that
+        // workspace as members (unless an invitation is waiting for them).
+        organizationProvisioning: { getRole: ssoGetRole },
+        // Only emails inside the connection's verified domains sign in.
+        resolveUser: ssoResolveUser,
+        saml: {
+          // Okta, Entra ID, Google and the like always send these.
+          requireTimestamps: true,
+        },
+      }),
+      // Must come after sso(): workspace-only connections, one workspace
+      // per domain, sign-in by email, and the audit log.
+      ssoPolicy(database),
     ],
   });
 }
