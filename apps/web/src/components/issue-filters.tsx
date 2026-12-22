@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import {
   DropdownMenu,
@@ -12,11 +13,12 @@ import { Input } from "@track0/ui/components/input";
 import { cn } from "@track0/ui/lib/utils";
 import { CircleHelpIcon, SearchIcon, XIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LabelDot, PRIORITIES, PriorityIcon } from "@/lib/issue-meta";
+import { accept, suggest } from "@/lib/tql-suggest";
 import { useWorkspace } from "@/lib/workspace";
-import { client } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 const ANY = "any";
 /** The URL parameters that filter issues; q holds a TQL query. */
@@ -204,19 +206,69 @@ function QueryInput() {
   const { params, set } = useIssueFilters(me.id);
   const applied = params.get("q") ?? "";
   const [draft, setDraft] = useState(applied);
+  const [caret, setCaret] = useState(applied.length);
+  const [focused, setFocused] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
+  const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+
+  // Names to suggest: loaded once the box is first used.
+  const vocabulary = useQuery({
+    ...orpc.issues.queryVocabulary.queryOptions({
+      input: { workspaceId: workspace.id },
+    }),
+    enabled: focused,
+    staleTime: 60_000,
+  });
 
   // Clearing the filters elsewhere empties the box too.
   useEffect(() => {
     setDraft(applied);
   }, [applied]);
 
+  // After a suggestion goes in, put the cursor at its end.
+  useEffect(() => {
+    if (pendingCaret.current !== null && input.current) {
+      input.current.setSelectionRange(
+        pendingCaret.current,
+        pendingCaret.current
+      );
+      pendingCaret.current = null;
+    }
+  });
+
+  const suggestions =
+    focused && !dismissed && !error && !helpOpen && vocabulary.data
+      ? suggest(draft, caret, vocabulary.data)
+      : null;
+
+  const edit = (text: string, at: number) => {
+    setDraft(text);
+    setCaret(at);
+    setHighlighted(-1);
+    setDismissed(false);
+    setError(null);
+  };
+
+  const pick = (index: number) => {
+    const item = suggestions?.items[index];
+    if (!(suggestions && item)) {
+      return;
+    }
+    const next = accept(draft, caret, suggestions.from, item);
+    pendingCaret.current = next.caret;
+    edit(next.text, next.caret);
+  };
+
   const apply = async (text: string) => {
     const query = text.trim();
     setDraft(query);
     setHelpOpen(false);
+    setDismissed(true);
     if (!query) {
       setError(null);
       set("q", null);
@@ -234,6 +286,33 @@ function QueryInput() {
     }
   };
 
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const count = suggestions?.items.length ?? 0;
+    if (event.key === "ArrowDown" && count > 0) {
+      event.preventDefault();
+      setHighlighted((index) => (index + 1) % count);
+    } else if (event.key === "ArrowUp" && count > 0) {
+      event.preventDefault();
+      setHighlighted((index) => (index <= 0 ? count - 1 : index - 1));
+    } else if (event.key === "Tab" && count > 0) {
+      event.preventDefault();
+      pick(Math.max(highlighted, 0));
+    } else if (event.key === "Enter" && count > 0 && highlighted >= 0) {
+      // Enter runs the query, unless an arrow key picked a suggestion.
+      event.preventDefault();
+      pick(highlighted);
+    } else if (event.key === "Escape") {
+      if (count > 0) {
+        setDismissed(true);
+        return;
+      }
+      setDraft(applied);
+      setError(null);
+      setHelpOpen(false);
+      event.currentTarget.blur();
+    }
+  };
+
   return (
     <form
       className="relative flex items-center"
@@ -244,22 +323,24 @@ function QueryInput() {
     >
       <SearchIcon className="text-muted-foreground pointer-events-none absolute left-2 size-3.5" />
       <Input
+        aria-autocomplete="list"
         aria-invalid={error ? true : undefined}
         aria-label="Filter with a query"
         className="h-7 w-60 pr-7 pl-7 font-mono text-xs transition-[width] focus:w-[26rem]"
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setError(null);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setDraft(applied);
-            setError(null);
-            setHelpOpen(false);
-            event.currentTarget.blur();
-          }
-        }}
+        onBlur={() => setFocused(false)}
+        onChange={(event) =>
+          edit(
+            event.target.value,
+            event.target.selectionStart ?? event.target.value.length
+          )
+        }
+        onFocus={() => setFocused(true)}
+        onKeyDown={onKeyDown}
+        onSelect={(event) =>
+          setCaret(event.currentTarget.selectionStart ?? draft.length)
+        }
         placeholder="label:bug assignee:me is:open"
+        ref={input}
         spellCheck={false}
         value={draft}
       />
@@ -272,6 +353,39 @@ function QueryInput() {
       >
         <CircleHelpIcon className="size-3.5" />
       </button>
+      {suggestions ? (
+        <section
+          aria-label="Suggestions"
+          className="bg-popover ring-border absolute top-full right-0 z-20 mt-1 grid w-[26rem] py-1 text-xs shadow-md ring-1"
+        >
+          {suggestions.items.map((item, index) => (
+            <button
+              className={cn(
+                "flex items-center justify-between gap-3 px-2.5 py-1 text-left",
+                index === highlighted ? "bg-muted" : "hover:bg-muted/60"
+              )}
+              key={`${item.label}-${item.detail ?? ""}`}
+              // Keep the focus in the box while clicking.
+              onMouseDown={(event) => {
+                event.preventDefault();
+                pick(index);
+              }}
+              tabIndex={-1}
+              type="button"
+            >
+              <code>{item.label}</code>
+              {item.detail ? (
+                <span className="text-muted-foreground truncate">
+                  {item.detail}
+                </span>
+              ) : null}
+            </button>
+          ))}
+          <p className="text-muted-foreground border-t px-2.5 pt-1 text-[11px]">
+            Tab to complete · ↑↓ to choose · Enter to run
+          </p>
+        </section>
+      ) : null}
       {error ? (
         <p
           className="bg-popover text-destructive ring-destructive/40 absolute top-full right-0 z-20 mt-1 w-[26rem] p-2 text-xs shadow-md ring-1"

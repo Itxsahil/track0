@@ -1,5 +1,6 @@
 import { member, user } from "@track0/db/schema/auth";
 import {
+  comment,
   customField,
   cycle,
   issue,
@@ -456,8 +457,11 @@ function textCondition(term: TermNode): SQL {
   }
   const prefix = toPrefixQuery(value);
   if (prefix) {
+    const tsquery = sql`to_tsquery('simple', ${prefix})`;
+    // Words in the title, the description or any of the issue's comments.
     conditions.push(
-      sql`${issue.searchVector} @@ to_tsquery('simple', ${prefix})`
+      sql`${issue.searchVector} @@ ${tsquery}`,
+      sql`exists (select 1 from ${comment} where ${comment.issueId} = ${issue.id} and ${comment.searchVector} @@ ${tsquery})`
     );
   }
   if (conditions.length === 0) {
@@ -1039,6 +1043,52 @@ function splitSort(node: QueryNode): {
   return {
     rest: only ?? { ...node, kind: "and", items: rest },
     orderBy,
+  };
+}
+
+/** Every name a query can use, for suggestions while typing. */
+export interface QueryVocabulary {
+  cycles: string[];
+  fields: { name: string; type: string; options: string[] }[];
+  labels: string[];
+  people: string[];
+  projects: string[];
+  states: string[];
+  teams: { key: string; name: string }[];
+}
+
+const unique = (values: string[]) =>
+  [...new Set(values)].sort((a, b) => a.localeCompare(b));
+
+/**
+ * The names the caller may use in a query: only teams they can see, and
+ * the states, labels, cycles, projects and fields within them. People
+ * come by name only, never email.
+ */
+export async function loadQueryVocabulary(
+  context: CompileContext
+): Promise<QueryVocabulary> {
+  // Any key that isn't built in makes loadVocabulary load custom fields.
+  const vocabulary = await loadVocabulary(
+    context,
+    new Set([...BUILT_IN_KEYS, "\u0000custom fields"])
+  );
+  return {
+    teams: vocabulary.teams.map(({ key, name }) => ({ key, name })),
+    states: unique(vocabulary.states.map((row) => row.name)),
+    labels: unique(vocabulary.labels.map((row) => row.name)),
+    people: unique(vocabulary.members.map((row) => row.name)),
+    projects: unique(vocabulary.projects.map((row) => row.name)),
+    cycles: unique(
+      vocabulary.cycles.flatMap((row) =>
+        row.name ? [String(row.number), row.name] : [String(row.number)]
+      )
+    ),
+    fields: vocabulary.fields.map((row) => ({
+      name: row.name,
+      type: row.type,
+      options: row.options.map((option) => option.name),
+    })),
   };
 }
 
