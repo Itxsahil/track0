@@ -13,6 +13,7 @@ import { notificationsRouter } from "./notifications";
 import { projectsRouter } from "./projects";
 import { teamsRouter } from "./teams";
 import { viewsRouter } from "./views";
+import { webhooksRouter } from "./webhooks";
 import { workspacesRouter } from "./workspaces";
 
 export const appRouter = {
@@ -30,6 +31,7 @@ export const appRouter = {
   imports: importsRouter,
   apiKeys: apiKeysRouter,
   agents: agentsRouter,
+  webhooks: webhooksRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

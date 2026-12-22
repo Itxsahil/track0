@@ -1,5 +1,6 @@
 import type { Context as ApiContext } from "@track0/api/context";
 import type { Context as HonoContext } from "hono";
+import { ENV } from "./env.server";
 import { githubSettings } from "./github";
 import { publish } from "./realtime";
 import { auth, db } from "./services";
@@ -19,6 +20,7 @@ export async function createContext({
     publish,
     session,
     github: githubSettings,
+    webhooksAllowPrivateUrls: ENV.WEBHOOK_ALLOW_PRIVATE_URLS === true,
   };
 }
 

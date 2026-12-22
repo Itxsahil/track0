@@ -403,12 +403,17 @@ export const issueEvent = pgTable(
       .notNull(),
     /** Set once notifications for this event have been created. */
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    /** Set once webhook deliveries for this event have been queued. */
+    webhookQueuedAt: timestamp("webhook_queued_at", { withTimezone: true }),
   },
   (table) => [
     index("issue_event_issue_idx").on(table.issueId, table.createdAt),
     index("issue_event_unprocessed_idx")
       .on(table.createdAt)
       .where(sql`${table.processedAt} is null`),
+    index("issue_event_webhook_pending_idx")
+      .on(table.createdAt)
+      .where(sql`${table.webhookQueuedAt} is null`),
   ]
 );
 
@@ -694,6 +699,76 @@ export const importedIssue = pgTable(
       columns: [table.workspaceId, table.source, table.externalId],
     }),
     index("imported_issue_issue_idx").on(table.issueId),
+  ]
+);
+
+/**
+ * A URL that receives a signed POST for each issue and comment event in a
+ * workspace. The secret signs deliveries, so it's kept readable.
+ */
+export const webhook = pgTable(
+  "webhook",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    description: text("description"),
+    secret: text("secret").notNull(),
+    /** Event names to send, such as "issue.created"; empty means all. */
+    events: text("events").array().default(sql`'{}'::text[]`).notNull(),
+    enabled: boolean("enabled").default(true).notNull(),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("webhook_workspace_idx").on(table.workspaceId)]
+);
+
+export const webhookDeliveryStatus = pgEnum("webhook_delivery_status", [
+  "pending",
+  "succeeded",
+  "failed",
+]);
+
+/**
+ * One POST to one webhook: the queue the delivery job works through, and
+ * the log the settings page shows.
+ */
+export const webhookDelivery = pgTable(
+  "webhook_delivery",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    webhookId: uuid("webhook_id")
+      .notNull()
+      .references(() => webhook.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    event: text("event").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    status: webhookDeliveryStatus("status").default("pending").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    /** When to try next; also a lease while a server is sending it. */
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    responseStatus: integer("response_status"),
+    error: text("error"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("webhook_delivery_due_idx")
+      .on(table.nextAttemptAt)
+      .where(sql`${table.status} = 'pending'`),
+    index("webhook_delivery_webhook_idx").on(table.webhookId, table.createdAt),
   ]
 );
 
