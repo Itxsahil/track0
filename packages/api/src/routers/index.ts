@@ -8,6 +8,7 @@ import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
 import { fieldsRouter } from "./fields";
 import { importsRouter } from "./imports";
+import { insightsRouter } from "./insights";
 import { integrationsRouter } from "./integrations";
 import { issuesRouter } from "./issues";
 import { labelsRouter } from "./labels";
@@ -36,6 +37,7 @@ export const appRouter = {
   webhooks: webhooksRouter,
   fields: fieldsRouter,
   auditLog: auditLogRouter,
+  insights: insightsRouter,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;
