@@ -153,10 +153,12 @@ function TeamViewIssues({
   team,
   board,
   filters,
+  sorted,
 }: {
   team: Team;
   board: boolean;
   filters: ReturnType<typeof useIssueFilters>["filters"];
+  sorted: boolean;
 }) {
   const { workspace } = useWorkspace();
   const states = useTeamStates(team.id);
@@ -175,10 +177,10 @@ function TeamViewIssues({
   }
   return board ? (
     <div className="min-h-0 flex-1">
-      <IssueBoard issues={issues.data} states={states.data} />
+      <IssueBoard issues={issues.data} sorted={sorted} states={states.data} />
     </div>
   ) : (
-    <TeamIssueList issues={issues.data} states={states.data} />
+    <TeamIssueList issues={issues.data} sorted={sorted} states={states.data} />
   );
 }
 
@@ -199,7 +201,7 @@ function WorkspaceViewIssues({
 function ViewContent({ view }: { view: SavedView }) {
   const { teams, me, members } = useWorkspace();
   const params = useSearchParams();
-  const { filters, view: layout, set } = useIssueFilters(me.id);
+  const { filters, view: layout, set, sorted } = useIssueFilters(me.id);
   const { update } = useViewActions(view);
   const [applied, setApplied] = useState(false);
   const team = teams.find((entry) => entry.id === view.teamId);
@@ -278,6 +280,7 @@ function ViewContent({ view }: { view: SavedView }) {
         <TeamViewIssues
           board={layout === "board"}
           filters={filters}
+          sorted={sorted}
           team={team}
         />
       ) : (

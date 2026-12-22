@@ -92,7 +92,7 @@ function statusText(cycle: Cycle): string {
 
 function CycleIssues({ cycle, team }: { cycle: Cycle; team: Team }) {
   const { workspace, me } = useWorkspace();
-  const { filters } = useIssueFilters(me.id);
+  const { filters, sorted } = useIssueFilters(me.id);
   const states = useTeamStates(team.id);
   const issues = useQuery(
     orpc.issues.list.queryOptions({
@@ -108,7 +108,9 @@ function CycleIssues({ cycle, team }: { cycle: Cycle; team: Team }) {
   if (!(issues.data && states.data)) {
     return <Loader />;
   }
-  return <TeamIssueList issues={issues.data} states={states.data} />;
+  return (
+    <TeamIssueList issues={issues.data} sorted={sorted} states={states.data} />
+  );
 }
 
 function CycleDetail() {

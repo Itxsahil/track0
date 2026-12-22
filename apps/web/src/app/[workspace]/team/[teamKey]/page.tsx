@@ -22,26 +22,28 @@ function IssuesView({
   issues,
   states,
   view,
+  sorted,
 }: {
   issues: Issue[];
   states: WorkflowState[];
   view: "list" | "board";
+  sorted: boolean;
 }) {
   if (view === "board") {
     return (
       <div className="min-h-0 flex-1">
-        <IssueBoard issues={issues} states={states} />
+        <IssueBoard issues={issues} sorted={sorted} states={states} />
       </div>
     );
   }
-  return <TeamIssueList issues={issues} states={states} />;
+  return <TeamIssueList issues={issues} sorted={sorted} states={states} />;
 }
 
 function TeamIssues() {
   const { teamKey } = useParams<{ teamKey: string }>();
   const { workspace, teams, me, ready } = useWorkspace();
   const team = teams.find((entry) => entry.key === teamKey.toUpperCase());
-  const { filters, view, set, active } = useIssueFilters(me.id);
+  const { filters, view, set, active, sorted } = useIssueFilters(me.id);
   const { open } = useCreateIssue();
   const states = useTeamStates(team?.id);
   const issues = useQuery({
@@ -103,7 +105,12 @@ function TeamIssues() {
         </Button>
       </PageHeader>
       {issues.data && states.data ? (
-        <IssuesView issues={issues.data} states={states.data} view={view} />
+        <IssuesView
+          issues={issues.data}
+          sorted={sorted}
+          states={states.data}
+          view={view}
+        />
       ) : (
         <Loader />
       )}

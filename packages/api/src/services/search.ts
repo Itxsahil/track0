@@ -29,7 +29,7 @@ export function toPrefixQuery(text: string): string | null {
 }
 
 /** An exact identifier (ENG-142) or bare number (142) someone typed. */
-function identifierMatch(text: string): SQL | null {
+export function identifierMatch(text: string): SQL | null {
   const trimmed = text.trim();
   const match = IDENTIFIER_PATTERN.exec(trimmed);
   if (match?.groups) {
