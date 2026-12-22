@@ -47,6 +47,8 @@ import { useViews } from "@/lib/views";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
+const WHITESPACE = /\s+/u;
+
 function NavLink({
   href,
   icon,
@@ -109,7 +111,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function initials(name: string) {
   return (
     name
-      .split(/\s+/)
+      .split(WHITESPACE)
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0])
@@ -220,7 +222,10 @@ function CycleCard({ team }: { team: Team | undefined }) {
         min={0}
         value={done}
       />
-      <span aria-hidden className="bg-foreground/10 h-1 overflow-hidden rounded-full">
+      <span
+        aria-hidden
+        className="bg-foreground/10 h-1 overflow-hidden rounded-full"
+      >
         <span
           className="bg-brand block h-full rounded-full"
           style={{ width: `${share * 100}%` }}
@@ -285,7 +290,11 @@ export function AppSidebar() {
         </button>
 
         <nav aria-label="You" className="grid gap-0.5">
-          <NavLink badge={unread.data?.count} href={`${base}/inbox`} icon={<InboxIcon />}>
+          <NavLink
+            badge={unread.data?.count}
+            href={`${base}/inbox`}
+            icon={<InboxIcon />}
+          >
             Inbox
           </NavLink>
           <NavLink href={`${base}/my-issues`} icon={<CircleUserIcon />}>
