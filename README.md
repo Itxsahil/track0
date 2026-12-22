@@ -362,6 +362,12 @@ track0/
 
 After changing auth plugins or schema options, run `bun run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
 
+## Secret scanning
+
+CI runs [Gitleaks](https://github.com/gitleaks/gitleaks) over every commit in the history, so a key that was committed and later deleted still fails the build. If it finds one, rotate the key first (it's public once pushed), then remove it. A finding that turns out to be harmless, such as a fake key in a test, goes in `.gitleaksignore` with the fingerprint Gitleaks prints.
+
+To check before you push, install Gitleaks (`brew install gitleaks`, or `go install github.com/zricethezav/gitleaks/v8@latest`) and run `gitleaks git --redact .` in the repository.
+
 ## Sponsoring
 
 track0 is free for everyone, and sponsorship is how it stays that way. If your team uses it, please [sponsor track0 on GitHub](https://github.com/sponsors/Itxsahil), monthly or once.
