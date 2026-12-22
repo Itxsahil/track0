@@ -1,0 +1,784 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7bdea6ec-6cf0-4878-992f-a14bf9b54998",
+  "prevIds": ["33ce9b82-fee1-46dd-b199-4af01aa7d23b"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "webhook_delivery_status"],
+      "writes": [
+        "s|enum|public.webhook_delivery_status",
+        "n|enum|public.webhook_delivery_status",
+        "e|enum|public.webhook_delivery_status",
+        "n|type|public.webhook_delivery_status"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "webhook"],
+      "writes": [
+        "s|tbl|public.webhook",
+        "n|tbl|public.webhook",
+        "e|tbl|public.webhook",
+        "n|rel|public.webhook",
+        "n|type|public.webhook",
+        "n|rel|public.webhook_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "webhook_delivery"],
+      "writes": [
+        "s|tbl|public.webhook_delivery",
+        "n|tbl|public.webhook_delivery",
+        "e|tbl|public.webhook_delivery",
+        "n|rel|public.webhook_delivery",
+        "n|type|public.webhook_delivery",
+        "n|rel|public.webhook_delivery_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.webhook_delivery_status"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issue_event",
+        "webhook_queued_at"
+      ],
+      "writes": [
+        "s|col|public.issue_event.webhook_queued_at",
+        "n|col|public.issue_event.webhook_queued_at",
+        "e|col|public.issue_event.webhook_queued_at"
+      ],
+      "reads": ["n|tbl|public.issue_event", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_event",
+        "issue_event_webhook_pending_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_event_webhook_pending_idx",
+        "n|idx|public.issue_event_webhook_pending_idx",
+        "e|idx|public.issue_event_webhook_pending_idx",
+        "n|rel|public.issue_event_webhook_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_event",
+        "n|sch|public",
+        "n|col|public.issue_event.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "webhook",
+        "webhook_workspace_idx"
+      ],
+      "writes": [
+        "s|idx|public.webhook_workspace_idx",
+        "n|idx|public.webhook_workspace_idx",
+        "e|idx|public.webhook_workspace_idx",
+        "n|rel|public.webhook_workspace_idx"
+      ],
+      "reads": [
+        "n|tbl|public.webhook",
+        "n|sch|public",
+        "n|col|public.webhook.workspace_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "webhook_delivery",
+        "webhook_delivery_due_idx"
+      ],
+      "writes": [
+        "s|idx|public.webhook_delivery_due_idx",
+        "n|idx|public.webhook_delivery_due_idx",
+        "e|idx|public.webhook_delivery_due_idx",
+        "n|rel|public.webhook_delivery_due_idx"
+      ],
+      "reads": [
+        "n|tbl|public.webhook_delivery",
+        "n|sch|public",
+        "n|col|public.webhook_delivery.next_attempt_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "webhook_delivery",
+        "webhook_delivery_webhook_idx"
+      ],
+      "writes": [
+        "s|idx|public.webhook_delivery_webhook_idx",
+        "n|idx|public.webhook_delivery_webhook_idx",
+        "e|idx|public.webhook_delivery_webhook_idx",
+        "n|rel|public.webhook_delivery_webhook_idx"
+      ],
+      "reads": [
+        "n|tbl|public.webhook_delivery",
+        "n|sch|public",
+        "n|col|public.webhook_delivery.webhook_id",
+        "n|col|public.webhook_delivery.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "webhook"],
+      "writes": [
+        "s|fk|public.webhook.webhook_workspace_id_organization_id_fkey",
+        "n|fk|public.webhook.webhook_workspace_id_organization_id_fkey",
+        "e|fk|public.webhook.webhook_workspace_id_organization_id_fkey",
+        "n|con|public.webhook.webhook_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.webhook",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.webhook.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "webhook"],
+      "writes": [
+        "s|fk|public.webhook.webhook_created_by_id_user_id_fkey",
+        "n|fk|public.webhook.webhook_created_by_id_user_id_fkey",
+        "e|fk|public.webhook.webhook_created_by_id_user_id_fkey",
+        "n|con|public.webhook.webhook_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.webhook",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.webhook.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "webhook_delivery"],
+      "writes": [
+        "s|fk|public.webhook_delivery.webhook_delivery_webhook_id_webhook_id_fkey",
+        "n|fk|public.webhook_delivery.webhook_delivery_webhook_id_webhook_id_fkey",
+        "e|fk|public.webhook_delivery.webhook_delivery_webhook_id_webhook_id_fkey",
+        "n|con|public.webhook_delivery.webhook_delivery_webhook_id_webhook_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.webhook_delivery",
+        "n|sch|public",
+        "n|tbl|public.webhook",
+        "n|sch|public",
+        "n|col|public.webhook_delivery.webhook_id",
+        "n|col|public.webhook.id",
+        "e|uniqueness|public.webhook.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "webhook_delivery"],
+      "writes": [
+        "s|fk|public.webhook_delivery.webhook_delivery_workspace_id_organization_id_fkey",
+        "n|fk|public.webhook_delivery.webhook_delivery_workspace_id_organization_id_fkey",
+        "e|fk|public.webhook_delivery.webhook_delivery_workspace_id_organization_id_fkey",
+        "n|con|public.webhook_delivery.webhook_delivery_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.webhook_delivery",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.webhook_delivery.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "webhook",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "webhook_delivery",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "webhook_delivery_status",
+        "values": ["pending", "succeeded", "failed"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "webhook_queued_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "secret",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "events",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "event",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "status",
+        "type": "webhook_delivery_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "next_attempt_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "response_status",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "delivered_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "issue_event_webhook_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"webhook_queued_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "webhook_workspace_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_delivery_due_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "next_attempt_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_delivery_webhook_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "webhook_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "webhook_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "webhook_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_delivery_webhook_id_webhook_id_fkey",
+        "nameExplicit": false,
+        "columns": ["webhook_id"],
+        "schemaTo": "public",
+        "tableTo": "webhook",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_delivery_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook",
+        "name": "webhook_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhook_delivery",
+        "name": "webhook_delivery_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
