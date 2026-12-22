@@ -9,6 +9,7 @@ import { useWorkspace } from "@/lib/workspace";
 const TABS = [
   { key: "issues", label: "Issues", path: "" },
   { key: "cycles", label: "Cycles", path: "/cycles" },
+  { key: "workflow", label: "Workflow", path: "/workflow" },
 ] as const;
 
 export type TeamTab = (typeof TABS)[number]["key"];
