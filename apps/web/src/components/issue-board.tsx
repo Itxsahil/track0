@@ -64,7 +64,10 @@ function IssueCard({
       <div className="text-muted-foreground text-xs font-medium tabular-nums">
         {issue.identifier}
       </div>
-      <IssueLink className="line-clamp-2 font-medium whitespace-normal" issue={issue} />
+      <IssueLink
+        className="line-clamp-2 font-medium whitespace-normal"
+        issue={issue}
+      />
       <div className="relative z-10 flex flex-wrap items-center gap-1">
         <PriorityPicker
           onChange={(priority) =>
@@ -123,7 +126,9 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
       <header className="flex h-10 items-center gap-2 px-3 text-[13px]">
         <StateIcon category={state.category} color={state.color} />
         <span className="font-medium">{state.name}</span>
-        <span className="text-muted-foreground tabular-nums">{issues.length}</span>
+        <span className="text-muted-foreground tabular-nums">
+          {issues.length}
+        </span>
         <Button
           aria-label={`New issue in ${state.name}`}
           className="ml-auto"

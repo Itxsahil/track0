@@ -36,7 +36,9 @@ function GroupSection({ group }: { group: Group }) {
           />
           {group.icon}
           <span className="font-medium">{group.title}</span>
-          <span className="text-muted-foreground tabular-nums">{group.issues.length}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {group.issues.length}
+          </span>
         </button>
         {group.state ? (
           <Button
