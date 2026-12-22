@@ -94,6 +94,7 @@ export async function listRelations(
   const others = await db
     .select({
       id: issue.id,
+      teamId: issue.teamId,
       identifier: sql<string>`${team.key} || '-' || ${issue.number}`,
       title: issue.title,
       stateName: workflowState.name,
@@ -318,4 +319,26 @@ export function removeRelation(
       issueIds: [removed.issueId, removed.relatedIssueId],
     };
   });
+}
+
+/** The two issues a relation joins, for access checks; none if it's gone. */
+export async function relationEnds(
+  db: Executor,
+  workspaceId: string,
+  relationId: string
+): Promise<string[]> {
+  const [row] = await db
+    .select({
+      issueId: issueRelation.issueId,
+      relatedIssueId: issueRelation.relatedIssueId,
+    })
+    .from(issueRelation)
+    .where(
+      and(
+        eq(issueRelation.id, relationId),
+        eq(issueRelation.workspaceId, workspaceId)
+      )
+    )
+    .limit(1);
+  return row ? [row.issueId, row.relatedIssueId] : [];
 }

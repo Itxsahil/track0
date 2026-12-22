@@ -25,6 +25,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { teamFilter, userCanSeeTeamSql } from "../access";
 
 import { notFound } from "./errors";
 import type { Executor } from "./workspaces";
@@ -334,12 +335,22 @@ const INBOX_LIMIT = 100;
 
 export async function listNotifications(
   db: Executor,
-  input: { userId: string; workspaceId: string; unreadOnly?: boolean }
+  input: {
+    teamIds?: string[];
+    userId: string;
+    workspaceId: string;
+    unreadOnly?: boolean;
+  }
 ) {
   const filters: SQL[] = [
     eq(notification.userId, input.userId),
     eq(notification.workspaceId, input.workspaceId),
   ];
+  // Issues in teams they can no longer see drop out of the inbox.
+  const visible = teamFilter(issue.teamId, input.teamIds);
+  if (visible) {
+    filters.push(visible);
+  }
   if (input.unreadOnly) {
     filters.push(isNull(notification.readAt));
   }
@@ -352,16 +363,18 @@ export async function listNotifications(
 
 export async function unreadCount(
   db: Executor,
-  input: { userId: string; workspaceId: string }
+  input: { teamIds?: string[]; userId: string; workspaceId: string }
 ) {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(notification)
+    .innerJoin(issue, eq(issue.id, notification.issueId))
     .where(
       and(
         eq(notification.userId, input.userId),
         eq(notification.workspaceId, input.workspaceId),
-        isNull(notification.readAt)
+        isNull(notification.readAt),
+        teamFilter(issue.teamId, input.teamIds)
       )
     );
   return { count: row?.count ?? 0 };
@@ -518,8 +531,9 @@ async function sendDigestTo(
           isNull(notification.readAt),
           isNull(notification.emailedAt),
           lt(notification.createdAt, new Date(now.getTime() - DIGEST_GRACE_MS)),
-          // Only workspaces they still belong to.
-          sql`exists (select 1 from ${member} where ${member.organizationId} = ${notification.workspaceId} and ${member.userId} = ${userId})`
+          // Only issues in teams they can still see, in workspaces they
+          // still belong to.
+          userCanSeeTeamSql(userId)
         )
       )
       .orderBy(desc(notification.createdAt))

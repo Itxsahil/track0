@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertIssueVisible, visibleTeamIds } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   clearReadNotifications,
@@ -23,6 +24,7 @@ export const notificationsRouter = {
       listNotifications(context.db, {
         ...input,
         userId: context.session.user.id,
+        teamIds: visibleTeamIds(context.access),
       })
     ),
 
@@ -33,6 +35,7 @@ export const notificationsRouter = {
       unreadCount(context.db, {
         workspaceId: input.workspaceId,
         userId: context.session.user.id,
+        teamIds: visibleTeamIds(context.access),
       })
     ),
 
@@ -66,23 +69,38 @@ export const notificationsRouter = {
   subscription: protectedProcedure
     .input(z.object({ workspaceId, issueId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      isSubscribed(
+    .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
+      return isSubscribed(
         context.db,
         input.workspaceId,
         input.issueId,
         context.session.user.id
-      )
-    ),
+      );
+    }),
 
   setSubscribed: protectedProcedure
     .input(
       z.object({ workspaceId, issueId: z.uuid(), subscribed: z.boolean() })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      setSubscribed(context.db, { ...input, userId: context.session.user.id })
-    ),
+    .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
+      return setSubscribed(context.db, {
+        ...input,
+        userId: context.session.user.id,
+      });
+    }),
 
   /** Email settings belong to the person, not a workspace. */
   settings: protectedProcedure.handler(({ context }) =>

@@ -1,6 +1,6 @@
 import { ORPCError, os } from "@orpc/server";
 import type { Session } from "@track0/auth";
-
+import { loadTeamAccess } from "./access";
 import type { Context } from "./context";
 import { getMemberRole } from "./services/workspaces";
 
@@ -44,5 +44,11 @@ export const requireWorkspaceMember = os
       // workspace ids exist.
       throw new ORPCError("NOT_FOUND", { message: "Workspace not found" });
     }
-    return next({ context: { workspaceRole: role } });
+    const access = await loadTeamAccess(
+      context.db,
+      input.workspaceId,
+      context.session.user.id,
+      role
+    );
+    return next({ context: { workspaceRole: role, access } });
   });

@@ -2,6 +2,7 @@ import { comment, issue, team } from "@track0/db/schema/tracker";
 import type { SQL } from "drizzle-orm";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
+import { teamFilter } from "../access";
 import { selectIssues } from "./issues";
 import type { Executor } from "./workspaces";
 
@@ -45,6 +46,8 @@ export interface SearchIssuesInput {
   limit?: number;
   query: string;
   teamId?: string;
+  /** Only these teams' issues (the caller's visible teams). */
+  teamIds?: string[];
   workspaceId: string;
 }
 
@@ -79,6 +82,10 @@ export async function searchIssues(db: Executor, input: SearchIssuesInput) {
   ];
   if (input.teamId) {
     filters.push(eq(issue.teamId, input.teamId));
+  }
+  const visible = teamFilter(issue.teamId, input.teamIds);
+  if (visible) {
+    filters.push(visible);
   }
   if (!input.includeArchived) {
     filters.push(isNull(issue.archivedAt));

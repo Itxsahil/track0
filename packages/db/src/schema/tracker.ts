@@ -90,6 +90,11 @@ export const team = pgTable(
     upcomingCycleCount: smallint("upcoming_cycle_count").default(2).notNull(),
     /** Last cycle number handed out, like issue_seq. */
     cycleSeq: integer("cycle_seq").default(0).notNull(),
+    /**
+     * A private team and its issues are seen only by its members and by
+     * workspace owners and admins.
+     */
+    private: boolean("private").default(false).notNull(),
     ...timestamps,
   },
   (table) => [
@@ -162,6 +167,32 @@ export const workflowState = pgTable(
   (table) => [
     unique("workflow_state_team_name_unique").on(table.teamId, table.name),
     index("workflow_state_team_idx").on(table.teamId),
+  ]
+);
+
+/**
+ * Who belongs to a team. Guests see only the teams they belong to, and
+ * members see private teams only if they belong to them.
+ */
+export const teamMember = pgTable(
+  "team_member",
+  {
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.userId] }),
+    index("team_member_user_idx").on(table.userId, table.workspaceId),
   ]
 );
 

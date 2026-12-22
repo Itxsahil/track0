@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  assertLabelVisible,
+  assertNotGuest,
+  assertTeamVisible,
+  canSeeTeam,
+} from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createLabel,
@@ -18,9 +24,19 @@ export const labelsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid().optional() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listLabels(context.db, input.workspaceId, input.teamId)
-    ),
+    .handler(async ({ context, input }) => {
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
+      const labels = await listLabels(
+        context.db,
+        input.workspaceId,
+        input.teamId
+      );
+      return labels.filter(
+        (row) => !row.teamId || canSeeTeam(context.access, row.teamId)
+      );
+    }),
 
   create: protectedProcedure
     .input(
@@ -33,6 +49,10 @@ export const labelsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
       const created = await createLabel(context.db, input);
       context.publish(input.workspaceId, {
         entity: "label",
@@ -58,6 +78,13 @@ export const labelsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await assertLabelVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.labelId
+      );
       const updated = await updateLabel(context.db, input);
       context.publish(input.workspaceId, {
         entity: "label",
@@ -72,6 +99,13 @@ export const labelsRouter = {
     .input(z.object({ workspaceId, labelId: z.uuid() }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await assertLabelVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.labelId
+      );
       const deleted = await deleteLabel(
         context.db,
         input.workspaceId,

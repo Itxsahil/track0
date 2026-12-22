@@ -181,7 +181,11 @@ function SavedViews() {
 }
 
 export function AppSidebar() {
-  const { workspace, teams } = useWorkspace();
+  const { workspace, teams, me, members } = useWorkspace();
+  // Guests see their teams' issues; projects and settings are for members.
+  const isGuest =
+    members.find((entry) => entry.id === me.id)?.role.startsWith("guest") ??
+    false;
   const unread = useQuery(
     orpc.notifications.unreadCount.queryOptions({
       input: { workspaceId: workspace.id },
@@ -233,18 +237,20 @@ export function AppSidebar() {
         >
           My issues
         </NavLink>
-        <NavLink
-          href={`${base}/projects`}
-          icon={<BoxIcon className="size-4" />}
-        >
-          Projects
-        </NavLink>
+        {isGuest ? null : (
+          <NavLink
+            href={`${base}/projects`}
+            icon={<BoxIcon className="size-4" />}
+          >
+            Projects
+          </NavLink>
+        )}
       </nav>
 
       <nav className="grid gap-0.5">
         <div className="text-muted-foreground flex items-center justify-between px-2 text-[11px] font-medium">
           Teams
-          <CreateTeamDialog />
+          {isGuest ? null : <CreateTeamDialog />}
         </div>
         {teams.map((team) => (
           <NavLink
@@ -256,66 +262,76 @@ export function AppSidebar() {
             }
             key={team.id}
           >
-            {team.name}
+            <span className="flex items-center gap-1.5">
+              {team.name}
+              {team.private ? (
+                <LockIcon
+                  aria-label="Private team"
+                  className="text-muted-foreground size-3"
+                />
+              ) : null}
+            </span>
           </NavLink>
         ))}
       </nav>
 
       <SavedViews />
 
-      <nav className="grid gap-0.5">
-        <div className="text-muted-foreground px-2 text-[11px] font-medium">
-          Workspace
-        </div>
-        <NavLink
-          href={`${base}/settings/members`}
-          icon={<UsersIcon className="size-4" />}
-        >
-          Members
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/labels`}
-          icon={<TagIcon className="size-4" />}
-        >
-          Labels
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/fields`}
-          icon={<SlidersHorizontalIcon className="size-4" />}
-        >
-          Custom fields
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/integrations`}
-          icon={<PlugIcon className="size-4" />}
-        >
-          Integrations
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/import`}
-          icon={<DownloadIcon className="size-4" />}
-        >
-          Import
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/agents`}
-          icon={<BotIcon className="size-4" />}
-        >
-          Agents
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/api-keys`}
-          icon={<KeyRoundIcon className="size-4" />}
-        >
-          API keys
-        </NavLink>
-        <NavLink
-          href={`${base}/settings/webhooks`}
-          icon={<WebhookIcon className="size-4" />}
-        >
-          Webhooks
-        </NavLink>
-      </nav>
+      {isGuest ? null : (
+        <nav className="grid gap-0.5">
+          <div className="text-muted-foreground px-2 text-[11px] font-medium">
+            Workspace
+          </div>
+          <NavLink
+            href={`${base}/settings/members`}
+            icon={<UsersIcon className="size-4" />}
+          >
+            Members
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/labels`}
+            icon={<TagIcon className="size-4" />}
+          >
+            Labels
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/fields`}
+            icon={<SlidersHorizontalIcon className="size-4" />}
+          >
+            Custom fields
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/integrations`}
+            icon={<PlugIcon className="size-4" />}
+          >
+            Integrations
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/import`}
+            icon={<DownloadIcon className="size-4" />}
+          >
+            Import
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/agents`}
+            icon={<BotIcon className="size-4" />}
+          >
+            Agents
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/api-keys`}
+            icon={<KeyRoundIcon className="size-4" />}
+          >
+            API keys
+          </NavLink>
+          <NavLink
+            href={`${base}/settings/webhooks`}
+            icon={<WebhookIcon className="size-4" />}
+          >
+            Webhooks
+          </NavLink>
+        </nav>
+      )}
 
       <div className="mt-auto">
         <AccountMenu />

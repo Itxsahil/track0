@@ -1,6 +1,9 @@
 import { z } from "zod";
+import type { TeamAccess } from "../access";
+import { assertNotGuest, assertTeamVisible, canSeeProject } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
+import { notFound } from "../services/errors";
 import {
   createMilestone,
   createProject,
@@ -53,6 +56,20 @@ function publishIssues(
   }
 }
 
+/** The project, if the caller may see it; NOT_FOUND otherwise. */
+async function visibleProject(
+  db: Context["db"],
+  access: TeamAccess,
+  inWorkspace: string,
+  id: string
+) {
+  const project = await getProject(db, inWorkspace, id);
+  if (!canSeeProject(access, project.teamIds)) {
+    throw notFound("Project");
+  }
+  return project;
+}
+
 export const projectsRouter = {
   list: protectedProcedure
     .input(
@@ -63,13 +80,26 @@ export const projectsRouter = {
       })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => listProjects(context.db, input)),
+    .handler(async ({ context, input }) => {
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
+      const projects = await listProjects(context.db, input);
+      return projects.filter((project) =>
+        canSeeProject(context.access, project.teamIds)
+      );
+    }),
 
   get: protectedProcedure
     .input(z.object({ workspaceId, projectId }))
     .use(requireWorkspaceMember)
     .handler(({ context, input }) =>
-      getProject(context.db, input.workspaceId, input.projectId)
+      visibleProject(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.projectId
+      )
     ),
 
   create: protectedProcedure
@@ -87,6 +117,10 @@ export const projectsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      for (const teamId of input.teamIds) {
+        assertTeamVisible(context.access, teamId);
+      }
       const created = await createProject(context.db, input);
       publishProject(
         context,
@@ -114,6 +148,16 @@ export const projectsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await visibleProject(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.projectId
+      );
+      for (const teamId of input.teamIds ?? []) {
+        assertTeamVisible(context.access, teamId);
+      }
       const updated = await updateProject(context.db, input);
       publishProject(
         context,
@@ -129,6 +173,13 @@ export const projectsRouter = {
     .input(z.object({ workspaceId, projectId }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await visibleProject(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.projectId
+      );
       const actorId = context.session.user.id;
       const deleted = await deleteProject(context.db, { ...input, actorId });
       publishProject(
@@ -154,6 +205,13 @@ export const projectsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await visibleProject(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.projectId
+      );
       const created = await createMilestone(context.db, input);
       publishProject(
         context,
@@ -177,6 +235,7 @@ export const projectsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
       const updated = await updateMilestone(context.db, input);
       publishProject(
         context,
@@ -192,6 +251,7 @@ export const projectsRouter = {
     .input(z.object({ workspaceId, milestoneId }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
       const actorId = context.session.user.id;
       const deleted = await deleteMilestone(context.db, { ...input, actorId });
       publishProject(

@@ -7,7 +7,11 @@ export const workspacesRouter = {
   members: protectedProcedure
     .input(z.object({ workspaceId: z.string().min(1) }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listMembers(context.db, input.workspaceId)
-    ),
+    .handler(async ({ context, input }) => {
+      const members = await listMembers(context.db, input.workspaceId);
+      // Guests are outsiders: they see names, not email addresses.
+      return context.access.role === "guest"
+        ? members.map((member) => ({ ...member, email: "" }))
+        : members;
+    }),
 };

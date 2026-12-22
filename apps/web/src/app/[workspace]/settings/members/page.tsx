@@ -22,7 +22,7 @@ import { Avatar } from "@/lib/issue-meta";
 import { useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
-const ROLES = ["member", "admin", "owner"] as const;
+const ROLES = ["guest", "member", "admin", "owner"] as const;
 type Role = (typeof ROLES)[number];
 
 function isRole(value: unknown): value is Role {
@@ -173,6 +173,11 @@ export default function MembersPage() {
             Invite
           </Button>
         </form>
+        <p className="text-muted-foreground -mt-2 text-xs">
+          Guests are for people outside your company: they see only the teams
+          you add them to, on each team's Members tab, and can't change
+          workspace settings.
+        </p>
 
         <section className="grid gap-1">
           <h2 className="text-muted-foreground text-xs font-medium">
