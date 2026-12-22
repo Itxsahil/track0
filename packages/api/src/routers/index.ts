@@ -4,6 +4,7 @@ import { publicProcedure } from "../index";
 import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
 import { auditLogRouter } from "./audit-log";
+import { automationsRouter } from "./automations";
 import { commentsRouter } from "./comments";
 import { cyclesRouter } from "./cycles";
 import { fieldsRouter } from "./fields";
@@ -39,6 +40,7 @@ export const appRouter = {
   webhooks: webhooksRouter,
   fields: fieldsRouter,
   auditLog: auditLogRouter,
+  automations: automationsRouter,
   insights: insightsRouter,
 };
 export type AppRouter = typeof appRouter;

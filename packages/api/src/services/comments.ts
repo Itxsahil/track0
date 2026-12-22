@@ -1,8 +1,13 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@track0/db";
 import { user } from "@track0/db/schema/auth";
-import { comment, issue, issueEvent } from "@track0/db/schema/tracker";
-import { and, asc, eq } from "drizzle-orm";
+import {
+  automation,
+  comment,
+  issue,
+  issueEvent,
+} from "@track0/db/schema/tracker";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { notFound } from "./errors";
 import type { WorkspaceRole } from "./workspaces";
@@ -14,6 +19,10 @@ const commentFields = {
   createdAt: comment.createdAt,
   updatedAt: comment.updatedAt,
   author: { id: user.id, name: user.name, image: user.image },
+  /** Set for comments an automation posted (they have no author). */
+  automationName: sql<
+    string | null
+  >`(select ${automation.name} from ${automation} where ${automation.id} = ${comment.automationId})`,
 };
 
 async function getComment(db: Database, workspaceId: string, id: string) {
@@ -45,8 +54,13 @@ export function listComments(
 }
 
 export interface CreateCommentInput {
-  authorId: string;
+  /** Null when an automation posts it. */
+  authorId: string | null;
+  /** The automation posting it, shown in place of an author. */
+  automationId?: string;
   body: string;
+  /** Added to the "commented" event's data. */
+  eventData?: Record<string, unknown>;
   issueId: string;
   workspaceId: string;
 }
@@ -72,6 +86,7 @@ export async function createComment(db: Database, input: CreateCommentInput) {
         workspaceId: input.workspaceId,
         issueId: input.issueId,
         authorId: input.authorId,
+        automationId: input.automationId ?? null,
         body: input.body,
       })
       .returning({ id: comment.id });
@@ -85,7 +100,7 @@ export async function createComment(db: Database, input: CreateCommentInput) {
       issueId: input.issueId,
       actorId: input.authorId,
       type: "commented",
-      data: { commentId: created.id },
+      data: { commentId: created.id, ...input.eventData },
     });
     return created.id;
   });
