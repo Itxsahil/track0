@@ -2,13 +2,13 @@
 
 import { cn } from "@track0/ui/lib/utils";
 import Link from "next/link";
-
 import {
   AssigneePicker,
   LabelChips,
   PriorityPicker,
   StatePicker,
 } from "@/components/issue-pickers";
+import { SlaBadge } from "@/components/sla-badge";
 import { useUpdateIssue } from "@/lib/issue-mutations";
 import type { Issue } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -102,6 +102,7 @@ export function IssueRow({ issue }: { issue: Issue }) {
       </div>
       <IssueLink className="min-w-0 flex-1" issue={issue} />
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+        <SlaBadge issue={issue} />
         <BlockedBadge issue={issue} />
         <SubIssueProgress issue={issue} />
         <LabelChips labelIds={issue.labelIds} />

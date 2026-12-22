@@ -62,6 +62,9 @@ const SENTENCES: Record<string, Describe> = {
   "team.member_removed": (target, data) =>
     `removed ${text(data.member)} from ${target}`,
   "team.cycles_changed": (target) => `changed the cycle settings of ${target}`,
+  "team.triage_changed": (target, data) =>
+    `turned triage ${data.triageEnabled ? "on" : "off"} for ${target}`,
+  "team.sla_changed": (target) => `changed the SLAs of ${target}`,
   "workflow.state_created": (target, data) =>
     `added the state ${target} to ${text(data.team)}`,
   "workflow.state_changed": (target, data) =>

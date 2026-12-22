@@ -63,7 +63,7 @@ function CreateIssueForm({
   defaults: CreateIssueDefaults;
   onDone: () => void;
 }) {
-  const { workspace, teams } = useWorkspace();
+  const { workspace, teams, me, members } = useWorkspace();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [teamId, setTeamId] = useState(defaults.teamId ?? teams[0]?.id ?? "");
@@ -85,6 +85,12 @@ function CreateIssueForm({
   const projects = useProjects();
   const team = teams.find((entry) => entry.id === teamId);
 
+  // With triage on, issues filed without a status (and all of a guest's)
+  // wait in the team's queue.
+  const myRole = members.find((member) => member.id === me.id)?.role ?? "";
+  const toTriage = Boolean(
+    team?.triageEnabled && (!chosenStateId || myRole.startsWith("guest"))
+  );
   // Until a state is picked, show where the server will put the issue.
   const state =
     states.data?.find((entry) => entry.id === chosenStateId) ??
@@ -116,13 +122,18 @@ function CreateIssueForm({
     },
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: orpc.issues.key() });
-      toast.success(`${created.identifier} created`, {
-        action: {
-          label: "Open",
-          onClick: () =>
-            router.push(`/${workspace.slug}/issue/${created.identifier}`),
-        },
-      });
+      toast.success(
+        created.inTriage
+          ? `${created.identifier} created in triage`
+          : `${created.identifier} created`,
+        {
+          action: {
+            label: "Open",
+            onClick: () =>
+              router.push(`/${workspace.slug}/issue/${created.identifier}`),
+          },
+        }
+      );
       onDone();
     },
     onError: (error) => toast.error(error.message),
@@ -215,7 +226,7 @@ function CreateIssueForm({
             look="full"
             onChange={(next) => setChosenStateId(next.id)}
             stateId={state.id}
-            stateName={state.name}
+            stateName={toTriage ? "Triage" : state.name}
             teamId={teamId}
           />
         ) : null}

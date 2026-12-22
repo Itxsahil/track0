@@ -12,6 +12,7 @@ import {
   setTeamPrivate,
 } from "../services/team-members";
 import { createTeam, listStates, listTeams } from "../services/teams";
+import { updateTeamProcess } from "../services/triage";
 import {
   assertCanEditWorkflow,
   CATEGORY_ORDER,
@@ -23,6 +24,8 @@ import {
 } from "../services/workflow";
 
 const workspaceId = z.string().min(1);
+/** Up to a year; null for no deadline. */
+const SLA_HOURS = z.number().positive().max(8760).nullable();
 const stateName = z.string().trim().min(1).max(40);
 const color = z.string().trim();
 const category = z.enum(CATEGORY_ORDER);
@@ -156,6 +159,66 @@ export const teamsRouter = {
         },
       });
       return result.team;
+    }),
+
+  /**
+   * Triage on or off, and the SLA policy: hours to finish an issue by
+   * priority ("1" urgent to "4" low; null for none).
+   */
+  updateProcess: protectedProcedure
+    .input(
+      z.object({
+        workspaceId,
+        teamId: z.uuid(),
+        triageEnabled: z.boolean().optional(),
+        slaHours: z
+          .object({
+            "1": SLA_HOURS,
+            "2": SLA_HOURS,
+            "3": SLA_HOURS,
+            "4": SLA_HOURS,
+          })
+          .partial()
+          .optional(),
+      })
+    )
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      // Team process, like the workflow: owners and admins.
+      assertCanEditWorkflow(context.workspaceRole);
+      assertTeamVisible(context.access, input.teamId);
+      const result = await updateTeamProcess(context.db, input);
+      if (result.changed.length === 0) {
+        return result;
+      }
+      context.publish(input.workspaceId, {
+        entity: "team",
+        action: "updated",
+        id: input.teamId,
+        actorId: context.session.user.id,
+      });
+      const target = {
+        type: "team",
+        id: input.teamId,
+        name: await teamName(context.db, input.teamId),
+      };
+      if (result.changed.includes("triageEnabled")) {
+        await audit(context, {
+          workspaceId: input.workspaceId,
+          action: "team.triage_changed",
+          target,
+          data: { triageEnabled: result.triageEnabled },
+        });
+      }
+      if (result.changed.includes("slaHours")) {
+        await audit(context, {
+          workspaceId: input.workspaceId,
+          action: "team.sla_changed",
+          target,
+          data: { slaHours: result.slaHours },
+        });
+      }
+      return result;
     }),
 
   /** The team's states in board order, with issue counts. */

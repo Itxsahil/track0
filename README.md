@@ -154,6 +154,26 @@ Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the
 
 A cycle's page has a **burndown**: the issues still open and the cycle's whole scope at each midnight, against a straight line to zero. It's rebuilt from the issue history, so issues that join, leave or roll over the cycle are counted when they did. Weeks and days are in UTC, canceled issues don't count as done, and each chart has a table view with the same numbers. Insights count only teams the viewer can see, and guests don't see them.
 
+### Triage and SLAs
+
+Both are per team, set by owners and admins at the top of the team's **Workflow** tab.
+
+**Triage.** With it on, new issues filed without a status, and every issue a guest or agent files, wait on the team's **Triage** tab instead of going straight to the board. From there a member:
+
+- **accepts** an issue, into its backlog state or any status they pick;
+- **declines** it, which moves it to the team's first canceled state, with the reason added as a comment;
+- **snoozes** it until tomorrow, in 3 days or next week.
+
+Marking an issue a duplicate, or changing its status anywhere, also takes it out of triage. Turning triage off moves everything waiting to the backlog. The team's issue list leaves triage issues out, and `is:triage` finds them anywhere.
+
+**SLAs.** An SLA gives each priority a number of hours (or days) to finish an issue: say urgent in 4 hours and high in 1 day.
+
+- **The clock** starts when an issue gets a priority that has an SLA, and counts clock hours, not working hours. Changing the priority moves the deadline but keeps the start.
+- **Badges** on issues show the time left. They turn amber once 75% of the time is used and red when it runs out, always with an icon and words.
+- **Warnings:** a one-minute job inside the server warns the issue's followers at 75% and again at the deadline, each once. The warnings show up in their inbox, the activity feed and webhooks (as `issue.updated`).
+- **Queries:** `sla:breached`, `sla:at-risk`, `sla:on-track`, `sla:met`, `sla:missed` and `sla:none`.
+- **Changing the policy** moves the deadlines of the team's open issues.
+
 ### Workflows
 
 Each team has its own workflow, on its Workflow tab. Workspace owners and admins can add, rename, recolor and reorder states. Every state belongs to one of five fixed categories:

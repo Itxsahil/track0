@@ -8,6 +8,7 @@ import {
 } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
+import { isAgent } from "../services/agents";
 import { notFound } from "../services/errors";
 import { listIssuePullRequests } from "../services/github";
 import {
@@ -79,6 +80,8 @@ export const issuesRouter = {
         milestoneId: z.uuid().optional(),
         parentId: z.uuid().optional(),
         includeArchived: z.boolean().optional(),
+        /** Leave out issues waiting in triage, as team views do. */
+        excludeTriage: z.boolean().optional(),
         limit: z.int().min(1).max(1000).optional(),
         /** TQL, such as `assignee:me label:bug -state:Done sort:priority`. */
         query: z.string().max(MAX_QUERY_LENGTH).optional(),
@@ -206,7 +209,15 @@ export const issuesRouter = {
         );
       }
       const actorId = context.session.user.id;
-      const created = await createIssue(context.db, { ...input, actorId });
+      // Guests and agents always go through triage, where a team uses it.
+      const alwaysTriage =
+        context.access.role === "guest" ||
+        (await isAgent(context.db, input.workspaceId, actorId));
+      const created = await createIssue(context.db, {
+        ...input,
+        actorId,
+        alwaysTriage,
+      });
       context.publish(input.workspaceId, {
         entity: "issue",
         action: "created",
