@@ -154,7 +154,19 @@ async function notificationsFor(
   tx: Executor,
   event: EventRow
 ): Promise<NotificationInsert[]> {
-  const { actorId } = event;
+  const { actorId, type: eventType } = event;
+  if (eventType === "sla_at_risk" || eventType === "sla_breached") {
+    // track0's own warnings: everyone following the issue hears.
+    return (await subscribersOf(tx, event)).map((userId) => ({
+      workspaceId: event.workspaceId,
+      issueId: event.issueId,
+      eventId: event.id,
+      actorId: null,
+      userId,
+      type: eventType,
+      data: { dueAt: event.data.dueAt },
+    }));
+  }
   if (!actorId) {
     return [];
   }
@@ -338,6 +350,10 @@ export function describeNotification(
         : `${who} changed the status`;
     case "urgent":
       return `${who} marked it urgent`;
+    case "sla_at_risk":
+      return "Its SLA deadline is close";
+    case "sla_breached":
+      return "It missed its SLA deadline";
     default:
       return `${who} updated it`;
   }

@@ -12,6 +12,10 @@
   --chart-axis: #c2c2c2;
   --delta-good: #006c10;
   --delta-bad: #c42b2c;
+  /* SLA badges: always with an icon and words, never color alone. */
+  --sla-warn: #a15c00;
+  --sla-bad: #c42b2c;
+  --sla-good: #006c10;
 }
 
 .dark {
@@ -21,4 +25,7 @@
   --chart-axis: #3d3d3d;
   --delta-good: #53c556;
   --delta-bad: #f0716f;
+  --sla-warn: #f0b429;
+  --sla-bad: #f0716f;
+  --sla-good: #53c556;
 }

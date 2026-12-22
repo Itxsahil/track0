@@ -1,5 +1,6 @@
 import type { Database } from "@track0/db";
 import { user } from "@track0/db/schema/auth";
+import type { SlaHours } from "@track0/db/schema/tracker";
 import {
   issue,
   issueEvent,
@@ -17,6 +18,7 @@ import type { CompiledQuery } from "../tql";
 import { assertCycleForTeam } from "./cycles";
 import { badRequest, notFound } from "./errors";
 import { assertMilestoneInProject, assertProjectForTeam } from "./projects";
+import { slaFieldsFor, slaStatusSql } from "./sla";
 import type { Executor } from "./workspaces";
 import { isMember } from "./workspaces";
 
@@ -51,6 +53,11 @@ export const issueFields = {
   completedAt: issue.completedAt,
   canceledAt: issue.canceledAt,
   archivedAt: issue.archivedAt,
+  inTriage: issue.inTriage,
+  snoozedUntil: issue.snoozedUntil,
+  slaStartedAt: issue.slaStartedAt,
+  slaDueAt: issue.slaDueAt,
+  slaStatus: slaStatusSql(),
   createdAt: issue.createdAt,
   updatedAt: issue.updatedAt,
   labelIds: sql<string[]>`coalesce((
@@ -84,6 +91,12 @@ export function selectIssues(db: Executor) {
     .innerJoin(team, eq(team.id, issue.teamId))
     .innerJoin(workflowState, eq(workflowState.id, issue.stateId));
 }
+
+/** Taking an issue out of the triage queue. */
+export const LEAVE_TRIAGE = { inTriage: false, snoozedUntil: null } as const;
+
+const isOpen = (row: Pick<IssueRow, "completedAt" | "canceledAt">) =>
+  row.completedAt === null && row.canceledAt === null;
 
 /** Lifecycle timestamps for an issue that moves into a state category. */
 export function lifecycleFor(
@@ -258,8 +271,40 @@ async function lockIssue(tx: Executor, workspaceId: string, issueId: string) {
   return current;
 }
 
+/**
+ * Where a new issue starts: in triage when the team uses it and no state
+ * was chosen (or a guest or agent filed it), and with an SLA deadline when
+ * the team has one for its priority. Closed issues get neither.
+ */
+function intakeFor(
+  owner: { slaHours: SlaHours; triageEnabled: boolean },
+  category: StateCategory,
+  input: Pick<CreateIssueInput, "alwaysTriage" | "priority" | "stateId">,
+  now: Date
+) {
+  if (category === "completed" || category === "canceled") {
+    return { inTriage: false, sla: {} };
+  }
+  return {
+    inTriage:
+      owner.triageEnabled &&
+      (input.alwaysTriage === true || input.stateId === undefined),
+    sla: slaFieldsFor(
+      owner.slaHours,
+      input.priority ?? 0,
+      { slaStartedAt: null },
+      now
+    ),
+  };
+}
+
 export interface CreateIssueInput {
   actorId: string;
+  /**
+   * Send it to triage even if a state was chosen, when the team uses
+   * triage (for guests and agents).
+   */
+  alwaysTriage?: boolean;
   assigneeId?: string | null;
   cycleId?: string | null;
   description?: string | null;
@@ -283,7 +328,11 @@ export function createIssue(db: Database, input: CreateIssueInput) {
       .where(
         and(eq(team.id, input.teamId), eq(team.workspaceId, input.workspaceId))
       )
-      .returning({ number: team.issueSeq });
+      .returning({
+        number: team.issueSeq,
+        triageEnabled: team.triageEnabled,
+        slaHours: team.slaHours,
+      });
     if (!counter) {
       throw notFound("Team");
     }
@@ -302,12 +351,17 @@ export function createIssue(db: Database, input: CreateIssueInput) {
       milestoneId: input.milestoneId ?? null,
     });
 
+    const now = new Date();
+    const { inTriage, sla } = intakeFor(counter, state.category, input, now);
+
     const [created] = await tx
       .insert(issue)
       .values({
         workspaceId: input.workspaceId,
         teamId: input.teamId,
         number: counter.number,
+        inTriage,
+        ...sla,
         title: input.title,
         description: input.description ?? null,
         stateId: state.id,
@@ -319,7 +373,7 @@ export function createIssue(db: Database, input: CreateIssueInput) {
         projectId: input.projectId ?? null,
         milestoneId: input.milestoneId ?? null,
         sortOrder: await topOfColumnKey(tx, input.teamId, state.id),
-        ...lifecycleFor(state.category, { startedAt: null }, new Date()),
+        ...lifecycleFor(state.category, { startedAt: null }, now),
       })
       .returning({ id: issue.id });
     if (!created) {
@@ -346,6 +400,8 @@ export interface ListIssuesInput {
   compiled?: CompiledQuery;
   /** A cycle id, or null for issues in no cycle. */
   cycleId?: string | null;
+  /** Leave out issues waiting in triage (team views do). */
+  excludeTriage?: boolean;
   includeArchived?: boolean;
   labelId?: string;
   limit?: number;
@@ -392,6 +448,9 @@ export function listIssues(db: Database, input: ListIssuesInput) {
   ];
   if (!(input.includeArchived || compiled?.includeArchived)) {
     filters.push(isNull(issue.archivedAt));
+  }
+  if (input.excludeTriage) {
+    filters.push(eq(issue.inTriage, false));
   }
   return (
     selectIssues(db)
@@ -616,7 +675,24 @@ export function updateIssue(db: Database, input: UpdateIssueInput) {
       Object.assign(changes, lifecycleFor(state.category, current, new Date()));
       changes.stateId = state.id;
       changes.sortOrder = await topOfColumnKey(tx, current.teamId, state.id);
+      // Moving an issue anywhere is a triage decision.
+      Object.assign(changes, LEAVE_TRIAGE);
       record("state_changed", current.stateId, state.id);
+    }
+    if (changes.priority !== undefined && isOpen(current)) {
+      const [owner] = await tx
+        .select({ slaHours: team.slaHours })
+        .from(team)
+        .where(eq(team.id, current.teamId));
+      Object.assign(
+        changes,
+        slaFieldsFor(
+          owner?.slaHours ?? {},
+          changes.priority,
+          current,
+          new Date()
+        )
+      );
     }
 
     if (events.length > 0) {
@@ -688,6 +764,7 @@ export function moveIssue(db: Database, input: MoveIssueInput) {
     const changes: IssueChanges = { sortOrder };
     if (state.id !== current.stateId) {
       Object.assign(changes, lifecycleFor(state.category, current, new Date()));
+      Object.assign(changes, LEAVE_TRIAGE);
       changes.stateId = state.id;
       await tx.insert(issueEvent).values({
         workspaceId: input.workspaceId,

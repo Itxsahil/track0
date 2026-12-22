@@ -38,6 +38,7 @@ import {
   PriorityPicker,
 } from "@/components/issue-pickers";
 import { IssueLink, SubIssueProgress } from "@/components/issue-row";
+import { SlaBadge } from "@/components/sla-badge";
 import { StateIcon } from "@/lib/issue-meta";
 import { useMoveIssue, useUpdateIssue } from "@/lib/issue-mutations";
 import { groupByState } from "@/lib/issue-order";
@@ -72,6 +73,7 @@ function IssueCard({
           priority={issue.priority}
         />
         <SubIssueProgress issue={issue} />
+        <SlaBadge issue={issue} />
         <LabelChips labelIds={issue.labelIds} />
         <span className="ml-auto">
           <AssigneePicker

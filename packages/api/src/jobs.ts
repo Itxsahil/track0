@@ -10,6 +10,7 @@ import {
   processIssueEvents,
   sendNotificationDigests,
 } from "./services/notifications";
+import { flagSlaDeadlines } from "./services/sla";
 import {
   queueWebhookDeliveries,
   sendDueWebhookDeliveries,
@@ -89,6 +90,15 @@ export async function runScheduledJobs(
 ) {
   publishRollover(publish, await rolloverDueCycles(db, now));
   publishRollover(publish, await planCyclesForAllTeams(db, now));
+  const flagged = await flagSlaDeadlines(db, now);
+  for (const row of [...flagged.breached, ...flagged.atRisk]) {
+    publish(row.workspaceId, {
+      entity: "issue",
+      action: "updated",
+      id: row.id,
+      actorId: null,
+    });
+  }
   await sendNotificationDigests(db, { ...options, now });
   await failStaleImports(db, now);
 }

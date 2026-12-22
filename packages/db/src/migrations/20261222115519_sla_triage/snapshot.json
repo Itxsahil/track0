@@ -1,0 +1,295 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "170f2a21-5fa7-4d28-910a-3d7871c58eb3",
+  "prevIds": ["78b6b15f-c7db-463c-a4b6-8934622e8df0"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "in_triage"],
+      "writes": [
+        "s|col|public.issue.in_triage",
+        "n|col|public.issue.in_triage",
+        "e|col|public.issue.in_triage"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "snoozed_until"],
+      "writes": [
+        "s|col|public.issue.snoozed_until",
+        "n|col|public.issue.snoozed_until",
+        "e|col|public.issue.snoozed_until"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "sla_started_at"],
+      "writes": [
+        "s|col|public.issue.sla_started_at",
+        "n|col|public.issue.sla_started_at",
+        "e|col|public.issue.sla_started_at"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "sla_due_at"],
+      "writes": [
+        "s|col|public.issue.sla_due_at",
+        "n|col|public.issue.sla_due_at",
+        "e|col|public.issue.sla_due_at"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "sla_warned_at"],
+      "writes": [
+        "s|col|public.issue.sla_warned_at",
+        "n|col|public.issue.sla_warned_at",
+        "e|col|public.issue.sla_warned_at"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue", "sla_breached_at"],
+      "writes": [
+        "s|col|public.issue.sla_breached_at",
+        "n|col|public.issue.sla_breached_at",
+        "e|col|public.issue.sla_breached_at"
+      ],
+      "reads": ["n|tbl|public.issue", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "team", "triage_enabled"],
+      "writes": [
+        "s|col|public.team.triage_enabled",
+        "n|col|public.team.triage_enabled",
+        "e|col|public.team.triage_enabled"
+      ],
+      "reads": ["n|tbl|public.team", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "team", "sla_hours"],
+      "writes": [
+        "s|col|public.team.sla_hours",
+        "n|col|public.team.sla_hours",
+        "e|col|public.team.sla_hours"
+      ],
+      "reads": ["n|tbl|public.team", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue", "issue_triage_idx"],
+      "writes": [
+        "s|idx|public.issue_triage_idx",
+        "n|idx|public.issue_triage_idx",
+        "e|idx|public.issue_triage_idx",
+        "n|rel|public.issue_triage_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.issue.team_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue", "issue_sla_due_idx"],
+      "writes": [
+        "s|idx|public.issue_sla_due_idx",
+        "n|idx|public.issue_sla_due_idx",
+        "e|idx|public.issue_sla_due_idx",
+        "n|rel|public.issue_sla_due_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.issue.sla_due_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "in_triage",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "snoozed_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "sla_started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "sla_due_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "sla_warned_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "sla_breached_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "triage_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "sla_hours",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_triage_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "team_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"in_triage\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue",
+        "name": "issue_sla_due_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "sla_due_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"sla_breached_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
