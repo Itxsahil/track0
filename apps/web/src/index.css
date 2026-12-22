@@ -1,1 +1,24 @@
 @import "@track0/ui/globals.css";
+
+/*
+ * Chart colors (insights). Two categorical slots, checked for color-blind
+ * separation and contrast on the app's own light and dark backgrounds;
+ * the light orange is under 3:1, so every chart has a table view.
+ */
+:root {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --delta-good: #006c10;
+  --delta-bad: #c42b2c;
+}
+
+.dark {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --chart-grid: #232323;
+  --chart-axis: #3d3d3d;
+  --delta-good: #53c556;
+  --delta-bad: #f0716f;
+}

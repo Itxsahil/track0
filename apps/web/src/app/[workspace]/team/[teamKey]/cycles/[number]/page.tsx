@@ -10,13 +10,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@track0/ui/components/dialog";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ChartLineIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
+import { CycleBurndown } from "@/components/cycle-burndown";
 import { CycleDialog } from "@/components/cycle-dialogs";
 import { IssueFilterBar, useIssueFilters } from "@/components/issue-filters";
 import { TeamIssueList } from "@/components/issue-list";
@@ -120,6 +121,7 @@ function CycleDetail() {
   const team = teams.find((entry) => entry.key === teamKey.toUpperCase());
   const cycles = useTeamCycles(team?.id);
   const cycle = cycles.data?.find((entry) => String(entry.number) === number);
+  const [showChart, setShowChart] = useState(true);
 
   if (!ready || cycles.isPending) {
     return <Loader />;
@@ -128,6 +130,7 @@ function CycleDetail() {
     return <p className="p-8 text-sm">This cycle wasn't found.</p>;
   }
   const closed = cycle.status === "completed";
+  const started = cycle.status !== "upcoming";
 
   return (
     <div className="flex h-full flex-col">
@@ -169,13 +172,31 @@ function CycleDetail() {
           </Button>
         )}
       </PageHeader>
-      <div className="grid grid-cols-[1fr_14rem] items-center gap-6 border-b px-4 py-3 text-xs">
+      <div className="grid grid-cols-[1fr_17rem] items-center gap-6 border-b px-4 py-3 text-xs">
         <div className="grid gap-0.5">
           <span>{cycleDates(cycle)}</span>
           <span className="text-muted-foreground">{statusText(cycle)}</span>
         </div>
-        <ProgressBar counts={cycle} />
+        <div className="flex items-center gap-2">
+          <ProgressBar counts={cycle} />
+          {started ? (
+            <Button
+              aria-label={showChart ? "Hide burndown" : "Show burndown"}
+              aria-pressed={showChart}
+              onClick={() => setShowChart((value) => !value)}
+              size="icon-sm"
+              variant={showChart ? "secondary" : "ghost"}
+            >
+              <ChartLineIcon />
+            </Button>
+          ) : null}
+        </div>
       </div>
+      {started && showChart ? (
+        <div className="border-b p-4">
+          <CycleBurndown cycle={cycle} />
+        </div>
+      ) : null}
       <CycleIssues cycle={cycle} team={team} />
     </div>
   );
