@@ -1,11 +1,11 @@
 import { z } from "zod";
-
 import {
   assertLabelVisible,
   assertNotGuest,
   assertTeamVisible,
   canSeeTeam,
 } from "../access";
+import { audit } from "../audit";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createLabel,
@@ -54,6 +54,11 @@ export const labelsRouter = {
         assertTeamVisible(context.access, input.teamId);
       }
       const created = await createLabel(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "label.created",
+        target: { type: "label", id: created.id, name: created.name },
+      });
       context.publish(input.workspaceId, {
         entity: "label",
         action: "created",
@@ -86,6 +91,12 @@ export const labelsRouter = {
         input.labelId
       );
       const updated = await updateLabel(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "label.changed",
+        target: { type: "label", id: updated.id, name: updated.name },
+        data: { name: input.name, color: input.color },
+      });
       context.publish(input.workspaceId, {
         entity: "label",
         action: "updated",
@@ -117,6 +128,11 @@ export const labelsRouter = {
         id: deleted.id,
         actorId: context.session.user.id,
         teamId: deleted.teamId,
+      });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "label.deleted",
+        target: { type: "label", id: deleted.id, name: deleted.name },
       });
       return { id: deleted.id };
     }),

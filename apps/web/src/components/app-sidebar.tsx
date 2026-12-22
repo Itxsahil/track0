@@ -26,6 +26,7 @@ import {
   PenSquareIcon,
   PlugIcon,
   PlusIcon,
+  ScrollTextIcon,
   SearchIcon,
   SlidersHorizontalIcon,
   TagIcon,
@@ -197,10 +198,10 @@ function SavedViews() {
 
 export function AppSidebar() {
   const { workspace, teams, me, members } = useWorkspace();
+  const myRole = members.find((entry) => entry.id === me.id)?.role ?? "";
   // Guests see their teams' issues; projects and settings are for members.
-  const isGuest =
-    members.find((entry) => entry.id === me.id)?.role.startsWith("guest") ??
-    false;
+  const isGuest = myRole.startsWith("guest");
+  const isAdmin = myRole.startsWith("owner") || myRole.startsWith("admin");
   const unread = useQuery(
     orpc.notifications.unreadCount.queryOptions({
       input: { workspaceId: workspace.id },
@@ -345,6 +346,14 @@ export function AppSidebar() {
           >
             Webhooks
           </NavLink>
+          {isAdmin ? (
+            <NavLink
+              href={`${base}/settings/audit-log`}
+              icon={<ScrollTextIcon className="size-4" />}
+            >
+              Audit log
+            </NavLink>
+          ) : null}
         </nav>
       )}
 
