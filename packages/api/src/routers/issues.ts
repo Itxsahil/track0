@@ -28,6 +28,7 @@ import {
   removeRelation,
 } from "../services/relations";
 import { searchIssues } from "../services/search";
+import { compileTql, MAX_QUERY_LENGTH } from "../tql";
 
 const workspaceId = z.string().min(1);
 const issueId = z.uuid();
@@ -79,15 +80,28 @@ export const issuesRouter = {
         parentId: z.uuid().optional(),
         includeArchived: z.boolean().optional(),
         limit: z.int().min(1).max(1000).optional(),
+        /** TQL, such as `assignee:me label:bug -state:Done sort:priority`. */
+        query: z.string().max(MAX_QUERY_LENGTH).optional(),
       })
     )
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       if (input.teamId) {
         assertTeamVisible(context.access, input.teamId);
       }
+      const { query, ...filters } = input;
+      const compiled = query
+        ? await compileTql(query, {
+            db: context.db,
+            access: context.access,
+            userId: context.session.user.id,
+            workspaceId: input.workspaceId,
+            now: new Date(),
+          })
+        : undefined;
       return listIssues(context.db, {
-        ...input,
+        ...filters,
+        compiled,
         teamIds: visibleTeamIds(context.access),
       });
     }),

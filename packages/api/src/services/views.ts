@@ -2,12 +2,13 @@ import { ORPCError } from "@orpc/server";
 import type { Database } from "@track0/db";
 import { savedView, team } from "@track0/db/schema/tracker";
 import { and, asc, eq, or } from "drizzle-orm";
+import { MAX_QUERY_LENGTH } from "../tql";
 
 import { notFound } from "./errors";
 import type { Executor, WorkspaceRole } from "./workspaces";
 
 /** Filter names a view may keep; anything else in a query is dropped. */
-const VIEW_PARAMS = ["assignee", "priority", "label", "view"] as const;
+const VIEW_PARAMS = ["assignee", "priority", "label", "q", "view"] as const;
 const MAX_VALUE_LENGTH = 100;
 
 /** Keeps only known filters, in a fixed order, so equal views compare equal. */
@@ -16,7 +17,9 @@ export function normalizeViewQuery(query: string): string {
   const kept = new URLSearchParams();
   for (const name of VIEW_PARAMS) {
     const value = given.get(name);
-    if (value && value.length <= MAX_VALUE_LENGTH) {
+    // q is a TQL query, which can be longer than the other values.
+    const limit = name === "q" ? MAX_QUERY_LENGTH : MAX_VALUE_LENGTH;
+    if (value && value.length <= limit) {
       kept.set(name, value);
     }
   }

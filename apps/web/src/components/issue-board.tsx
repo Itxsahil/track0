@@ -234,9 +234,12 @@ function sortKeyBetween(previous?: Issue, next?: Issue) {
 export function IssueBoard({
   issues,
   states,
+  sorted = false,
 }: {
   issues: Issue[];
   states: WorkflowState[];
+  /** The query sorts them (sort:), so columns keep the server's order. */
+  sorted?: boolean;
 }) {
   const move = useMoveIssue();
   const [dragColumns, setDragColumns] = useState<Columns | null>(null);
@@ -249,7 +252,7 @@ export function IssueBoard({
   );
 
   const issueById = new Map(issues.map((issue) => [issue.id, issue]));
-  const grouped = groupByState(issues);
+  const grouped = groupByState(issues, sorted);
   const serverColumns: Columns = Object.fromEntries(
     states.map((state) => [
       state.id,

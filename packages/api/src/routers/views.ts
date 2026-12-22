@@ -11,7 +11,8 @@ import {
 
 const workspaceId = z.string().min(1);
 const name = z.string().trim().min(1).max(80);
-const query = z.string().max(1000);
+// Room for a URL-encoded TQL query (q) next to the other filters.
+const query = z.string().max(4000);
 
 export const viewsRouter = {
   list: protectedProcedure
