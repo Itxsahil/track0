@@ -16,6 +16,9 @@
   --sla-warn: #a15c00;
   --sla-bad: #c42b2c;
   --sla-good: #006c10;
+  /* Roadmap bars: the whole span, and the share that's done. */
+  --roadmap-bar: #338ced;
+  --roadmap-done: #0e3d7e;
 }
 
 .dark {
@@ -28,4 +31,6 @@
   --sla-warn: #f0b429;
   --sla-bad: #f0716f;
   --sla-good: #53c556;
+  --roadmap-bar: #1b64be;
+  --roadmap-done: #9dc8f7;
 }

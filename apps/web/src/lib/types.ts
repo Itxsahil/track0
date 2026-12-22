@@ -1,7 +1,7 @@
 import type { InferRouterOutputs } from "@orpc/server";
 import type { AppRouter } from "@track0/api/routers/index";
 
-type Outputs = InferRouterOutputs<AppRouter>;
+export type Outputs = InferRouterOutputs<AppRouter>;
 
 export type Issue = Outputs["issues"]["list"][number];
 export type IssueActivity = Outputs["issues"]["activity"][number];
