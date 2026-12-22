@@ -331,7 +331,7 @@ export function LabelChips({ labelIds }: { labelIds: string[] }) {
     <>
       {shown.map((label) => (
         <span
-          className="ring-border inline-flex h-5 items-center gap-1 px-1.5 text-[11px] ring-1"
+          className="ring-border inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium ring-1"
           key={label.id}
         >
           <LabelDot color={label.color} />

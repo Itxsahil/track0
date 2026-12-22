@@ -57,14 +57,14 @@ function IssueCard({
   return (
     <div
       className={cn(
-        "bg-card ring-foreground/10 hover:ring-foreground/20 relative grid gap-2 p-2.5 text-sm ring-1",
+        "bg-card ring-border hover:ring-foreground/20 relative grid gap-2 rounded-lg p-3 text-sm shadow-xs ring-1 transition-shadow hover:shadow-sm",
         overlay && "rotate-1 shadow-lg"
       )}
     >
-      <div className="text-muted-foreground font-mono text-[11px]">
+      <div className="text-muted-foreground text-xs font-medium tabular-nums">
         {issue.identifier}
       </div>
-      <IssueLink className="line-clamp-2 whitespace-normal" issue={issue} />
+      <IssueLink className="line-clamp-2 font-medium whitespace-normal" issue={issue} />
       <div className="relative z-10 flex flex-wrap items-center gap-1">
         <PriorityPicker
           onChange={(priority) =>
@@ -119,11 +119,11 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
   const { setNodeRef, isOver } = useDroppable({ id: state.id });
   const { open } = useCreateIssue();
   return (
-    <section className="flex w-72 shrink-0 flex-col">
-      <header className="flex h-9 items-center gap-2 px-1 text-xs">
+    <section className="bg-muted/50 ring-border/60 flex w-72 shrink-0 flex-col rounded-xl ring-1">
+      <header className="flex h-10 items-center gap-2 px-3 text-[13px]">
         <StateIcon category={state.category} color={state.color} />
         <span className="font-medium">{state.name}</span>
-        <span className="text-muted-foreground">{issues.length}</span>
+        <span className="text-muted-foreground tabular-nums">{issues.length}</span>
         <Button
           aria-label={`New issue in ${state.name}`}
           className="ml-auto"
@@ -140,7 +140,7 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
       >
         <div
           className={cn(
-            "bg-muted/40 flex min-h-24 flex-1 flex-col gap-2 p-1.5",
+            "flex min-h-24 flex-1 flex-col gap-2 rounded-b-xl p-2 pt-0 transition-colors",
             isOver && "bg-muted"
           )}
           ref={setNodeRef}
@@ -340,7 +340,7 @@ export function IssueBoard({
       onDragStart={onDragStart}
       sensors={sensors}
     >
-      <div className="flex h-full gap-3 overflow-x-auto p-3">
+      <div className="flex h-full gap-3 overflow-x-auto p-4 md:p-6">
         {states.map((state) => (
           <Column
             issues={(columns[state.id] ?? []).flatMap((id) => {
