@@ -1,0 +1,965 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3c0e6680-51d9-44e4-9a60-1a393897dbb0",
+  "prevIds": ["170f2a21-5fa7-4d28-910a-3d7871c58eb3"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "automation_trigger"],
+      "writes": [
+        "s|enum|public.automation_trigger",
+        "n|enum|public.automation_trigger",
+        "e|enum|public.automation_trigger",
+        "n|type|public.automation_trigger"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "automation"],
+      "writes": [
+        "s|tbl|public.automation",
+        "n|tbl|public.automation",
+        "e|tbl|public.automation",
+        "n|rel|public.automation",
+        "n|type|public.automation",
+        "n|rel|public.automation_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.automation_trigger"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "automation_run"],
+      "writes": [
+        "s|tbl|public.automation_run",
+        "n|tbl|public.automation_run",
+        "e|tbl|public.automation_run",
+        "n|rel|public.automation_run",
+        "n|type|public.automation_run",
+        "n|rel|public.automation_run_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "comment", "automation_id"],
+      "writes": [
+        "s|col|public.comment.automation_id",
+        "n|col|public.comment.automation_id",
+        "e|col|public.comment.automation_id"
+      ],
+      "reads": ["n|tbl|public.comment", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issue_event",
+        "automation_checked_at"
+      ],
+      "writes": [
+        "s|col|public.issue_event.automation_checked_at",
+        "n|col|public.issue_event.automation_checked_at",
+        "e|col|public.issue_event.automation_checked_at"
+      ],
+      "reads": ["n|tbl|public.issue_event", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "automation",
+        "automation_workspace_idx"
+      ],
+      "writes": [
+        "s|idx|public.automation_workspace_idx",
+        "n|idx|public.automation_workspace_idx",
+        "e|idx|public.automation_workspace_idx",
+        "n|rel|public.automation_workspace_idx"
+      ],
+      "reads": [
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|col|public.automation.workspace_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "automation_run",
+        "automation_run_rule_idx"
+      ],
+      "writes": [
+        "s|idx|public.automation_run_rule_idx",
+        "n|idx|public.automation_run_rule_idx",
+        "e|idx|public.automation_run_rule_idx",
+        "n|rel|public.automation_run_rule_idx"
+      ],
+      "reads": [
+        "n|tbl|public.automation_run",
+        "n|sch|public",
+        "n|col|public.automation_run.automation_id",
+        "n|col|public.automation_run.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "automation_run",
+        "automation_run_issue_idx"
+      ],
+      "writes": [
+        "s|idx|public.automation_run_issue_idx",
+        "n|idx|public.automation_run_issue_idx",
+        "e|idx|public.automation_run_issue_idx",
+        "n|rel|public.automation_run_issue_idx"
+      ],
+      "reads": [
+        "n|tbl|public.automation_run",
+        "n|sch|public",
+        "n|col|public.automation_run.automation_id",
+        "n|col|public.automation_run.issue_id",
+        "n|col|public.automation_run.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_event",
+        "issue_event_automation_pending_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_event_automation_pending_idx",
+        "n|idx|public.issue_event_automation_pending_idx",
+        "e|idx|public.issue_event_automation_pending_idx",
+        "n|rel|public.issue_event_automation_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_event",
+        "n|sch|public",
+        "n|col|public.issue_event.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation"],
+      "writes": [
+        "s|fk|public.automation.automation_workspace_id_organization_id_fkey",
+        "n|fk|public.automation.automation_workspace_id_organization_id_fkey",
+        "e|fk|public.automation.automation_workspace_id_organization_id_fkey",
+        "n|con|public.automation.automation_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.automation.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation"],
+      "writes": [
+        "s|fk|public.automation.automation_team_id_team_id_fkey",
+        "n|fk|public.automation.automation_team_id_team_id_fkey",
+        "e|fk|public.automation.automation_team_id_team_id_fkey",
+        "n|con|public.automation.automation_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.automation.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation"],
+      "writes": [
+        "s|fk|public.automation.automation_created_by_id_user_id_fkey",
+        "n|fk|public.automation.automation_created_by_id_user_id_fkey",
+        "e|fk|public.automation.automation_created_by_id_user_id_fkey",
+        "n|con|public.automation.automation_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.automation.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation_run"],
+      "writes": [
+        "s|fk|public.automation_run.automation_run_workspace_id_organization_id_fkey",
+        "n|fk|public.automation_run.automation_run_workspace_id_organization_id_fkey",
+        "e|fk|public.automation_run.automation_run_workspace_id_organization_id_fkey",
+        "n|con|public.automation_run.automation_run_workspace_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation_run",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.automation_run.workspace_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation_run"],
+      "writes": [
+        "s|fk|public.automation_run.automation_run_automation_id_automation_id_fkey",
+        "n|fk|public.automation_run.automation_run_automation_id_automation_id_fkey",
+        "e|fk|public.automation_run.automation_run_automation_id_automation_id_fkey",
+        "n|con|public.automation_run.automation_run_automation_id_automation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation_run",
+        "n|sch|public",
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|col|public.automation_run.automation_id",
+        "n|col|public.automation.id",
+        "e|uniqueness|public.automation.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "automation_run"],
+      "writes": [
+        "s|fk|public.automation_run.automation_run_issue_id_issue_id_fkey",
+        "n|fk|public.automation_run.automation_run_issue_id_issue_id_fkey",
+        "e|fk|public.automation_run.automation_run_issue_id_issue_id_fkey",
+        "n|con|public.automation_run.automation_run_issue_id_issue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.automation_run",
+        "n|sch|public",
+        "n|tbl|public.issue",
+        "n|sch|public",
+        "n|col|public.automation_run.issue_id",
+        "n|col|public.issue.id",
+        "e|uniqueness|public.issue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "comment"],
+      "writes": [
+        "s|fk|public.comment.comment_automation_id_automation_id_fkey",
+        "n|fk|public.comment.comment_automation_id_automation_id_fkey",
+        "e|fk|public.comment.comment_automation_id_automation_id_fkey",
+        "n|con|public.comment.comment_automation_id_automation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|tbl|public.automation",
+        "n|sch|public",
+        "n|col|public.comment.automation_id",
+        "n|col|public.automation.id",
+        "e|uniqueness|public.automation.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "automation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "automation_run",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "automation_trigger",
+        "values": [
+          "issue_created",
+          "status_changed",
+          "priority_changed",
+          "label_added",
+          "assignee_changed",
+          "commented",
+          "stale"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "team_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "trigger",
+        "type": "automation_trigger",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "trigger_config",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "condition",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "actions",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "run_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "last_run_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "workspace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "ok",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comment",
+        "name": "automation_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "automation_checked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_workspace_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_rule_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "automation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_issue_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "automation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_event",
+        "name": "issue_event_automation_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"automation_checked_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_team_id_team_id_fkey",
+        "nameExplicit": false,
+        "columns": ["team_id"],
+        "schemaTo": "public",
+        "tableTo": "team",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_workspace_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_automation_id_automation_id_fkey",
+        "nameExplicit": false,
+        "columns": ["automation_id"],
+        "schemaTo": "public",
+        "tableTo": "automation",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_issue_id_issue_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issue",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comment",
+        "name": "comment_automation_id_automation_id_fkey",
+        "nameExplicit": false,
+        "columns": ["automation_id"],
+        "schemaTo": "public",
+        "tableTo": "automation",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_run",
+        "name": "automation_run_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation",
+        "name": "automation_name_length",
+        "value": "length(\"name\") BETWEEN 1 AND 100",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
