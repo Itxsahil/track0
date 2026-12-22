@@ -702,6 +702,80 @@ export const importedIssue = pgTable(
   ]
 );
 
+export const customFieldType = pgEnum("custom_field_type", [
+  "text",
+  "number",
+  "select",
+  "date",
+  "checkbox",
+  "url",
+]);
+
+/** One choice of a select field. */
+export interface CustomFieldOption {
+  color: string;
+  id: string;
+  name: string;
+}
+
+/**
+ * A field admins add to issues, such as "Severity" or "Customer". With no
+ * team it applies to every team's issues.
+ */
+export const customField = pgTable(
+  "custom_field",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: customFieldType("type").notNull(),
+    /** The choices of a select field; empty for other types. */
+    options: jsonb("options")
+      .$type<CustomFieldOption[]>()
+      .default(sql`'[]'::jsonb`)
+      .notNull(),
+    position: integer("position").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("custom_field_scope_name_unique")
+      .on(table.workspaceId, table.teamId, table.name)
+      .nullsNotDistinct(),
+    index("custom_field_workspace_idx").on(table.workspaceId),
+  ]
+);
+
+/**
+ * An issue's value for a custom field: a string (text, URL, date as
+ * YYYY-MM-DD, or a select option's id), a number or a boolean.
+ */
+export const issueFieldValue = pgTable(
+  "issue_field_value",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    fieldId: uuid("field_id")
+      .notNull()
+      .references(() => customField.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    value: jsonb("value").$type<string | number | boolean>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issueId, table.fieldId] }),
+    index("issue_field_value_field_idx").on(table.fieldId),
+  ]
+);
+
 /**
  * A URL that receives a signed POST for each issue and comment event in a
  * workspace. The secret signs deliveries, so it's kept readable.

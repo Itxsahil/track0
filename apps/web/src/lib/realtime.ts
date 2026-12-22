@@ -45,6 +45,8 @@ export function useRealtime(workspaceId: string) {
           // Cycle and project progress count issues, so they change too.
           queryClient.invalidateQueries({ queryKey: orpc.cycles.key() });
           queryClient.invalidateQueries({ queryKey: orpc.projects.key() });
+          // Custom field values are their own query.
+          queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
           break;
         case "comment":
           queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
@@ -64,6 +66,9 @@ export function useRealtime(workspaceId: string) {
           break;
         case "view":
           queryClient.invalidateQueries({ queryKey: orpc.views.key() });
+          break;
+        case "field":
+          queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
           break;
         case "member":
           queryClient.invalidateQueries({ queryKey: orpc.workspaces.key() });

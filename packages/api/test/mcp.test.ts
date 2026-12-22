@@ -115,6 +115,7 @@ describe("MCP server", () => {
       "list_notifications",
       "mark_notifications_read",
       "search_issues",
+      "set_field",
       "update_issue",
       "whoami",
     ]);
@@ -187,6 +188,59 @@ describe("MCP server", () => {
     expect(found.data).toEqual([
       expect.objectContaining({ identifier: "ENG-1" }),
     ]);
+    await client.close();
+  });
+
+  test("reads and sets custom fields by name", async () => {
+    const { owner, workspace, secret } = await setup();
+    await call(
+      appRouter.fields.create,
+      {
+        workspaceId: workspace.id,
+        name: "Severity",
+        type: "select",
+        options: [
+          { name: "Low", color: "#22c55e" },
+          { name: "High", color: "#ef4444" },
+        ],
+      },
+      { context: contextFor(owner) }
+    );
+    const client = await connect(secret);
+    await tool(client, "create_issue", { team: "ENG", title: "Outage" });
+
+    const before = await tool(client, "get_issue", { identifier: "ENG-1" });
+    expect(before.data).toEqual(
+      expect.objectContaining({ fields: { Severity: null } })
+    );
+    const set = await tool(client, "set_field", {
+      identifier: "ENG-1",
+      field: "severity",
+      value: "high",
+    });
+    expect(set.data).toEqual({
+      identifier: "ENG-1",
+      field: "Severity",
+      value: "High",
+    });
+    const after = await tool(client, "get_issue", { identifier: "ENG-1" });
+    expect(after.data).toEqual(
+      expect.objectContaining({ fields: { Severity: "High" } })
+    );
+
+    const unknown = await tool(client, "set_field", {
+      identifier: "ENG-1",
+      field: "Points",
+      value: 3,
+    });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.text).toContain("Fields: Severity");
+    const badOption = await tool(client, "set_field", {
+      identifier: "ENG-1",
+      field: "Severity",
+      value: "Critical",
+    });
+    expect(badOption.text).toContain("Options: Low, High");
     await client.close();
   });
 

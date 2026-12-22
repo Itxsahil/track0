@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Context } from "./context";
 import { publicApiContext } from "./public-api";
 import { appRouter } from "./routers/index";
+import { displayFieldValue } from "./services/custom-fields";
 
 /** Where the MCP server listens on the API server. */
 export const MCP_PATH = "/mcp";
@@ -283,7 +284,7 @@ function registerTools(server: McpServer, context: KeyContext) {
     },
     async (input) => {
       const found = await resolve.issue(input.identifier);
-      const [comments, relations, labels] = await Promise.all([
+      const [comments, relations, labels, fields, values] = await Promise.all([
         call(
           appRouter.comments.list,
           { workspaceId, issueId: found.id },
@@ -295,7 +296,20 @@ function registerTools(server: McpServer, context: KeyContext) {
           options
         ),
         call(appRouter.labels.list, { workspaceId }, options),
+        call(
+          appRouter.fields.list,
+          { workspaceId, teamId: found.teamId },
+          options
+        ),
+        call(
+          appRouter.fields.values,
+          { workspaceId, issueId: found.id },
+          options
+        ),
       ]);
+      const fieldValues = new Map(
+        values.map((row) => [row.fieldId, row.value])
+      );
       return json({
         ...(await summarize(resolve, found)),
         description: found.description,
@@ -304,6 +318,13 @@ function registerTools(server: McpServer, context: KeyContext) {
           .map((label) => label.name),
         creator: await resolve.personName(found.creatorId),
         dueDate: found.dueDate,
+        // Every field that applies, with null where it's not set.
+        fields: Object.fromEntries(
+          fields.map((field) => [
+            field.name,
+            displayFieldValue(field, fieldValues.get(field.id) ?? null),
+          ])
+        ),
         createdAt: found.createdAt,
         relations: relations.map((relation) => ({
           kind: relation.kind,
@@ -403,6 +424,54 @@ function registerTools(server: McpServer, context: KeyContext) {
         options
       );
       return json(await summarize(resolve, updated));
+    }
+  );
+
+  server.registerTool(
+    "set_field",
+    {
+      title: "Set a custom field",
+      description:
+        "Sets one of an issue's custom fields by name, or clears it with null. Select fields take an option's name; get_issue lists the fields.",
+      inputSchema: {
+        identifier: z.string().describe("Such as ENG-12"),
+        field: z.string().describe("The field's name, such as Severity"),
+        value: z
+          .union([z.string(), z.number(), z.boolean()])
+          .nullable()
+          .describe("Text, a number, true/false, YYYY-MM-DD, or an option"),
+      },
+    },
+    async (input) => {
+      const found = await resolve.issue(input.identifier);
+      const fields = await call(
+        appRouter.fields.list,
+        { workspaceId, teamId: found.teamId },
+        options
+      );
+      const field = fields.find(
+        (entry) => entry.name.toLowerCase() === input.field.trim().toLowerCase()
+      );
+      if (!field) {
+        throw new Error(
+          `No field "${input.field}" on ${found.identifier}. Fields: ${fields.map((entry) => entry.name).join(", ") || "none"}`
+        );
+      }
+      const result = await call(
+        appRouter.fields.setValue,
+        {
+          workspaceId,
+          issueId: found.id,
+          fieldId: field.id,
+          value: input.value,
+        },
+        options
+      );
+      return json({
+        identifier: found.identifier,
+        field: field.name,
+        value: displayFieldValue(field, result.value),
+      });
     }
   );
 
