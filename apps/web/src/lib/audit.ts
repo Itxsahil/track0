@@ -25,6 +25,7 @@ export const AUDIT_AREAS = [
   ["webhook", "Webhooks"],
   ["integration", "Integrations"],
   ["import", "Imports"],
+  ["sso", "SSO"],
 ] as const;
 
 export type AuditArea = (typeof AUDIT_AREAS)[number][0];
@@ -42,7 +43,7 @@ const SENTENCES: Record<string, Describe> = {
   "member.invitation_canceled": (target) =>
     `canceled the invitation for ${target}`,
   "member.joined": (_target, data) =>
-    `joined as ${text(data.role) || "member"}`,
+    `joined as ${text(data.role) || "member"}${data.via === "sso" ? " through SSO" : ""}`,
   "member.role_changed": (target, data) =>
     data.from
       ? `changed the role of ${target} from ${text(data.from)} to ${text(data.to)}`
@@ -93,6 +94,13 @@ const SENTENCES: Record<string, Describe> = {
   "integration.github_connected": (target) =>
     `connected GitHub (${target || "an account"})`,
   "integration.github_disconnected": () => "disconnected GitHub",
+  "sso.provider_added": (target, data) =>
+    `added ${data.type === "oidc" ? "an OpenID Connect" : "a SAML"} SSO connection for ${target}`,
+  "sso.provider_changed": (target) =>
+    `changed the SSO connection for ${target}`,
+  "sso.provider_removed": (target) =>
+    `removed the SSO connection for ${target}`,
+  "sso.domain_verified": (target) => `verified ${target} for SSO`,
   "import.started": (target, data) =>
     `started importing ${target} from ${SOURCES[text(data.source)] ?? text(data.source)} into ${text(data.team)}`,
 };

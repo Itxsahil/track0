@@ -12,6 +12,7 @@
   "dependencies": {
     "@better-auth/core": "1.7.30",
     "@better-auth/drizzle-adapter": "1.7.30",
+    "@better-auth/sso": "1.7.30",
     "@track0/db": "workspace:*",
     "@track0/email": "workspace:*",
     "better-auth": "catalog:",

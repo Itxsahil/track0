@@ -11,9 +11,11 @@ import Loader from "./loader";
 
 export default function SignInForm({
   onSwitchToSignUp,
+  onSwitchToSso,
   onSignedIn,
 }: {
   onSwitchToSignUp: () => void;
+  onSwitchToSso: () => void;
   /** Where to go once signed in. */
   onSignedIn: () => void;
 }) {
@@ -131,6 +133,10 @@ export default function SignInForm({
           )}
         </form.Subscribe>
       </form>
+
+      <Button className="mt-2 w-full" onClick={onSwitchToSso} variant="outline">
+        Sign in with SSO
+      </Button>
 
       <div className="mt-4 text-center">
         <Button
