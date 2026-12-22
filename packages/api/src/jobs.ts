@@ -40,7 +40,8 @@ function publishNotifications(
   publish: Publish,
   results: ProcessedNotifications[]
 ) {
-  // Tabs refetch their own inbox, so one event per workspace is enough.
+  // Tabs refetch their own inbox, so one event per workspace is enough;
+  // only the people with new notifications get it.
   for (const result of results) {
     const [first] = result.notificationIds;
     if (first) {
@@ -49,6 +50,7 @@ function publishNotifications(
         action: "created",
         id: first,
         actorId: null,
+        recipientIds: result.userIds,
       });
     }
   }

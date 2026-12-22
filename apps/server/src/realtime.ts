@@ -1,16 +1,34 @@
+import type { TeamAccess } from "@track0/api/access";
+import { loadTeamAccess } from "@track0/api/access";
 import type { Publish, RealtimeEvent } from "@track0/api/realtime";
-import { isMember } from "@track0/api/services/workspaces";
+import {
+  canReceive,
+  resolveAudience,
+  wireEvent,
+} from "@track0/api/realtime-audience";
+import { getMemberRole, isMember } from "@track0/api/services/workspaces";
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 
 import { ENV } from "./env.server";
 import { auth, db } from "./services";
 
 export interface SocketData {
+  /** What this person can see, cached for ACCESS_TTL_MS. */
+  access?: { loadedAt: number; value: TeamAccess };
   userId: string;
   workspaceId: string;
 }
 
 type Socket = ServerWebSocket<SocketData>;
+
+/**
+ * How long a socket trusts its cached team access. Team and member
+ * changes clear it at once; this bounds anything else, such as a role
+ * changed through Better Auth.
+ */
+const ACCESS_TTL_MS = 30_000;
+/** Closes a socket whose person left the workspace. */
+const CLOSE_REMOVED = 4403;
 
 /**
  * Open sockets by workspace. This lives in one process, which is enough
@@ -19,15 +37,54 @@ type Socket = ServerWebSocket<SocketData>;
  */
 const socketsByWorkspace = new Map<string, Set<Socket>>();
 
-export const publish: Publish = (workspaceId, event: RealtimeEvent) => {
+/** This socket's team access, reloaded when stale; null once removed. */
+async function accessOf(socket: Socket): Promise<TeamAccess | null> {
+  const cached = socket.data.access;
+  if (cached && Date.now() - cached.loadedAt < ACCESS_TTL_MS) {
+    return cached.value;
+  }
+  const { workspaceId, userId } = socket.data;
+  const role = await getMemberRole(db, workspaceId, userId);
+  if (!role) {
+    socket.close(CLOSE_REMOVED, "No longer a member of this workspace");
+    return null;
+  }
+  const value = await loadTeamAccess(db, workspaceId, userId, role);
+  socket.data.access = { loadedAt: Date.now(), value };
+  return value;
+}
+
+async function deliver(workspaceId: string, event: RealtimeEvent) {
   const sockets = socketsByWorkspace.get(workspaceId);
-  if (!sockets) {
+  if (!sockets || sockets.size === 0) {
     return;
   }
-  const message = JSON.stringify(event);
-  for (const socket of sockets) {
-    socket.send(message);
+  // A team or member change can change who sees what: reload access.
+  if (event.entity === "team" || event.entity === "member") {
+    for (const socket of sockets) {
+      socket.data.access = undefined;
+    }
   }
+  const audience = await resolveAudience(db, workspaceId, event);
+  const message = wireEvent(event);
+  await Promise.all(
+    [...sockets].map(async (socket) => {
+      const access = await accessOf(socket);
+      if (access && canReceive(audience, socket.data.userId, access)) {
+        socket.send(message);
+      }
+    })
+  );
+}
+
+/**
+ * Sends an event to the open tabs that may see it: a team's issues only
+ * to people who can see that team, an inbox only to its person.
+ */
+export const publish: Publish = (workspaceId, event) => {
+  deliver(workspaceId, event).catch((error: unknown) => {
+    console.error("[realtime] could not deliver an event", error);
+  });
 };
 
 export const websocket: WebSocketHandler<SocketData> = {

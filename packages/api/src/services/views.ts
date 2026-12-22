@@ -175,5 +175,10 @@ export async function deleteView(
 ) {
   const current = await findEditableView(db, input);
   await db.delete(savedView).where(eq(savedView.id, current.id));
-  return { id: current.id };
+  return {
+    id: current.id,
+    teamId: current.teamId,
+    shared: current.shared,
+    ownerId: current.ownerId,
+  };
 }
