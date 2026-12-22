@@ -166,7 +166,7 @@ const KEYS = [
 
 function QueryHelp({ onPick }: { onPick: (query: string) => void }) {
   return (
-    <div className="bg-popover text-popover-foreground ring-border absolute top-full right-0 z-20 mt-1 grid w-[30rem] gap-3 p-3 text-xs shadow-md ring-1">
+    <div className="bg-popover text-popover-foreground ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[30rem] gap-3 rounded-lg p-3 text-xs shadow-md ring-1">
       <p className="text-muted-foreground">
         Filters next to each other must all match. Use <code>OR</code>,{" "}
         <code>-</code> or <code>NOT</code> to exclude, parentheses to group, and
@@ -175,7 +175,7 @@ function QueryHelp({ onPick }: { onPick: (query: string) => void }) {
       <div className="grid gap-1">
         {EXAMPLES.map(([query, meaning]) => (
           <button
-            className="hover:bg-muted grid grid-cols-[1fr_auto] gap-3 px-1.5 py-1 text-left"
+            className="hover:bg-muted grid grid-cols-[1fr_auto] gap-3 rounded-md px-1.5 py-1 text-left"
             key={query}
             onClick={() => onPick(query)}
             type="button"
@@ -326,7 +326,7 @@ function QueryInput() {
         aria-autocomplete="list"
         aria-invalid={error ? true : undefined}
         aria-label="Filter with a query"
-        className="h-7 w-60 pr-7 pl-7 font-mono text-xs transition-[width] focus:w-[26rem]"
+        className="h-8 w-60 pr-7 pl-7 font-mono text-xs transition-[width] focus:w-[26rem]"
         onBlur={() => setFocused(false)}
         onChange={(event) =>
           edit(
@@ -356,12 +356,12 @@ function QueryInput() {
       {suggestions ? (
         <section
           aria-label="Suggestions"
-          className="bg-popover ring-border absolute top-full right-0 z-20 mt-1 grid w-[26rem] py-1 text-xs shadow-md ring-1"
+          className="bg-popover ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[26rem] rounded-lg p-1 text-xs shadow-md ring-1"
         >
           {suggestions.items.map((item, index) => (
             <button
               className={cn(
-                "flex items-center justify-between gap-3 px-2.5 py-1 text-left",
+                "flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left",
                 index === highlighted ? "bg-muted" : "hover:bg-muted/60"
               )}
               key={`${item.label}-${item.detail ?? ""}`}
@@ -388,7 +388,7 @@ function QueryInput() {
       ) : null}
       {error ? (
         <p
-          className="bg-popover text-destructive ring-destructive/40 absolute top-full right-0 z-20 mt-1 w-[26rem] p-2 text-xs shadow-md ring-1"
+          className="bg-popover text-destructive ring-destructive/40 absolute top-full right-0 z-20 mt-1.5 w-[26rem] rounded-lg p-2 text-xs shadow-md ring-1"
           role="alert"
         >
           {error}

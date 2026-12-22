@@ -29,9 +29,11 @@ import {
 } from "@/components/issue-pickers";
 import { IssuePullRequests } from "@/components/issue-pull-requests";
 import { IssueRelations } from "@/components/issue-relations";
+import { AccountMenu } from "@/components/account-menu";
 import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
+import { ModeToggle } from "@/components/mode-toggle";
 import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
 import { SlaBadge } from "@/components/sla-badge";
 import { useTeamCycles } from "@/lib/cycles";
@@ -60,7 +62,7 @@ function EditableTitle({ issue }: { issue: Issue }) {
   return (
     <input
       aria-label="Title"
-      className="w-full bg-transparent text-xl font-semibold outline-none"
+      className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none"
       onBlur={save}
       onChange={(event) => setTitle(event.target.value)}
       onKeyDown={(event) => {
@@ -129,7 +131,7 @@ function Description({ issue }: { issue: Issue }) {
   return (
     <button
       aria-label="Edit description"
-      className="hover:bg-muted/40 -mx-2 block w-[calc(100%+1rem)] px-2 py-1 text-left"
+      className="hover:bg-muted/50 -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left transition-colors"
       onClick={() => {
         setDraft(issue.description ?? "");
         setEditing(true);
@@ -175,7 +177,7 @@ function SubIssues({ issue }: { issue: Issue }) {
         </Button>
       </div>
       {rows.length > 0 && (
-        <div className="-mx-4 border-t">
+        <div className="-mx-4 border-t md:-mx-6">
           {rows.map((child) => (
             <IssueRow issue={child} key={child.id} />
           ))}
@@ -230,7 +232,7 @@ function Property({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[5rem_1fr] items-center gap-2 text-xs">
+    <div className="grid min-h-8 grid-cols-[6rem_1fr] items-center gap-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
@@ -317,7 +319,7 @@ function Properties({ issue }: { issue: Issue }) {
   const setLabels = useSetIssueLabels();
   const archive = useArchiveIssue();
   return (
-    <aside className="grid content-start gap-3 border-l p-4">
+    <aside className="bg-muted/30 grid content-start gap-2 border-l p-4 md:p-5">
       <Property label="Status">
         <StatePicker
           category={issue.stateCategory}
@@ -436,37 +438,45 @@ export default function IssuePage() {
   const team = teams.find((entry) => entry.id === data.teamId);
 
   return (
-    <div className="grid min-h-full grid-cols-[1fr_17rem]">
-      <div className="min-w-0">
-        <header className="bg-background sticky top-0 z-10 flex h-11 items-center gap-1 border-b px-4 text-xs">
-          {team ? (
-            <Link
-              className="text-muted-foreground hover:text-foreground"
-              href={{ pathname: `/${workspace.slug}/team/${team.key}` }}
-            >
-              {team.name}
-            </Link>
-          ) : null}
-          <span className="text-muted-foreground">›</span>
-          <span className="font-mono">{data.identifier}</span>
-          {data.archivedAt ? (
-            <span className="bg-muted ml-2 px-1.5 py-0.5">Archived</span>
-          ) : null}
-        </header>
-        <div className="mx-auto grid max-w-3xl gap-6 px-4 py-6">
-          <div className="grid gap-2">
-            <ParentLink issue={data} />
-            {/* key: start fresh when another tab changes the title. */}
-            <EditableTitle issue={data} key={data.title} />
-            <Description issue={data} key={data.description ?? ""} />
-          </div>
-          <SubIssues issue={data} />
-          <IssueRelations issue={data} />
-          <IssuePullRequests issue={data} />
-          <IssueActivityFeed issue={data} />
+    <div className="flex min-h-full flex-col">
+      <header className="bg-background sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1.5 border-b px-4 text-sm md:px-6">
+        {team ? (
+          <Link
+            className="text-muted-foreground hover:text-foreground"
+            href={{ pathname: `/${workspace.slug}/team/${team.key}` }}
+          >
+            {team.name}
+          </Link>
+        ) : null}
+        <span className="text-muted-foreground">›</span>
+        <span className="font-medium tabular-nums">{data.identifier}</span>
+        {data.archivedAt ? (
+          <span className="bg-muted ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
+            Archived
+          </span>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <ModeToggle />
+          <AccountMenu />
         </div>
+      </header>
+      <div className="grid flex-1 grid-cols-[1fr_18rem]">
+        <div className="min-w-0">
+          <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
+            <div className="grid gap-2">
+              <ParentLink issue={data} />
+              {/* key: start fresh when another tab changes the title. */}
+              <EditableTitle issue={data} key={data.title} />
+              <Description issue={data} key={data.description ?? ""} />
+            </div>
+            <SubIssues issue={data} />
+            <IssueRelations issue={data} />
+            <IssuePullRequests issue={data} />
+            <IssueActivityFeed issue={data} />
+          </div>
+        </div>
+        <Properties issue={data} />
       </div>
-      <Properties issue={data} />
     </div>
   );
 }

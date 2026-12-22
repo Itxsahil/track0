@@ -28,21 +28,25 @@ export function TeamTabs({ team, active }: { team: Team; active: TeamTab }) {
   );
   return (
     <span className="flex items-center gap-3">
-      <span>{team.name}</span>
-      <nav aria-label={`${team.name} pages`} className="flex gap-1">
+      <span className="font-medium">{team.name}</span>
+      <nav
+        aria-label={`${team.name} pages`}
+        className="bg-muted flex gap-0.5 rounded-lg p-0.5"
+      >
         {tabs.map((tab) => (
           <Link
             aria-current={tab.key === active ? "page" : undefined}
             className={cn(
-              "text-muted-foreground hover:text-foreground px-1.5 py-0.5 text-xs font-normal",
-              tab.key === active && "bg-muted text-foreground"
+              "text-muted-foreground hover:text-foreground inline-flex h-6 items-center rounded-md px-2.5 text-xs font-medium transition-colors",
+              tab.key === active &&
+                "bg-background text-foreground ring-border/60 shadow-xs ring-1"
             )}
             href={{ pathname: `${base}${tab.path}` }}
             key={tab.key}
           >
             {tab.label}
             {tab.key === "triage" && waiting > 0 ? (
-              <span className="bg-foreground text-background ml-1 inline-flex min-w-4 justify-center rounded-full px-1 text-[10px] tabular-nums">
+              <span className="bg-brand ml-1.5 inline-flex min-w-4 justify-center rounded-full px-1 text-[10px] text-white tabular-nums">
                 {waiting}
               </span>
             ) : null}
