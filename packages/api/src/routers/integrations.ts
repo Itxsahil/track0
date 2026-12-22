@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertNotGuest } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   disconnectGitHub,
@@ -16,6 +17,7 @@ export const integrationsRouter = {
     .input(z.object({ workspaceId }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
       const settings = context.github;
       const configured = settings ? isGitHubConfigured(settings) : false;
       return {

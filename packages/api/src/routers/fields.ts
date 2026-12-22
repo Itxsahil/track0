@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { assertIssueVisible, assertTeamVisible, canSeeTeam } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
@@ -48,7 +48,15 @@ export const fieldsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid().optional() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => listFields(context.db, input)),
+    .handler(async ({ context, input }) => {
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
+      const fields = await listFields(context.db, input);
+      return fields.filter(
+        (field) => !field.teamId || canSeeTeam(context.access, field.teamId)
+      );
+    }),
 
   create: protectedProcedure
     .input(
@@ -102,7 +110,15 @@ export const fieldsRouter = {
   values: protectedProcedure
     .input(z.object({ workspaceId, issueId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => listIssueFieldValues(context.db, input)),
+    .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
+      return listIssueFieldValues(context.db, input);
+    }),
 
   /**
    * Sets an issue's value, or clears it with null. Select fields take an
@@ -112,6 +128,12 @@ export const fieldsRouter = {
     .input(z.object({ workspaceId, issueId: z.uuid(), fieldId, value }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
       const result = await setIssueFieldValue(context.db, {
         ...input,
         actorId: context.session.user.id,

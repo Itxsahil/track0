@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@track0/db";
-import { team, workflowState } from "@track0/db/schema/tracker";
+import { team, teamMember, workflowState } from "@track0/db/schema/tracker";
 import { and, asc, eq } from "drizzle-orm";
 
 import { isUniqueViolation } from "./errors";
@@ -23,8 +23,11 @@ export const DEFAULT_STATES: readonly {
 ];
 
 export interface CreateTeamInput {
+  /** Joins the team, so whoever makes a private team can still see it. */
+  creatorId?: string;
   key: string;
   name: string;
+  private?: boolean;
   workspaceId: string;
 }
 
@@ -37,10 +40,18 @@ export function createTeam(db: Database, input: CreateTeamInput) {
           workspaceId: input.workspaceId,
           key: input.key,
           name: input.name,
+          private: input.private ?? false,
         })
         .returning();
       if (!created) {
         throw new Error("Team insert returned no row");
+      }
+      if (input.creatorId) {
+        await tx.insert(teamMember).values({
+          teamId: created.id,
+          userId: input.creatorId,
+          workspaceId: input.workspaceId,
+        });
       }
       const states = await tx
         .insert(workflowState)

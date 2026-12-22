@@ -53,6 +53,17 @@ Email and password sign-in always works, so a self-hosted instance needs no outs
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
+### Roles and team access
+
+| Role   | Sees                                                   | Can change                                                                                          |
+| ------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Owner  | Every team                                             | Everything                                                                                          |
+| Admin  | Every team                                             | Everything except deleting the workspace, including who is on which team                            |
+| Member | Public teams, and private teams they belong to         | Issues, comments, labels, cycles, projects and views in those teams                                 |
+| Guest  | Only teams they're added to, on the team's Members tab | Issues and comments in those teams. No projects, views, settings, API keys or other people's emails |
+
+A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent).
+
 ### Email
 
 track0 sends invitation emails and notification digests through any SMTP server: your own, or a provider's SMTP relay. Set these in `apps/server/.env`:
