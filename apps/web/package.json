@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "build": "tsc -b ../../packages/api && next build",
-    "check-types": "tsc -b ../../packages/api && tsc --noEmit",
+    "check-types": "tsc -b ../../packages/api && tsc --noEmit && tsc -p test",
     "dev": "next dev --port 3001",
     "env:generate": "varlock codegen",
-    "start": "next start"
+    "start": "next start",
+    "test": "bun test test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

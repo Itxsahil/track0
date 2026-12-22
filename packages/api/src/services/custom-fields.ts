@@ -342,9 +342,9 @@ export async function deleteField(
   db: Database,
   input: { fieldId: string; workspaceId: string }
 ) {
-  await findField(db, input.workspaceId, input.fieldId);
+  const current = await findField(db, input.workspaceId, input.fieldId);
   await db.delete(customField).where(eq(customField.id, input.fieldId));
-  return { id: input.fieldId };
+  return { id: input.fieldId, teamId: current.teamId };
 }
 
 // --- Issue values ----------------------------------------------------------

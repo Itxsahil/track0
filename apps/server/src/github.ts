@@ -4,7 +4,7 @@ import {
   handleGitHubWebhook,
   verifyWebhookSignature,
 } from "@track0/api/services/github";
-import type { Hono } from "hono";
+import type { Env, Hono } from "hono";
 
 import { ENV } from "./env.server";
 import { publish } from "./realtime";
@@ -29,7 +29,7 @@ export const githubSettings =
  * GitHub's two calls into track0: the redirect after someone installs the
  * app (its "Callback URL"), and webhook deliveries.
  */
-export function mountGitHubRoutes(app: Hono) {
+export function mountGitHubRoutes<E extends Env>(app: Hono<E>) {
   app.get("/api/github/setup", async (c) => {
     const settings = githubSettings;
     const installationId = Number(c.req.query("installation_id"));

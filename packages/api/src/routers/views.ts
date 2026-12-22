@@ -106,7 +106,11 @@ export const viewsRouter = {
         action: "deleted",
         id: deleted.id,
         actorId: context.session.user.id,
+        // A private view's deletion only concerns its owner.
+        ...(deleted.shared
+          ? { teamId: deleted.teamId }
+          : { recipientIds: deleted.ownerId ? [deleted.ownerId] : [] }),
       });
-      return deleted;
+      return { id: deleted.id };
     }),
 };

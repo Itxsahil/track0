@@ -64,7 +64,7 @@ Workspaces are Better Auth organizations, with members, roles and invitations.
 | Member | Public teams, and private teams they belong to         | Issues, comments, labels, cycles, projects and views in those teams                                 |
 | Guest  | Only teams they're added to, on the team's Members tab | Issues and comments in those teams. No projects, views, settings, API keys or other people's emails |
 
-A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent).
+A **private team** (tick the box when you create it, or on the team's Members tab) is visible only to its members and to owners and admins. Anything in a team someone can't see, such as an issue, comment or relation, answers "not found", so its existence doesn't leak. API keys and the MCP server go through the same checks, as whoever the key belongs to (a person or an agent). Live updates follow the same rules: an open tab only hears about issues, comments, labels and cycles in teams its person can see, and only about its own inbox.
 
 ### Email
 
@@ -131,7 +131,7 @@ Press ⌘K and type to search issues, or open the Search page for snippets and a
 
 ### Queries (TQL)
 
-The box above every issue list takes a query. Press Enter to apply it, or the `?` button for examples. Queries live in the URL (`?q=`) and in saved views, and the API (`issues.list`'s `query`) and the MCP server's `list_issues` take the same text.
+The box above every issue list takes a query. It suggests filter names and values as you type (Tab completes, ↑↓ choose); press Enter to run it, or the `?` button for examples. Queries live in the URL (`?q=`) and in saved views, and the API (`issues.list`'s `query`) and the MCP server's `list_issues` take the same text.
 
 ```text
 assignee:me is:open sort:priority
@@ -146,7 +146,7 @@ label:bug,regression -state:Done team:ENG
 - `due`, `created`, `updated`, `completed` and `estimate` compare with `<`, `<=`, `>`, `>=`. Dates are `2027-01-31`, `today`, `yesterday`, `tomorrow`, or relative to now: `-7d`, `+2w`.
 - Any custom field works by its name, quoted if it has spaces: select options by name, numbers and dates with comparisons, checkboxes with `yes` / `no`, text and links by what they contain.
 - `sort:` takes `priority`, `created`, `updated`, `due`, `title` or `identifier`; `-` reverses it (`sort:-created`).
-- Words without a key search titles and descriptions; an identifier finds that issue.
+- Words without a key search titles, descriptions and comments; an identifier finds that issue.
 
 A query only sees the teams you can see. A misspelled name is an error with a suggestion (`No label "bgu". Did you mean "Bug"?`), never a silently empty list.
 
@@ -187,6 +187,8 @@ curl "http://localhost:3000/api/v1/issues?query=assignee:me%20is:open" \
 ```
 
 Everything else, every procedure the app uses, is available as `POST /api/v1/<router>/<procedure>` with a JSON body that includes `workspaceId`. The server serves interactive docs for both at `/api/v1` and the OpenAPI spec at `/api/v1/spec.json`.
+
+Each key may make 600 requests a minute to the API and the MCP server together, in bursts of up to 600; requests without a key get 60 a minute per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers, and a refused request gets `429` with `Retry-After`. Set `API_RATE_LIMIT_PER_MINUTE` in `apps/server/.env` to change the limit, or `0` to turn limits off. The limits are kept in each server process.
 
 ### Agents
 
