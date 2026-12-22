@@ -1,0 +1,7 @@
+{
+  "extends": "@track0/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["**/*.ts", "../src/lib/tql-suggest.ts"]
+}
