@@ -1,4 +1,4 @@
-import { createORPCClient } from "@orpc/client";
+import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import {
@@ -10,8 +10,22 @@ import type { AppRouterClient } from "@track0/api/routers/index";
 import { toast } from "sonner";
 import { getServerUrl } from "@/lib/server-url";
 
+const MAX_RETRIES = 3;
+
+/**
+ * Retries network and server failures, but not answers like NOT_FOUND or
+ * FORBIDDEN: asking again won't change them, and the page should say so
+ * at once rather than spin for several seconds.
+ */
+function shouldRetry(failureCount: number, error: unknown) {
+  const clientError =
+    error instanceof ORPCError && error.status >= 400 && error.status < 500;
+  return !clientError && failureCount < MAX_RETRIES;
+}
+
 export function createQueryClient() {
   return new QueryClient({
+    defaultOptions: { queries: { retry: shouldRetry } },
     queryCache: new QueryCache({
       onError: (error, query) => {
         toast.error(`Error: ${error.message}`, {

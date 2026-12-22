@@ -6,6 +6,8 @@ import { invitationEmail } from "@track0/email";
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 
+import { ac, roles } from "./roles";
+
 export interface AuthConfig {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
@@ -56,6 +58,8 @@ export function createAuth(
       // A Better Auth "organization" is a track0 workspace: it owns members,
       // roles (owner, admin, member) and invitations.
       organization({
+        ac,
+        roles,
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
         sendInvitationEmail: async ({

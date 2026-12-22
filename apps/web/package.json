@@ -20,6 +20,7 @@
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
     "@track0/api": "workspace:*",
+    "@track0/auth": "workspace:*",
     "@track0/ui": "workspace:*",
     "@varlock/nextjs-integration": "2.0.1",
     "babel-plugin-react-compiler": "^1.0.0",

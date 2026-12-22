@@ -1,5 +1,7 @@
 import { z } from "zod";
-
+import type { TeamAccess } from "../access";
+import { assertNotGuest, assertTeamVisible } from "../access";
+import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createCycle,
@@ -14,19 +16,31 @@ const cycleId = z.uuid();
 const name = z.string().trim().max(80).nullable();
 const instant = z.coerce.date();
 
+/** Looks up the cycle and checks the caller can see its team. */
+async function visibleCycle(
+  context: Context & { access: TeamAccess },
+  inWorkspace: string,
+  id: string
+) {
+  const cycle = await getCycle(context.db, inWorkspace, id);
+  assertTeamVisible(context.access, cycle.teamId);
+  return cycle;
+}
+
 export const cyclesRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listCycles(context.db, input.workspaceId, input.teamId)
-    ),
+    .handler(({ context, input }) => {
+      assertTeamVisible(context.access, input.teamId);
+      return listCycles(context.db, input.workspaceId, input.teamId);
+    }),
 
   get: protectedProcedure
     .input(z.object({ workspaceId, cycleId }))
     .use(requireWorkspaceMember)
     .handler(({ context, input }) =>
-      getCycle(context.db, input.workspaceId, input.cycleId)
+      visibleCycle(context, input.workspaceId, input.cycleId)
     ),
 
   create: protectedProcedure
@@ -41,6 +55,8 @@ export const cyclesRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      assertTeamVisible(context.access, input.teamId);
       const created = await createCycle(context.db, input);
       context.publish(input.workspaceId, {
         entity: "cycle",
@@ -63,6 +79,8 @@ export const cyclesRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await visibleCycle(context, input.workspaceId, input.cycleId);
       const updated = await updateCycle(context.db, input);
       context.publish(input.workspaceId, {
         entity: "cycle",
@@ -77,6 +95,8 @@ export const cyclesRouter = {
     .input(z.object({ workspaceId, cycleId }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      await visibleCycle(context, input.workspaceId, input.cycleId);
       const actorId = context.session.user.id;
       const deleted = await deleteCycle(context.db, { ...input, actorId });
       context.publish(input.workspaceId, {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertNotGuest } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   assertNotApiKey,
@@ -29,6 +30,7 @@ export const apiKeysRouter = {
     .use(requireWorkspaceMember)
     .handler(({ context, input }) => {
       assertNotApiKey(context.apiKey);
+      assertNotGuest(context.access);
       return createApiKey(context.db, {
         workspaceId: input.workspaceId,
         userId: context.session.user.id,
