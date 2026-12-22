@@ -185,6 +185,11 @@ app.get("/", (c) => c.text("OK"));
 // `bun --hot` re-runs this module on each edit, so stop the old timer first.
 const jobsHolder = globalThis as { stopTrack0Jobs?: () => void };
 jobsHolder.stopTrack0Jobs?.();
+console.info(
+  mailer.enabled
+    ? `[email] sending through ${mailer.provider}`
+    : "[email] no provider set up: invitation links go to this log"
+);
 jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
   mailer,
   appUrl: ENV.CORS_ORIGIN,

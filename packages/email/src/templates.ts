@@ -1,4 +1,5 @@
 import { escapeHtml } from "./html";
+import type { EmailMessage } from "./index";
 
 /** A small, plain layout that renders well in every mail client. */
 function layout(title: string, body: string): string {
@@ -38,7 +39,7 @@ export function invitationEmail(input: {
       ${button(input.link, "Accept invitation")}
       <p style="margin:0;font-size:12px;color:#71717a">The link works for 7 days. If you weren't expecting this, you can ignore it.</p>`
   );
-  return { to: input.to, subject: title, text, html };
+  return { to: input.to, subject: title, text, html, category: "invitation" };
 }
 
 export interface DigestItem {
@@ -52,6 +53,8 @@ export interface DigestItem {
 }
 
 export function digestEmail(input: {
+  /** The same for a retry of the same digest. */
+  idempotencyKey?: string;
   items: DigestItem[];
   inboxUrl: string;
   settingsNote: string;
@@ -87,5 +90,27 @@ export function digestEmail(input: {
       ${button(input.inboxUrl, "Open inbox")}
       <p style="margin:0;font-size:12px;color:#71717a">${escapeHtml(input.settingsNote)}</p>`
   );
-  return { to: input.to, subject, text, html };
+  return {
+    to: input.to,
+    subject,
+    text,
+    html,
+    category: "digest",
+    idempotencyKey: input.idempotencyKey,
+  };
+}
+
+/** Checks that email works, from the email:test command. */
+export function testEmail(input: {
+  provider: string;
+  to: string;
+}): EmailMessage {
+  const text = `This is a test from track0. If you can read it, email through ${input.provider} works.`;
+  return {
+    to: input.to,
+    subject: "track0 test email",
+    text,
+    html: `<p>${escapeHtml(text)}</p>`,
+    category: "test",
+  };
 }
