@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { member } from "@track0/db/schema/auth";
 import {
   comment,
   issue,
@@ -169,4 +170,28 @@ export async function assertLabelVisible(
   if (!row || (row.teamId && !canSeeTeam(access, row.teamId))) {
     throw new ORPCError("NOT_FOUND", { message: "Label not found" });
   }
+}
+
+/**
+ * The same rule as loadTeamAccess, in SQL, for queries that cover many
+ * people at once (such as email digests): true if the user is still in
+ * the team's workspace and may see the team. The first of several roles
+ * counts, as in getMemberRole.
+ */
+export function userCanSeeTeamSql(userId: string): SQL {
+  const role = sql`split_part(${member.role}, ',', 1)`;
+  return sql`exists (
+    select 1 from ${member}
+    where ${member.organizationId} = ${team.workspaceId}
+      and ${member.userId} = ${userId}
+      and (
+        ${role} in ('owner', 'admin')
+        or (${role} <> 'guest' and not ${team.private})
+        or exists (
+          select 1 from ${teamMember}
+          where ${teamMember.teamId} = ${team.id}
+            and ${teamMember.userId} = ${userId}
+        )
+      )
+  )`;
 }

@@ -30,8 +30,8 @@ export async function getMemberRole(
   if (!row) {
     return;
   }
-  // Better Auth stores several roles as "admin,member"; the first is enough
-  // to tell a member from a non-member, which is all Phase 0 needs.
+  // Better Auth stores several roles as "admin,member"; the first counts.
+  // The digest query (userCanSeeTeamSql) follows the same rule.
   const [role = ""] = row.role.split(",");
   return isWorkspaceRole(role) ? role : "member";
 }
