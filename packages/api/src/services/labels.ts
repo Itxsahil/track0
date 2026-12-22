@@ -109,7 +109,7 @@ export async function deleteLabel(
   const [deleted] = await db
     .delete(label)
     .where(and(eq(label.id, labelId), eq(label.workspaceId, workspaceId)))
-    .returning({ id: label.id, teamId: label.teamId });
+    .returning({ id: label.id, teamId: label.teamId, name: label.name });
   if (!deleted) {
     throw notFound("Label");
   }

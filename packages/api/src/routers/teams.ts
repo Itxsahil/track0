@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assertNotGuest, assertTeamVisible, canSeeTeam } from "../access";
+import { audit, personName, teamName } from "../audit";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { updateCycleSettings } from "../services/cycles";
@@ -88,6 +89,16 @@ export const teamsRouter = {
         id: created.id,
         actorId: context.session.user.id,
       });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "team.created",
+        target: {
+          type: "team",
+          id: created.id,
+          name: `${created.name} (${created.key})`,
+        },
+        data: { private: created.private },
+      });
       return created;
     }),
 
@@ -130,6 +141,20 @@ export const teamsRouter = {
           actorId,
         });
       }
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "team.cycles_changed",
+        target: {
+          type: "team",
+          id: result.team.id,
+          name: await teamName(context.db, result.team.id),
+        },
+        data: {
+          cyclesEnabled: input.cyclesEnabled,
+          cycleDurationWeeks: input.cycleDurationWeeks,
+          upcomingCycleCount: input.upcomingCycleCount,
+        },
+      });
       return result.team;
     }),
 
@@ -157,6 +182,15 @@ export const teamsRouter = {
       assertCanEditWorkflow(context.workspaceRole);
       const created = await createState(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "workflow.state_created",
+        target: { type: "state", id: created?.id, name: input.name },
+        data: {
+          team: await teamName(context.db, input.teamId),
+          category: input.category,
+        },
+      });
       return created;
     }),
 
@@ -175,6 +209,16 @@ export const teamsRouter = {
       const updated = await updateState(context.db, input);
       if (updated) {
         publishWorkflow(context, input.workspaceId, updated.teamId);
+        await audit(context, {
+          workspaceId: input.workspaceId,
+          action: "workflow.state_changed",
+          target: { type: "state", id: updated.id, name: updated.name },
+          data: {
+            team: await teamName(context.db, updated.teamId),
+            name: input.name,
+            color: input.color,
+          },
+        });
       }
       return updated;
     }),
@@ -214,6 +258,16 @@ export const teamsRouter = {
         result.teamId,
         result.movedIssueIds
       );
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "workflow.state_deleted",
+        target: { type: "state", id: input.stateId, name: result.name },
+        data: {
+          team: await teamName(context.db, result.teamId),
+          movedTo: result.movedTo,
+          movedIssues: result.movedIssueIds.length,
+        },
+      });
       return result;
     }),
 
@@ -233,6 +287,16 @@ export const teamsRouter = {
       assertCanManageTeams(context.workspaceRole);
       const added = await addTeamMember(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "team.member_added",
+        target: {
+          type: "team",
+          id: input.teamId,
+          name: await teamName(context.db, input.teamId),
+        },
+        data: { member: await personName(context.db, input.userId) },
+      });
       return added;
     }),
 
@@ -243,6 +307,16 @@ export const teamsRouter = {
       assertCanManageTeams(context.workspaceRole);
       const removed = await removeTeamMember(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "team.member_removed",
+        target: {
+          type: "team",
+          id: input.teamId,
+          name: await teamName(context.db, input.teamId),
+        },
+        data: { member: await personName(context.db, input.userId) },
+      });
       return removed;
     }),
 
@@ -254,6 +328,16 @@ export const teamsRouter = {
       assertCanManageTeams(context.workspaceRole);
       const updated = await setTeamPrivate(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "team.privacy_changed",
+        target: {
+          type: "team",
+          id: input.teamId,
+          name: await teamName(context.db, input.teamId),
+        },
+        data: { private: input.private },
+      });
       return updated;
     }),
 };

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assertIssueVisible, assertTeamVisible, canSeeTeam } from "../access";
+import { audit } from "../audit";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
@@ -74,6 +75,12 @@ export const fieldsRouter = {
       const created = await createField(context.db, input);
       if (created) {
         publishFields(context, input.workspaceId, created.id);
+        await audit(context, {
+          workspaceId: input.workspaceId,
+          action: "field.created",
+          target: { type: "field", id: created.id, name: created.name },
+          data: { type: created.type },
+        });
       }
       return created;
     }),
@@ -92,6 +99,15 @@ export const fieldsRouter = {
       assertCanManageFields(context.workspaceRole);
       const updated = await updateField(context.db, input);
       publishFields(context, input.workspaceId, input.fieldId);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "field.changed",
+        target: { type: "field", id: input.fieldId, name: updated?.name },
+        data: {
+          name: input.name,
+          options: input.options?.map((option) => option.name),
+        },
+      });
       return updated;
     }),
 
@@ -108,6 +124,11 @@ export const fieldsRouter = {
         id: deleted.id,
         actorId: context.session.user.id,
         teamId: deleted.teamId,
+      });
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "field.deleted",
+        target: { type: "field", id: deleted.id, name: deleted.name },
       });
       return { id: deleted.id };
     }),

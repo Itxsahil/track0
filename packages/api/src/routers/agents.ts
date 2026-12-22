@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assertNotGuest } from "../access";
+import { audit, personName } from "../audit";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
@@ -45,6 +46,11 @@ export const agentsRouter = {
         actorId: context.session.user.id,
       });
       publishMembers(context, input.workspaceId, created.id);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "agent.created",
+        target: { type: "agent", id: created.id, name: created.name },
+      });
       return created;
     }),
 
@@ -71,6 +77,7 @@ export const agentsRouter = {
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
       assertCanManageAgents(context.workspaceRole);
+      const agentName = await personName(context.db, input.agentId);
       const removed = await removeAgent(context.db, {
         ...input,
         actorId: context.session.user.id,
@@ -84,6 +91,12 @@ export const agentsRouter = {
           actorId: context.session.user.id,
         });
       }
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "agent.removed",
+        target: { type: "agent", id: removed.id, name: agentName },
+        data: { unassignedIssues: removed.unassignedIssueIds.length },
+      });
       return removed;
     }),
 
@@ -91,9 +104,20 @@ export const agentsRouter = {
   createKey: protectedProcedure
     .input(z.object({ workspaceId, agentId, name }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       assertNotApiKey(context.apiKey);
       assertCanManageAgents(context.workspaceRole);
-      return createAgentKey(context.db, input);
+      const created = await createAgentKey(context.db, input);
+      await audit(context, {
+        workspaceId: input.workspaceId,
+        action: "api_key.created",
+        target: {
+          type: "api_key",
+          id: created.id,
+          name: `${created.name} (${created.prefix}…)`,
+        },
+        data: { agent: await personName(context.db, input.agentId) },
+      });
+      return created;
     }),
 };

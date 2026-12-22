@@ -250,7 +250,7 @@ export async function updateWebhook(
       events: input.events,
     })
     .where(eq(webhook.id, input.id))
-    .returning({ id: webhook.id });
+    .returning({ id: webhook.id, url: webhook.url });
   return updated;
 }
 
@@ -258,9 +258,9 @@ export async function deleteWebhook(
   db: Database,
   input: { id: string; workspaceId: string }
 ) {
-  await findWebhook(db, input.workspaceId, input.id);
+  const current = await findWebhook(db, input.workspaceId, input.id);
   await db.delete(webhook).where(eq(webhook.id, input.id));
-  return { id: input.id };
+  return { id: input.id, url: current.url };
 }
 
 /** Replaces the signing secret, for when the old one leaked. */
