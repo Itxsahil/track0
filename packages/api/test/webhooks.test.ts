@@ -7,6 +7,7 @@ import {
   test,
 } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
+import { isPrivateAddress } from "@track0/auth/network";
 import { issueEvent, webhookDelivery } from "@track0/db/schema/tracker";
 import { serve } from "bun";
 import { eq } from "drizzle-orm";
@@ -16,7 +17,6 @@ import { createComment } from "../src/services/comments";
 import { createIssue, updateIssue } from "../src/services/issues";
 import { createTeam } from "../src/services/teams";
 import {
-  isPrivateAddress,
   MAX_ATTEMPTS,
   queueWebhookDeliveries,
   sendDueWebhookDeliveries,

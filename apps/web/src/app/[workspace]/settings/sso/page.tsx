@@ -451,43 +451,46 @@ export default function SsoSettingsPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Single sign-on" />
-      <div className="mx-auto grid w-full max-w-2xl gap-6 p-6">
-        <p className="text-muted-foreground text-xs">
-          Let people at your company sign in to {workspace.name} through your
-          identity provider (Okta, Microsoft Entra ID, Google Workspace,
-          Keycloak and others) with SAML or OpenID Connect. Free, like
-          everything in track0. Once your email domain is verified, anyone your
-          identity provider lets in joins as a member, and the login page's
-          "Sign in with SSO" takes them there. To remove someone, remove them in
-          your identity provider as well as here.
-        </p>
-
-        {canManage ? (
-          <>
-            {connections.data ? (
-              <ul className="grid border-t">
-                {connections.data.length === 0 ? (
-                  <li className="text-muted-foreground py-4 text-xs">
-                    No SSO connections yet.
-                  </li>
-                ) : null}
-                {connections.data.map((connection) => (
-                  <ConnectionItem
-                    connection={connection}
-                    key={connection.providerId}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <Loader />
-            )}
-            <AddConnectionForm />
-          </>
-        ) : (
-          <p className="text-xs">
-            Only workspace owners and admins can set up single sign-on.
+      {/* Its own scroll area, so the header stays put on a long page. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-2xl gap-6 p-6">
+          <p className="text-muted-foreground text-xs">
+            Let people at your company sign in to {workspace.name} through your
+            identity provider (Okta, Microsoft Entra ID, Google Workspace,
+            Keycloak and others) with SAML or OpenID Connect. Free, like
+            everything in track0. Once your email domain is verified, anyone
+            your identity provider lets in joins as a member, and the login
+            page's "Sign in with SSO" takes them there. To remove someone,
+            remove them in your identity provider as well as here.
           </p>
-        )}
+
+          {canManage ? (
+            <>
+              {connections.data ? (
+                <ul className="grid border-t">
+                  {connections.data.length === 0 ? (
+                    <li className="text-muted-foreground py-4 text-xs">
+                      No SSO connections yet.
+                    </li>
+                  ) : null}
+                  {connections.data.map((connection) => (
+                    <ConnectionItem
+                      connection={connection}
+                      key={connection.providerId}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <Loader />
+              )}
+              <AddConnectionForm />
+            </>
+          ) : (
+            <p className="text-xs">
+              Only workspace owners and admins can set up single sign-on.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

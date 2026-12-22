@@ -59,7 +59,7 @@ Workspaces are Better Auth organizations, with members, roles and invitations.
 
 SSO is free for every workspace. An owner or admin sets it up in Settings → SSO:
 
-1. **Add a connection.** For SAML, enter your identity provider's sign-in URL, its entity ID and its signing certificate. For OpenID Connect, enter the issuer URL, client ID and client secret (the endpoints are discovered from the issuer). Add the email domain your people use, such as `acme.com`.
+1. **Add a connection.** For SAML, enter your identity provider's sign-in URL, its entity ID and its signing certificate. For OpenID Connect, enter the issuer URL, client ID and client secret; track0 reads the endpoints from the issuer's discovery document, so the issuer must use https and be reachable from the internet. Add the email domain your people use, such as `acme.com`.
 2. **Set up track0 in your identity provider** with the values the page shows: for SAML the ACS URL (`<BETTER_AUTH_URL>/api/auth/sso/saml2/sp/acs/<id>`) and the entity ID / metadata URL; for OpenID Connect the redirect URI (`<BETTER_AUTH_URL>/api/auth/sso/callback/<id>`). SAML must send the email as the NameID or an `email` attribute, sign the assertions, and include validity times (Okta, Entra ID and Google Workspace do all three by default).
 3. **Verify the domain** by adding the TXT record the page shows (`_track0-sso-<id>.acme.com`) and pressing Verify. Until then the connection can't be used.
 
