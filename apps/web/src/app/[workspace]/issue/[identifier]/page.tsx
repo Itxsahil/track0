@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AccountMenu } from "@/components/account-menu";
 import { useCurrentIssue } from "@/components/command-menu";
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CustomFieldProperties } from "@/components/custom-field-properties";
@@ -29,7 +30,6 @@ import {
 } from "@/components/issue-pickers";
 import { IssuePullRequests } from "@/components/issue-pull-requests";
 import { IssueRelations } from "@/components/issue-relations";
-import { AccountMenu } from "@/components/account-menu";
 import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
