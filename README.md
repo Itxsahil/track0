@@ -98,6 +98,20 @@ Workspace owners and admins can copy a Linear team or a Jira Cloud project into 
 
 Teams can turn on cycles (sprints) from their Cycles page. track0 then plans the current cycle and the next few, back to back, and when a cycle ends it moves the cycle's unfinished issues to the next one. This runs on a one-minute timer inside the server process, so it needs nothing extra to deploy. The jobs lock the rows they change, so running several servers is safe.
 
+### Workflows
+
+Each team has its own workflow, on its Workflow tab. Workspace owners and admins can add, rename, recolor and reorder states. Every state belongs to one of five fixed categories:
+
+1. backlog
+2. unstarted
+3. started
+4. completed
+5. canceled
+
+The category decides what a state means: cycle progress, cycle time, rollover and the GitHub app all go by categories, so states can be named however a team works. States stay grouped by category, and board columns follow their order.
+
+Deleting a state moves its issues to a state you pick. Each move shows in the issue's history, and the issue's started, completed and canceled times follow the new state's category. A team always keeps at least one state in each category.
+
 ### Search
 
 Press ⌘K and type to search issues, or open the Search page for snippets and a team filter. Search uses Postgres full-text search over titles, descriptions and comments (every word matches as a prefix, so "logi" finds "login"), plus `pg_trgm` for typos in titles. An identifier like `ENG-142` jumps straight to that issue. The migration enables `pg_trgm`; it's a trusted extension, so the database owner can create it without superuser rights.

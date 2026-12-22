@@ -113,8 +113,10 @@ function useDescribeEvent(issue: Issue) {
     const found = cycles.data?.find((cycle) => cycle.id === id);
     return found ? cycleTitle(found) : "a deleted cycle";
   };
-  const stateName = (id: unknown) =>
-    states.data?.find((state) => state.id === id)?.name ?? "another state";
+  /** A deleted state's name is kept in the event as a fallback. */
+  const stateName = (id: unknown, savedName?: unknown) =>
+    states.data?.find((state) => state.id === id)?.name ??
+    (typeof savedName === "string" ? savedName : "another state");
   const memberName = (id: unknown) =>
     id
       ? (members.find((member) => member.id === id)?.name ?? "someone")
@@ -131,7 +133,7 @@ function useDescribeEvent(issue: Issue) {
     const { from, to } = event.data;
     switch (event.type) {
       case "state_changed":
-        return `changed status from ${stateName(from)} to ${stateName(to)}`;
+        return `changed status from ${stateName(from, event.data.fromName)} to ${stateName(to)}`;
       case "assignee_changed":
         return to ? `assigned it to ${memberName(to)}` : "removed the assignee";
       case "labels_changed": {
