@@ -1,0 +1,790 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { call } from "@orpc/server";
+import { createAuth } from "@track0/auth";
+import { CLIENT_IP_HEADER } from "@track0/auth/audit";
+import { account, member, ssoProvider, user } from "@track0/db/schema/auth";
+import { createMemoryMailer } from "@track0/email";
+import { spawnSync } from "bun";
+import { and, eq } from "drizzle-orm";
+import * as samlify from "samlify";
+import { z } from "zod";
+
+import { appRouter } from "../src/routers/index";
+import {
+  addMember,
+  contextFor,
+  createUser,
+  db,
+  migrateFresh,
+  truncateAll,
+} from "./helpers";
+
+// Domain verification looks up a DNS TXT record. Answer it from this map
+// for test domains and pass everything else to the real resolver, since
+// other test files share the module.
+const txtRecords = new Map<string, string[]>();
+const realDns = await import("node:dns/promises");
+const resolveTxt = (name: string): Promise<string[][]> => {
+  if (name.endsWith(".test")) {
+    return Promise.resolve(
+      (txtRecords.get(name) ?? []).map((value) => [value])
+    );
+  }
+  return realDns.resolveTxt(name);
+};
+// Test hosts resolve to a public address, except internal.* ones, which
+// stand in for a provider on a private network.
+const lookup = ((hostname: string, options?: unknown) => {
+  if (hostname.endsWith(".test")) {
+    const address = hostname.startsWith("internal.")
+      ? "10.0.0.5"
+      : "93.184.216.34";
+    return Promise.resolve([{ address, family: 4 }]);
+  }
+  return realDns.lookup(hostname, options as never);
+}) as typeof realDns.lookup;
+mock.module("node:dns/promises", () => ({
+  ...realDns,
+  default: { ...realDns, resolveTxt, lookup },
+  resolveTxt,
+  lookup,
+}));
+
+// samlify validates messages against the SAML schema only when given a
+// validator; the signature checks below are what these tests are about.
+samlify.setSchemaValidator({ validate: () => Promise.resolve("skipped") });
+
+/** A throwaway IdP signing key and certificate, made for this run. */
+function makeSigningKey() {
+  const dir = mkdtempSync(join(tmpdir(), "track0-sso-"));
+  const keyPath = join(dir, "idp.key");
+  const certPath = join(dir, "idp.crt");
+  const result = spawnSync([
+    "openssl",
+    "req",
+    "-x509",
+    "-newkey",
+    "rsa:2048",
+    "-nodes",
+    "-keyout",
+    keyPath,
+    "-out",
+    certPath,
+    "-days",
+    "2",
+    "-subj",
+    "/CN=track0 test IdP",
+  ]);
+  if (result.exitCode !== 0) {
+    throw new Error(`openssl failed: ${result.stderr.toString()}`);
+  }
+  const key = readFileSync(keyPath, "utf8");
+  const cert = readFileSync(certPath, "utf8");
+  rmSync(dir, { recursive: true, force: true });
+  return { key, cert };
+}
+
+const SERVER = "http://localhost:3000";
+const WEB = "http://localhost:3001";
+const IDP_ENTITY = "https://idp.example.test/metadata";
+const IDP_SSO_URL = "https://idp.example.test/sso";
+
+const auth = createAuth(
+  {
+    BETTER_AUTH_SECRET: "an-sso-test-secret-that-is-long-enough-to-use",
+    BETTER_AUTH_URL: SERVER,
+    CORS_ORIGIN: WEB,
+  },
+  db,
+  createMemoryMailer()
+);
+
+const idpKey = makeSigningKey();
+const otherKey = makeSigningKey();
+
+beforeAll(migrateFresh);
+beforeEach(() => {
+  txtRecords.clear();
+  return truncateAll();
+});
+afterAll(() => mock.restore());
+
+const cookieOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+
+async function signUp(name: string, email?: string) {
+  const response = await auth.api.signUpEmail({
+    body: {
+      name,
+      email:
+        email ?? `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      password: "password1234",
+    },
+    asResponse: true,
+  });
+  const { user: created } = z
+    .object({ user: z.object({ id: z.string(), email: z.string() }) })
+    .parse(await response.json());
+  const headers = new Headers({
+    cookie: cookieOf(response),
+    [CLIENT_IP_HEADER]: "198.51.100.9",
+    "user-agent": "sso-test",
+  });
+  return { headers, id: created.id, email: created.email };
+}
+
+type Person = Awaited<ReturnType<typeof signUp>>;
+
+async function workspaceOf(owner: Person, name = "Acme") {
+  return await auth.api.createOrganization({
+    headers: owner.headers,
+    body: { name, slug: `${name.toLowerCase()}-${crypto.randomUUID()}` },
+  });
+}
+
+const randomDomain = () => `acme-${crypto.randomUUID().slice(0, 8)}.test`;
+const randomProviderId = () => `acme-${crypto.randomUUID().slice(0, 8)}`;
+
+/** A SAML connection as the Settings → SSO page registers one. */
+function samlBody(input: {
+  domain: string;
+  organizationId?: string;
+  providerId: string;
+}) {
+  return {
+    providerId: input.providerId,
+    organizationId: input.organizationId,
+    domain: input.domain,
+    issuer: `${SERVER}/api/auth/sso/saml2/sp/metadata?providerId=${input.providerId}`,
+    samlConfig: {
+      entryPoint: IDP_SSO_URL,
+      cert: idpKey.cert,
+      wantAssertionsSigned: true,
+      idpMetadata: { entityID: IDP_ENTITY },
+      spMetadata: {},
+    },
+  };
+}
+
+/** Status code of a rejected Better Auth call, or "ok". */
+async function statusOf(promise: Promise<unknown>) {
+  try {
+    await promise;
+    return "ok";
+  } catch (error) {
+    if (error && typeof error === "object" && "status" in error) {
+      return String(error.status);
+    }
+    throw error;
+  }
+}
+
+/** Publishes the DNS record the provider asks for, then verifies it. */
+async function verifyDomain(
+  admin: Person,
+  providerId: string,
+  domain: string,
+  token: string
+) {
+  const name = `_track0-sso-${providerId}`;
+  txtRecords.set(`${name}.${domain}`, [`${name}=${token}`]);
+  await auth.api.verifyDomain({ headers: admin.headers, body: { providerId } });
+}
+
+async function connectedWorkspace() {
+  const ada = await signUp("Ada");
+  const workspace = await workspaceOf(ada);
+  const domain = randomDomain();
+  const providerId = randomProviderId();
+  const registered = await auth.api.registerSSOProvider({
+    headers: ada.headers,
+    body: samlBody({ providerId, domain, organizationId: workspace.id }),
+  });
+  return { ada, workspace, domain, providerId, registered };
+}
+
+/** The IdP's view of track0: built from the metadata track0 publishes. */
+async function serviceProviderFor(providerId: string) {
+  const response = await auth.handler(
+    new Request(
+      `${SERVER}/api/auth/sso/saml2/sp/metadata?providerId=${providerId}`
+    )
+  );
+  expect(response.status).toBe(200);
+  return samlify.ServiceProvider({ metadata: await response.text() });
+}
+
+function identityProvider(key: { cert: string; key: string }) {
+  return samlify.IdentityProvider({
+    entityID: IDP_ENTITY,
+    privateKey: key.key,
+    signingCert: key.cert,
+    singleSignOnService: [
+      {
+        Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+        Location: IDP_SSO_URL,
+      },
+    ],
+  });
+}
+
+/**
+ * Starts SSO for an email the way the login page does, has the IdP answer
+ * as `email`, and posts the answer back to track0. Returns track0's
+ * response to the browser.
+ */
+async function signInThroughIdp(input: {
+  answerAs: string;
+  email: string;
+  providerId: string;
+  signWith?: { cert: string; key: string };
+}) {
+  const started = await auth.api.signInSSO({
+    body: { email: input.email, callbackURL: `${WEB}/after-sso` },
+  });
+  const redirect = new URL(started.url);
+  expect(`${redirect.origin}${redirect.pathname}`).toBe(IDP_SSO_URL);
+  const sp = await serviceProviderFor(input.providerId);
+  const idp = identityProvider(input.signWith ?? idpKey);
+  const request = await idp.parseLoginRequest(sp, "redirect", {
+    query: Object.fromEntries(redirect.searchParams),
+    octetString: redirect.search.slice(1),
+  });
+  const answer = await idp.createLoginResponse(sp, { ...request }, "post", {
+    email: input.answerAs,
+  });
+  const form = new URLSearchParams({
+    SAMLResponse: answer.context,
+    RelayState: redirect.searchParams.get("RelayState") ?? "",
+  });
+  return await auth.handler(
+    new Request(`${SERVER}/api/auth/sso/saml2/sp/acs/${input.providerId}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        [CLIENT_IP_HEADER]: "203.0.113.20",
+        "user-agent": "sso-browser",
+      },
+      body: form,
+      redirect: "manual",
+    })
+  );
+}
+
+async function auditActions(workspaceId: string) {
+  const reader = await createUser("Reader");
+  await addMember(workspaceId, reader.id, "owner");
+  const log = await call(
+    appRouter.auditLog.list,
+    { workspaceId, area: undefined },
+    { context: contextFor(reader) }
+  );
+  return log.entries;
+}
+
+describe("SSO connections", () => {
+  test("only owners and admins add one, and only to their workspace", async () => {
+    const ada = await signUp("Ada");
+    const bob = await signUp("Bob");
+    const workspace = await workspaceOf(ada);
+    await addMember(workspace.id, bob.id, "member");
+    const body = samlBody({
+      providerId: randomProviderId(),
+      domain: randomDomain(),
+      organizationId: workspace.id,
+    });
+
+    expect(
+      await statusOf(
+        auth.api.registerSSOProvider({ headers: bob.headers, body })
+      )
+    ).toBe("FORBIDDEN");
+    // A connection outside any workspace could claim any domain.
+    expect(
+      await statusOf(
+        auth.api.registerSSOProvider({
+          headers: ada.headers,
+          body: { ...body, organizationId: undefined },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(
+      await statusOf(
+        auth.api.registerSSOProvider({
+          headers: ada.headers,
+          body: { ...body, providerId: "Bad Id!" },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(
+      await statusOf(
+        auth.api.registerSSOProvider({
+          headers: ada.headers,
+          body: { ...body, domain: "not a domain" },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+
+    const created = await auth.api.registerSSOProvider({
+      headers: ada.headers,
+      body,
+    });
+    expect(created.domainVerified).toBe(false);
+    expect(created.domainVerificationToken).toBeString();
+  });
+
+  test("the domain is verified through DNS, once per workspace", async () => {
+    const { ada, workspace, domain, providerId, registered } =
+      await connectedWorkspace();
+
+    // No record yet.
+    expect(
+      await statusOf(
+        auth.api.verifyDomain({ headers: ada.headers, body: { providerId } })
+      )
+    ).toBe("BAD_GATEWAY");
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const [row] = await db
+      .select()
+      .from(ssoProvider)
+      .where(eq(ssoProvider.providerId, providerId));
+    expect(row?.domainVerified).toBe(true);
+
+    // Another workspace can't claim the domain, or a subdomain of it.
+    const eve = await signUp("Eve");
+    const other = await workspaceOf(eve, "Other");
+    const claims = await Promise.all(
+      [domain, `eu.${domain}`].map((claimed) =>
+        statusOf(
+          auth.api.registerSSOProvider({
+            headers: eve.headers,
+            body: samlBody({
+              providerId: randomProviderId(),
+              domain: claimed,
+              organizationId: other.id,
+            }),
+          })
+        )
+      )
+    );
+    expect(claims).toEqual(["CONFLICT", "CONFLICT"]);
+
+    const entries = await auditActions(workspace.id);
+    expect(entries.map((entry) => entry.action).slice(0, 2)).toEqual([
+      "sso.domain_verified",
+      "sso.provider_added",
+    ]);
+    expect(entries[1]).toMatchObject({
+      actorName: "Ada",
+      targetName: domain,
+      data: { type: "saml" },
+      ip: "198.51.100.9",
+    });
+  });
+
+  test("an unverified claim elsewhere can't be verified once a domain is taken", async () => {
+    const eve = await signUp("Eve");
+    const other = await workspaceOf(eve, "Other");
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    // Eve registers first-come but can't publish DNS for the domain…
+    const squatterId = randomProviderId();
+    await auth.api.registerSSOProvider({
+      headers: eve.headers,
+      body: samlBody({
+        providerId: squatterId,
+        domain,
+        organizationId: other.id,
+      }),
+    });
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    // …and even with a record for it, verifying now is refused.
+    const token = await auth.api.requestDomainVerification({
+      headers: eve.headers,
+      body: { providerId: squatterId },
+    });
+    const name = `_track0-sso-${squatterId}`;
+    txtRecords.set(`${name}.${domain}`, [
+      `${name}=${token.domainVerificationToken}`,
+    ]);
+    expect(
+      await statusOf(
+        auth.api.verifyDomain({
+          headers: eve.headers,
+          body: { providerId: squatterId },
+        })
+      )
+    ).toBe("CONFLICT");
+  });
+
+  test("changes and removal are audited", async () => {
+    const { ada, workspace, providerId } = await connectedWorkspace();
+    const domain = randomDomain();
+    await auth.api.updateSSOProvider({
+      headers: ada.headers,
+      body: { providerId, domain },
+    });
+    await auth.api.deleteSSOProvider({
+      headers: ada.headers,
+      body: { providerId },
+    });
+    const entries = await auditActions(workspace.id);
+    expect(entries.map((entry) => entry.action).slice(0, 3)).toEqual([
+      "sso.provider_removed",
+      "sso.provider_changed",
+      "sso.provider_added",
+    ]);
+    expect(entries[1]?.data).toMatchObject({
+      changed: ["domain"],
+      to: domain,
+    });
+  });
+});
+
+describe("signing in with SAML", () => {
+  test("waits for the domain to be verified", async () => {
+    const { domain } = await connectedWorkspace();
+    expect(
+      await statusOf(
+        auth.api.signInSSO({
+          body: { email: `grace@${domain}`, callbackURL: `${WEB}/` },
+        })
+      )
+    ).toBe("NOT_FOUND");
+  });
+
+  test("a new person signs in, gets an account and joins the workspace", async () => {
+    const { ada, workspace, domain, providerId, registered } =
+      await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const email = `grace@${domain}`;
+
+    const response = await signInThroughIdp({
+      email,
+      answerAs: email,
+      providerId,
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${WEB}/after-sso`);
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie: cookieOf(response) }),
+    });
+    expect(session?.user.email).toBe(email);
+
+    const [joined] = await db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, workspace.id),
+          eq(member.userId, session?.user.id ?? "")
+        )
+      );
+    expect(joined?.role).toBe("member");
+
+    const entries = await auditActions(workspace.id);
+    expect(entries[0]).toMatchObject({
+      action: "member.joined",
+      data: { role: "member", via: "sso" },
+      ip: "203.0.113.20",
+      userAgent: "sso-browser",
+    });
+    expect(entries[0]?.targetName).toContain(email);
+
+    // Signing in again neither duplicates the membership nor the entry.
+    const second = await signInThroughIdp({
+      email,
+      answerAs: email,
+      providerId,
+    });
+    expect(second.headers.get("location")).toBe(`${WEB}/after-sso`);
+    const again = await auditActions(workspace.id);
+    expect(
+      again.filter((entry) => entry.action === "member.joined")
+    ).toHaveLength(1);
+  });
+
+  test("someone who already has a password account keeps that account", async () => {
+    const { ada, workspace, domain, providerId, registered } =
+      await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const grace = await signUp("Grace", `grace@${domain}`);
+
+    const response = await signInThroughIdp({
+      email: grace.email,
+      answerAs: grace.email,
+      providerId,
+    });
+    expect(response.status).toBe(302);
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie: cookieOf(response) }),
+    });
+    expect(session?.user.id).toBe(grace.id);
+    const accounts = await db
+      .select({ providerId: account.providerId })
+      .from(account)
+      .where(eq(account.userId, grace.id));
+    expect(accounts.map((row) => row.providerId).sort()).toEqual(
+      ["credential", providerId].sort()
+    );
+    const [joined] = await db
+      .select()
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, workspace.id),
+          eq(member.userId, grace.id)
+        )
+      );
+    expect(joined).toBeDefined();
+  });
+
+  test("refuses an email outside the workspace's domain", async () => {
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+
+    const response = await signInThroughIdp({
+      email: `grace@${domain}`,
+      answerAs: "victim@gmail.com",
+      providerId,
+    });
+    expect(response.headers.get("location")).toContain(
+      "error=email_domain_mismatch"
+    );
+    expect(response.headers.getSetCookie().join()).not.toContain(
+      "session_token="
+    );
+    const created = await db
+      .select()
+      .from(user)
+      .where(eq(user.email, "victim@gmail.com"));
+    expect(created).toHaveLength(0);
+  });
+
+  test("refuses an answer signed with another key", async () => {
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const email = `mallory@${domain}`;
+
+    const response = await signInThroughIdp({
+      email,
+      answerAs: email,
+      providerId,
+      signWith: otherKey,
+    });
+    expect(response.headers.getSetCookie().join()).not.toContain(
+      "session_token="
+    );
+    const created = await db.select().from(user).where(eq(user.email, email));
+    expect(created).toHaveLength(0);
+  });
+
+  test("email sign-in only uses the provider that verified the domain", async () => {
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    const eve = await signUp("Eve");
+    const other = await workspaceOf(eve, "Other");
+    // An unverified claim on a subdomain, registered before verification.
+    await auth.api.registerSSOProvider({
+      headers: eve.headers,
+      body: samlBody({
+        providerId: randomProviderId(),
+        domain: `eu.${domain}`,
+        organizationId: other.id,
+      }),
+    });
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const email = `grace@eu.${domain}`;
+    const response = await signInThroughIdp({
+      email,
+      answerAs: email,
+      providerId,
+    });
+    expect(response.status).toBe(302);
+  });
+});
+
+describe("OpenID Connect connections", () => {
+  const ISSUER = "https://login.oidc.test/tenant";
+  const discoveryDoc = (issuer: string) => ({
+    issuer,
+    authorization_endpoint: `${issuer}/authorize`,
+    token_endpoint: `${issuer}/token`,
+    jwks_uri: `${issuer}/keys`,
+    userinfo_endpoint: `${issuer}/userinfo`,
+    token_endpoint_auth_methods_supported: ["client_secret_post"],
+  });
+
+  /** Serves discovery documents for *.oidc.test; everything else is real. */
+  function serveDiscovery(answer: (url: string) => unknown) {
+    const realFetch = globalThis.fetch;
+    const fetched: string[] = [];
+    const fake = (input: Request | string | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).hostname.endsWith("oidc.test")) {
+        fetched.push(url);
+        return Promise.resolve(Response.json(answer(url)));
+      }
+      return realFetch(input, init);
+    };
+    globalThis.fetch = Object.assign(fake, {
+      preconnect: realFetch.preconnect,
+    });
+    return {
+      fetched,
+      restore: () => {
+        globalThis.fetch = realFetch;
+      },
+    };
+  }
+
+  async function register(issuer: string) {
+    const ada = await signUp("Ada");
+    const workspace = await workspaceOf(ada);
+    const providerId = randomProviderId();
+    const result = auth.api.registerSSOProvider({
+      headers: ada.headers,
+      body: {
+        providerId,
+        organizationId: workspace.id,
+        domain: randomDomain(),
+        issuer,
+        oidcConfig: { clientId: "track0", clientSecret: "not-a-secret" },
+      },
+    });
+    return { ada, providerId, result };
+  }
+
+  test("reads the provider's discovery document and stores its endpoints", async () => {
+    const discovery = serveDiscovery(() => discoveryDoc(ISSUER));
+    try {
+      const { providerId, result } = await register(ISSUER);
+      expect(await statusOf(result)).toBe("ok");
+      expect(discovery.fetched).toEqual([
+        `${ISSUER}/.well-known/openid-configuration`,
+      ]);
+      const [row] = await db
+        .select({ oidcConfig: ssoProvider.oidcConfig })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, providerId));
+      expect(JSON.parse(row?.oidcConfig ?? "{}")).toMatchObject({
+        authorizationEndpoint: `${ISSUER}/authorize`,
+        tokenEndpoint: `${ISSUER}/token`,
+        jwksEndpoint: `${ISSUER}/keys`,
+        userInfoEndpoint: `${ISSUER}/userinfo`,
+        tokenEndpointAuthentication: "client_secret_post",
+      });
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("refuses a provider on a private network without fetching it", async () => {
+    const discovery = serveDiscovery(() =>
+      discoveryDoc("https://internal.oidc.test")
+    );
+    try {
+      const { result } = await register("https://internal.oidc.test");
+      const error = await result.then(
+        () => null,
+        (caught: unknown) => caught
+      );
+      expect(error instanceof Error && error.message).toContain(
+        "private network"
+      );
+      expect(discovery.fetched).toEqual([]);
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("refuses a discovery document for another issuer", async () => {
+    const discovery = serveDiscovery(() =>
+      discoveryDoc("https://login.oidc.test/someone-else")
+    );
+    try {
+      const { result } = await register(ISSUER);
+      const error = await result.then(
+        () => null,
+        (caught: unknown) => caught
+      );
+      expect(error instanceof Error && error.message).toContain(
+        "says its issuer is https://login.oidc.test/someone-else"
+      );
+    } finally {
+      discovery.restore();
+    }
+  });
+
+  test("a new issuer gets its own endpoints", async () => {
+    const discovery = serveDiscovery((url) =>
+      discoveryDoc(url.replace("/.well-known/openid-configuration", ""))
+    );
+    try {
+      const { ada, providerId, result } = await register(ISSUER);
+      await result;
+      const moved = "https://login.oidc.test/new-tenant";
+      await auth.api.updateSSOProvider({
+        headers: ada.headers,
+        body: { providerId, issuer: moved },
+      });
+      const [row] = await db
+        .select({ oidcConfig: ssoProvider.oidcConfig })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, providerId));
+      expect(JSON.parse(row?.oidcConfig ?? "{}")).toMatchObject({
+        tokenEndpoint: `${moved}/token`,
+        jwksEndpoint: `${moved}/keys`,
+      });
+    } finally {
+      discovery.restore();
+    }
+  });
+});

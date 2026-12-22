@@ -55,6 +55,23 @@ Email and password sign-in always works, so a self-hosted instance needs no outs
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
+### Single sign-on (SAML and OpenID Connect)
+
+SSO is free for every workspace. An owner or admin sets it up in Settings → SSO:
+
+1. **Add a connection.** For SAML, enter your identity provider's sign-in URL, its entity ID and its signing certificate. For OpenID Connect, enter the issuer URL, client ID and client secret; track0 reads the endpoints from the issuer's discovery document, so the issuer must use https and be reachable from the internet. Add the email domain your people use, such as `acme.com`.
+2. **Set up track0 in your identity provider** with the values the page shows: for SAML the ACS URL (`<BETTER_AUTH_URL>/api/auth/sso/saml2/sp/acs/<id>`) and the entity ID / metadata URL; for OpenID Connect the redirect URI (`<BETTER_AUTH_URL>/api/auth/sso/callback/<id>`). SAML must send the email as the NameID or an `email` attribute, sign the assertions, and include validity times (Okta, Entra ID and Google Workspace do all three by default).
+3. **Verify the domain** by adding the TXT record the page shows (`_track0-sso-<id>.acme.com`) and pressing Verify. Until then the connection can't be used.
+
+After that, "Sign in with SSO" on the login page takes anyone with an `@acme.com` email to your identity provider. People signing in for the first time get an account and join the workspace as members (if an invitation is waiting for them, they accept it instead); people who already have a password account keep it and can use either. A few rules keep this safe:
+
+- A domain verified by one workspace can't be added or verified by another.
+- Only emails inside the connection's verified domains are accepted, so an identity provider can't sign in or create accounts for other companies' addresses.
+- OpenID Connect endpoints on private or local addresses are refused, so a connection can't reach the server's own network.
+- Adding, changing, verifying and removing connections, and people joining through SSO, go to the audit log.
+
+Removing someone from the workspace doesn't stop them signing in through SSO again, so remove them in your identity provider too. Once a domain is verified, people who sign in with Google using a verified `@acme.com` address also join the workspace as members.
+
 ### Roles and team access
 
 | Role   | Sees                                                   | Can change                                                                                          |
@@ -75,6 +92,7 @@ Settings → Audit log shows owners and admins who changed what in the workspace
 - workflows, labels and custom fields
 - API keys, agents and webhooks (including revealing or rotating a webhook secret)
 - GitHub and imports
+- SSO connections (adding, changing, verifying, removing) and people joining through SSO
 
 Changes made with an API key say which key. Filter by area or person, page back through history, or download a CSV. Entries can't be edited and are kept until the workspace is deleted. Issue changes stay in each issue's own history.
 

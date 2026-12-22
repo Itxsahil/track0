@@ -28,6 +28,7 @@ import {
   PlusIcon,
   ScrollTextIcon,
   SearchIcon,
+  ShieldCheckIcon,
   SlidersHorizontalIcon,
   TagIcon,
   UsersIcon,
@@ -346,6 +347,14 @@ export function AppSidebar() {
           >
             Webhooks
           </NavLink>
+          {isAdmin ? (
+            <NavLink
+              href={`${base}/settings/sso`}
+              icon={<ShieldCheckIcon className="size-4" />}
+            >
+              SSO
+            </NavLink>
+          ) : null}
           {isAdmin ? (
             <NavLink
               href={`${base}/settings/audit-log`}
