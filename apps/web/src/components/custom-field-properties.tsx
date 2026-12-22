@@ -93,7 +93,7 @@ function FieldEditor({
           />
           <select
             aria-label={field.name}
-            className="border-input bg-background h-7 w-full border px-1 text-xs"
+            className="border-input bg-background h-7 w-full rounded-md border px-1 text-xs"
             onChange={(event) => onSave(event.target.value || null)}
             value={typeof value === "string" ? value : ""}
           >

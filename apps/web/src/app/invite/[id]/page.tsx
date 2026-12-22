@@ -56,7 +56,7 @@ export default function InvitePage() {
 
   return (
     <main className="flex min-h-svh items-center justify-center p-4">
-      <div className="bg-card ring-foreground/10 grid w-full max-w-sm gap-4 p-6 ring-1">
+      <div className="bg-card ring-foreground/10 grid w-full max-w-sm gap-4 rounded-xl p-6 ring-1">
         {invitation.data ? (
           <>
             <div>

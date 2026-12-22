@@ -110,10 +110,10 @@ function DeleteConfirm({
     moveLabel = "Move its issue to";
   }
   return (
-    <div className="bg-muted/40 mb-2 flex flex-wrap items-center gap-2 border p-2 text-xs">
+    <div className="bg-muted/40 mb-2 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
       <label htmlFor={`move-${state.id}`}>{moveLabel}</label>
       <select
-        className="border-input bg-background h-7 border px-1 text-xs"
+        className="border-input bg-background h-7 rounded-md border px-1 text-xs"
         id={`move-${state.id}`}
         onChange={(event) => setTarget(event.target.value)}
         value={target}
