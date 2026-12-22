@@ -164,14 +164,29 @@ A change to a field shows in the issue's history and is sent to webhooks as an `
 
 Create a key under Settings → API keys and send it as `Authorization: Bearer t0_…`. A key works only in the workspace it was created in, and acts as the person who created it. track0 stores only a hash of each key, so a key is shown once. The API accepts only keys, never browser cookies.
 
-Every procedure is available as `POST /api/v1/<router>/<procedure>` with a JSON body. The server serves interactive docs at `/api/v1` and the OpenAPI spec at `/api/v1/spec.json`.
+For everyday work there are plain REST routes. They take names instead of ids (a team key, a state name, `me` or a person's name or email) and no `workspaceId`, because a key belongs to one workspace:
+
+| Route                                          | What it does                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/me`                               | who the key acts as, and the teams with their states                                                               |
+| `GET /api/v1/teams`                            | the teams the key can see                                                                                          |
+| `GET /api/v1/issues?query=…&team=ENG&limit=50` | issues, filtered with a [TQL](#queries-tql) query                                                                  |
+| `GET /api/v1/issues/ENG-12`                    | one issue                                                                                                          |
+| `POST /api/v1/issues`                          | create: `team`, `title`, and optionally `description`, `priority` (`urgent`…`none`), `state`, `assignee`, `parent` |
+| `PATCH /api/v1/issues/ENG-12`                  | change `title`, `description`, `priority`, `state`, `assignee` or `dueDate` (`null` clears)                        |
+| `GET` / `POST /api/v1/issues/ENG-12/comments`  | read or add comments (Markdown `body`)                                                                             |
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/issues/create \
+curl -X POST http://localhost:3000/api/v1/issues \
   -H "Authorization: Bearer t0_…" \
   -H "Content-Type: application/json" \
-  -d '{"workspaceId":"…","teamId":"…","title":"Created from the API"}'
+  -d '{"team":"ENG","title":"Created from the API","priority":"high","assignee":"me"}'
+
+curl "http://localhost:3000/api/v1/issues?query=assignee:me%20is:open" \
+  -H "Authorization: Bearer t0_…"
 ```
+
+Everything else, every procedure the app uses, is available as `POST /api/v1/<router>/<procedure>` with a JSON body that includes `workspaceId`. The server serves interactive docs for both at `/api/v1` and the OpenAPI spec at `/api/v1/spec.json`.
 
 ### Agents
 

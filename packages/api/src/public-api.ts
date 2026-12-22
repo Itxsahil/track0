@@ -4,19 +4,23 @@ import { ORPCError, onError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 
 import type { Context } from "./context";
+import { restRouter } from "./rest";
 import { appRouter } from "./routers/index";
 import { apiKeyFromHeaders, authenticateApiKey } from "./services/api-keys";
 
 /** Where the public API lives; its docs are served at this path too. */
 export const PUBLIC_API_PREFIX = "/api/v1";
 
+/** Every procedure, plus the friendlier REST routes (see rest.ts). */
+const publicRouter = { ...appRouter, rest: restRouter };
+
 /**
  * The public REST API: every procedure, as POST /api/v1/<router>/<name>
- * with a JSON body, plus an OpenAPI spec at /api/v1/spec.json and docs at
- * /api/v1.
+ * with a JSON body, the friendlier routes in rest.ts (GET /issues/ENG-12
+ * and so on), an OpenAPI spec at /api/v1/spec.json and docs at /api/v1.
  */
 export function createPublicApiHandler() {
-  return new OpenAPIHandler(appRouter, {
+  return new OpenAPIHandler(publicRouter, {
     plugins: [
       new OpenAPIReferencePlugin({
         docsTitle: "track0 API",
