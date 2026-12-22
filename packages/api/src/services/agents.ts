@@ -217,3 +217,17 @@ export async function createAgentKey(
     name: input.name,
   });
 }
+
+/** Whether this user is one of the workspace's agents (removed ones too). */
+export async function isAgent(
+  db: Executor,
+  workspaceId: string,
+  userId: string
+): Promise<boolean> {
+  const [row] = await db
+    .select({ userId: agent.userId })
+    .from(agent)
+    .where(and(eq(agent.userId, userId), eq(agent.workspaceId, workspaceId)))
+    .limit(1);
+  return row !== undefined;
+}

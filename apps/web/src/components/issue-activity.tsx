@@ -27,12 +27,19 @@ function idList(value: unknown): string[] {
     : [];
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+});
+
 /** Who to name when an event has no actor: track0 itself, or a deleted user. */
 function actorFallback(event: IssueActivity): string {
   if (event.data.pullRequest || event.type === "pull_request_linked") {
     return "GitHub";
   }
-  return event.data.rollover ? "track0" : "Someone";
+  return event.data.rollover || event.type.startsWith("sla_")
+    ? "track0"
+    : "Someone";
 }
 
 function describeCycleChange(
@@ -95,6 +102,18 @@ function describeSimpleEvent(event: IssueActivity): string {
       return "archived the issue";
     case "unarchived":
       return "restored the issue";
+    case "sla_at_risk":
+      return "warned that its SLA deadline is close";
+    case "sla_breached":
+      return "flagged that it missed its SLA deadline";
+    case "triage_accepted":
+      return "accepted it from triage";
+    case "triage_declined":
+      return "declined it in triage";
+    case "triage_snoozed":
+      return `snoozed it in triage until ${DAY_FORMAT.format(new Date(String(event.data.until)))}`;
+    case "triage_unsnoozed":
+      return "brought it back to the triage queue";
     default:
       return event.type.replaceAll("_", " ");
   }

@@ -34,6 +34,7 @@ const KEYS: [string, string][] = [
   ["state", "a state's name"],
   ["is", "open, blocked, overdue…"],
   ["priority", "urgent, high, medium, low"],
+  ["sla", "breached, at-risk, on-track…"],
   ["team", "a team key"],
   ["cycle", "current, next, previous"],
   ["project", "a project, or none"],
@@ -58,7 +59,17 @@ const IS_VALUES = [
   "blocked",
   "blocking",
   "overdue",
+  "triage",
   "archived",
+];
+
+const SLA_VALUES: [string, string][] = [
+  ["breached", "open and past its deadline"],
+  ["at-risk", "75% of the time used"],
+  ["on-track", "time left"],
+  ["met", "done in time"],
+  ["missed", "done late"],
+  ["none", "no SLA"],
 ];
 const PRIORITIES = ["urgent", "high", "medium", "low", "none"];
 const SORTS = [
@@ -158,6 +169,12 @@ function valuesFor(key: string, vocabulary: Vocabulary): Suggestion[] {
       return plain(PRIORITIES);
     case "is":
       return plain(IS_VALUES);
+    case "sla":
+      return SLA_VALUES.map(([label, detail]) => ({
+        label,
+        detail,
+        insert: label,
+      }));
     case "cycle":
       return [
         ...plain(["current", "next", "previous", "none"]),

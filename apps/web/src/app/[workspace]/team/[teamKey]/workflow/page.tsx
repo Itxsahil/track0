@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
+import { TeamProcessSettings } from "@/components/team-process-settings";
 import { TeamTabs } from "@/components/team-tabs";
 import { StateIcon } from "@/lib/issue-meta";
 import type { Team } from "@/lib/types";
@@ -339,6 +340,7 @@ function Workflow({ team }: { team: Team }) {
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6 p-6">
+      <TeamProcessSettings canEdit={canEdit} team={team} />
       <p className="text-muted-foreground text-xs">
         Each state belongs to a category, which decides what it means: cycle
         progress, cycle time and the GitHub app go by categories, so you can

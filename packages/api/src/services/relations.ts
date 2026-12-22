@@ -9,7 +9,7 @@ import {
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { badRequest, notFound } from "./errors";
-import { lifecycleFor, topOfColumnKey } from "./issues";
+import { LEAVE_TRIAGE, lifecycleFor, topOfColumnKey } from "./issues";
 import type { Executor } from "./workspaces";
 
 /** A relation as seen from one issue. */
@@ -178,6 +178,7 @@ async function closeAsDuplicate(
       stateId: duplicateState.id,
       sortOrder: await topOfColumnKey(tx, current.teamId, duplicateState.id),
       ...lifecycleFor("canceled", current, new Date()),
+      ...LEAVE_TRIAGE,
     })
     .where(eq(issue.id, current.id));
   await tx.insert(issueEvent).values({
