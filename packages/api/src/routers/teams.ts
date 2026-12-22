@@ -1,8 +1,15 @@
 import { z } from "zod";
-
+import { assertNotGuest, assertTeamVisible, canSeeTeam } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { updateCycleSettings } from "../services/cycles";
+import {
+  addTeamMember,
+  assertCanManageTeams,
+  listTeamMembers,
+  removeTeamMember,
+  setTeamPrivate,
+} from "../services/team-members";
 import { createTeam, listStates, listTeams } from "../services/teams";
 import {
   assertCanEditWorkflow,
@@ -47,7 +54,10 @@ export const teamsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => listTeams(context.db, input.workspaceId)),
+    .handler(async ({ context, input }) => {
+      const teams = await listTeams(context.db, input.workspaceId);
+      return teams.filter((row) => canSeeTeam(context.access, row.id));
+    }),
 
   create: protectedProcedure
     .input(
@@ -62,11 +72,16 @@ export const teamsRouter = {
             /^[A-Z][A-Z0-9]{1,6}$/u,
             "2 to 7 letters or digits, starting with a letter"
           ),
+        private: z.boolean().optional(),
       })
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
-      const created = await createTeam(context.db, input);
+      assertNotGuest(context.access);
+      const created = await createTeam(context.db, {
+        ...input,
+        creatorId: context.session.user.id,
+      });
       context.publish(input.workspaceId, {
         entity: "team",
         action: "created",
@@ -79,9 +94,10 @@ export const teamsRouter = {
   states: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listStates(context.db, input.workspaceId, input.teamId)
-    ),
+    .handler(({ context, input }) => {
+      assertTeamVisible(context.access, input.teamId);
+      return listStates(context.db, input.workspaceId, input.teamId);
+    }),
 
   updateCycleSettings: protectedProcedure
     .input(
@@ -96,6 +112,8 @@ export const teamsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      assertTeamVisible(context.access, input.teamId);
       const actorId = context.session.user.id;
       const result = await updateCycleSettings(context.db, input);
       context.publish(input.workspaceId, {
@@ -119,9 +137,10 @@ export const teamsRouter = {
   workflow: protectedProcedure
     .input(z.object({ workspaceId, teamId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listWorkflow(context.db, input.workspaceId, input.teamId)
-    ),
+    .handler(({ context, input }) => {
+      assertTeamVisible(context.access, input.teamId);
+      return listWorkflow(context.db, input.workspaceId, input.teamId);
+    }),
 
   createState: protectedProcedure
     .input(
@@ -196,5 +215,45 @@ export const teamsRouter = {
         result.movedIssueIds
       );
       return result;
+    }),
+
+  /** Who belongs to the team. */
+  members: protectedProcedure
+    .input(z.object({ workspaceId, teamId: z.uuid() }))
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) => {
+      assertTeamVisible(context.access, input.teamId);
+      return listTeamMembers(context.db, input);
+    }),
+
+  addMember: protectedProcedure
+    .input(z.object({ workspaceId, teamId: z.uuid(), userId: z.string() }))
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      assertCanManageTeams(context.workspaceRole);
+      const added = await addTeamMember(context.db, input);
+      publishWorkflow(context, input.workspaceId, input.teamId);
+      return added;
+    }),
+
+  removeMember: protectedProcedure
+    .input(z.object({ workspaceId, teamId: z.uuid(), userId: z.string() }))
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      assertCanManageTeams(context.workspaceRole);
+      const removed = await removeTeamMember(context.db, input);
+      publishWorkflow(context, input.workspaceId, input.teamId);
+      return removed;
+    }),
+
+  /** Private teams are seen only by their members, owners and admins. */
+  setPrivate: protectedProcedure
+    .input(z.object({ workspaceId, teamId: z.uuid(), private: z.boolean() }))
+    .use(requireWorkspaceMember)
+    .handler(async ({ context, input }) => {
+      assertCanManageTeams(context.workspaceRole);
+      const updated = await setTeamPrivate(context.db, input);
+      publishWorkflow(context, input.workspaceId, input.teamId);
+      return updated;
     }),
 };

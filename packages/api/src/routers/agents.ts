@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { assertNotGuest } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
@@ -30,7 +30,10 @@ export const agentsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) => listAgents(context.db, input.workspaceId)),
+    .handler(({ context, input }) => {
+      assertNotGuest(context.access);
+      return listAgents(context.db, input.workspaceId);
+    }),
 
   create: protectedProcedure
     .input(z.object({ workspaceId, name, description: description.optional() }))

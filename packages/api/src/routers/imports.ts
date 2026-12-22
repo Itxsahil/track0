@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { assertNotGuest } from "../access";
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { badRequest } from "../services/errors";
@@ -53,9 +53,10 @@ export const importsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listImportJobs(context.db, input.workspaceId)
-    ),
+    .handler(({ context, input }) => {
+      assertNotGuest(context.access);
+      return listImportJobs(context.db, input.workspaceId);
+    }),
 
   /** Copies a Linear team's issues, with a personal API key. */
   startLinear: protectedProcedure

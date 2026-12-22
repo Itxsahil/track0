@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertCommentVisible, assertIssueVisible } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createComment,
@@ -15,14 +16,26 @@ export const commentsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId, issueId: z.uuid() }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listComments(context.db, input.workspaceId, input.issueId)
-    ),
+    .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
+      return listComments(context.db, input.workspaceId, input.issueId);
+    }),
 
   create: protectedProcedure
     .input(z.object({ workspaceId, issueId: z.uuid(), body }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      await assertIssueVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.issueId
+      );
       const authorId = context.session.user.id;
       const created = await createComment(context.db, { ...input, authorId });
       context.publish(input.workspaceId, {
@@ -39,6 +52,12 @@ export const commentsRouter = {
     .input(z.object({ workspaceId, commentId: z.uuid(), body }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      await assertCommentVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.commentId
+      );
       const actorId = context.session.user.id;
       const updated = await updateComment(context.db, { ...input, actorId });
       context.publish(input.workspaceId, {
@@ -55,6 +74,12 @@ export const commentsRouter = {
     .input(z.object({ workspaceId, commentId: z.uuid() }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      await assertCommentVisible(
+        context.db,
+        context.access,
+        input.workspaceId,
+        input.commentId
+      );
       const actorId = context.session.user.id;
       const deleted = await deleteComment(context.db, {
         ...input,

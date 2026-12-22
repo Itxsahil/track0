@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertNotGuest, assertTeamVisible, canSeeTeam } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import {
   createView,
@@ -16,9 +17,20 @@ export const viewsRouter = {
   list: protectedProcedure
     .input(z.object({ workspaceId }))
     .use(requireWorkspaceMember)
-    .handler(({ context, input }) =>
-      listViews(context.db, input.workspaceId, context.session.user.id)
-    ),
+    .handler(async ({ context, input }) => {
+      // Guests don't use saved views; members see views of teams they see.
+      if (context.access.role === "guest") {
+        return [];
+      }
+      const views = await listViews(
+        context.db,
+        input.workspaceId,
+        context.session.user.id
+      );
+      return views.filter(
+        (view) => !view.teamId || canSeeTeam(context.access, view.teamId)
+      );
+    }),
 
   create: protectedProcedure
     .input(
@@ -32,6 +44,10 @@ export const viewsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
+      if (input.teamId) {
+        assertTeamVisible(context.access, input.teamId);
+      }
       const created = await createView(context.db, {
         ...input,
         ownerId: context.session.user.id,
@@ -59,6 +75,7 @@ export const viewsRouter = {
     )
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
       const updated = await updateView(context.db, {
         ...input,
         userId: context.session.user.id,
@@ -77,6 +94,7 @@ export const viewsRouter = {
     .input(z.object({ workspaceId, viewId: z.uuid() }))
     .use(requireWorkspaceMember)
     .handler(async ({ context, input }) => {
+      assertNotGuest(context.access);
       const deleted = await deleteView(context.db, {
         ...input,
         userId: context.session.user.id,

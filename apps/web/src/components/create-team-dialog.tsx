@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
+import { Checkbox } from "@track0/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ export function CreateTeamDialog() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
 
   const create = useMutation({
     mutationFn: () =>
@@ -35,12 +37,14 @@ export function CreateTeamDialog() {
         workspaceId: workspace.id,
         name: name.trim(),
         key,
+        private: isPrivate,
       }),
     onSuccess: (team) => {
       queryClient.invalidateQueries({ queryKey: orpc.teams.key() });
       setOpen(false);
       setName("");
       setKey("");
+      setIsPrivate(false);
       router.push(`/${workspace.slug}/team/${team.key}`);
     },
     onError: (error) => toast.error(error.message),
@@ -96,6 +100,16 @@ export function CreateTeamDialog() {
               />
             </div>
           </div>
+          <Label className="flex items-start gap-2 text-xs font-normal">
+            <Checkbox
+              checked={isPrivate}
+              onCheckedChange={(checked) => setIsPrivate(checked)}
+            />
+            <span>
+              Private team: only its members, and workspace owners and admins,
+              can see it and its issues.
+            </span>
+          </Label>
           <DialogFooter>
             <Button disabled={!valid || create.isPending} type="submit">
               Create team

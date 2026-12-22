@@ -7,7 +7,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 export type Executor =
   Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-const WORKSPACE_ROLES = ["owner", "admin", "member"] as const;
+const WORKSPACE_ROLES = ["owner", "admin", "member", "guest"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 function isWorkspaceRole(role: string): role is WorkspaceRole {

@@ -12,7 +12,7 @@ import {
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, inArray, isNull, min, ne, or, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
-
+import { teamFilter } from "../access";
 import { assertCycleForTeam } from "./cycles";
 import { badRequest, notFound } from "./errors";
 import { assertMilestoneInProject, assertProjectForTeam } from "./projects";
@@ -353,11 +353,17 @@ export interface ListIssuesInput {
   projectId?: string | null;
   stateId?: string;
   teamId?: string;
+  /** Only these teams' issues (the caller's visible teams). */
+  teamIds?: string[];
   workspaceId: string;
 }
 
 export function listIssues(db: Database, input: ListIssuesInput) {
   const filters: SQL[] = [eq(issue.workspaceId, input.workspaceId)];
+  const visible = teamFilter(issue.teamId, input.teamIds);
+  if (visible) {
+    filters.push(visible);
+  }
   if (input.teamId) {
     filters.push(eq(issue.teamId, input.teamId));
   }
