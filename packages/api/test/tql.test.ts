@@ -361,6 +361,58 @@ describe("filtering issues", () => {
     });
   });
 
+  test("bare words also search comments", async () => {
+    const world = await setup();
+    await call(
+      appRouter.comments.create,
+      {
+        ...world.W,
+        issueId: world.eng1.id,
+        body: "The payment provider rejects SEPA transfers since Friday.",
+      },
+      world.as.ada
+    );
+    expect(await identifiers(world, "sepa")).toEqual(["ENG-1"]);
+    expect(await identifiers(world, "sepa transfers")).toEqual(["ENG-1"]);
+    expect(await identifiers(world, "-sepa team:ENG")).toEqual([
+      "ENG-2",
+      "ENG-3",
+    ]);
+  });
+
+  test("the vocabulary for suggestions only has what the caller can see", async () => {
+    const world = await setup();
+    const vocabulary = await call(
+      appRouter.issues.queryVocabulary,
+      world.W,
+      world.as.bob
+    );
+    expect(vocabulary.teams.map((team) => team.key).sort()).toEqual([
+      "ENG",
+      "OPS",
+    ]);
+    expect(vocabulary.labels).toEqual(["Bug", "Feature"]);
+    expect(vocabulary.people).toEqual([
+      "Ada Lovelace",
+      "Bob Kahn",
+      "Bobby Tables",
+    ]);
+    expect(vocabulary.states).toContain("In Progress");
+    expect(vocabulary.fields).toContainEqual({
+      name: "Customer tier",
+      type: "select",
+      options: ["Gold", "Silver"],
+    });
+    // Nothing in it is an email address.
+    expect(JSON.stringify(vocabulary)).not.toContain("@");
+    const owner = await call(
+      appRouter.issues.queryVocabulary,
+      world.W,
+      world.as.ada
+    );
+    expect(owner.teams.map((team) => team.key)).toContain("SEC");
+  });
+
   test("saved views keep the query", async () => {
     const world = await setup();
     const view = await call(

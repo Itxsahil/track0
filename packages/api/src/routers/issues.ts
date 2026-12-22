@@ -28,7 +28,7 @@ import {
   removeRelation,
 } from "../services/relations";
 import { searchIssues } from "../services/search";
-import { compileTql, MAX_QUERY_LENGTH } from "../tql";
+import { compileTql, loadQueryVocabulary, MAX_QUERY_LENGTH } from "../tql";
 
 const workspaceId = z.string().min(1);
 const issueId = z.uuid();
@@ -105,6 +105,20 @@ export const issuesRouter = {
         teamIds: visibleTeamIds(context.access),
       });
     }),
+
+  /** Names a TQL query can use (teams, states, labels…), for suggestions. */
+  queryVocabulary: protectedProcedure
+    .input(z.object({ workspaceId }))
+    .use(requireWorkspaceMember)
+    .handler(({ context, input }) =>
+      loadQueryVocabulary({
+        db: context.db,
+        access: context.access,
+        userId: context.session.user.id,
+        workspaceId: input.workspaceId,
+        now: new Date(),
+      })
+    ),
 
   /** Full-text and fuzzy search over titles, descriptions and comments. */
   search: protectedProcedure
