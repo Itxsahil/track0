@@ -205,6 +205,8 @@ async function notificationsFor(
 
 export interface ProcessedNotifications {
   notificationIds: string[];
+  /** Whose inboxes got them. */
+  userIds: string[];
   workspaceId: string;
 }
 
@@ -228,7 +230,10 @@ export function processIssueEvents(
     if (events.length === 0) {
       return [];
     }
-    const byWorkspace = new Map<string, string[]>();
+    const byWorkspace = new Map<
+      string,
+      { ids: string[]; userIds: Set<string> }
+    >();
     const handle = async (event: (typeof events)[number]) => {
       // A savepoint per event: one event that fails (say, its assignee was
       // deleted a moment ago) is skipped and marked processed, so it can't
@@ -243,14 +248,20 @@ export function processIssueEvents(
             .insert(notification)
             .values(rows)
             .onConflictDoNothing()
-            .returning({ id: notification.id });
+            .returning({ id: notification.id, userId: notification.userId });
         });
         if (created.length === 0) {
           return;
         }
-        const ids = byWorkspace.get(event.workspaceId) ?? [];
-        ids.push(...created.map((row) => row.id));
-        byWorkspace.set(event.workspaceId, ids);
+        const batch = byWorkspace.get(event.workspaceId) ?? {
+          ids: [],
+          userIds: new Set<string>(),
+        };
+        for (const row of created) {
+          batch.ids.push(row.id);
+          batch.userIds.add(row.userId);
+        }
+        byWorkspace.set(event.workspaceId, batch);
       } catch (error) {
         console.error(`[notifications] skipped issue event ${event.id}`, error);
       }
@@ -270,9 +281,10 @@ export function processIssueEvents(
           events.map((event) => event.id)
         )
       );
-    return [...byWorkspace].map(([workspaceId, notificationIds]) => ({
+    return [...byWorkspace].map(([workspaceId, batch]) => ({
       workspaceId,
-      notificationIds,
+      notificationIds: batch.ids,
+      userIds: [...batch.userIds],
     }));
   });
 }

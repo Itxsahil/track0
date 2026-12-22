@@ -116,7 +116,8 @@ export const labelsRouter = {
         action: "deleted",
         id: deleted.id,
         actorId: context.session.user.id,
+        teamId: deleted.teamId,
       });
-      return deleted;
+      return { id: deleted.id };
     }),
 };
