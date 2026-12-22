@@ -220,7 +220,7 @@ function CommentItem({ comment }: { comment: Comment }) {
   const mine = comment.author?.id === me.id;
 
   return (
-    <article className="ring-foreground/10 grid gap-2 p-3 ring-1">
+    <article className="ring-foreground/10 grid gap-2 rounded-lg p-3 ring-1">
       <header className="flex items-center gap-2 text-xs">
         {comment.automationName ? (
           <span className="bg-muted inline-flex size-5 items-center justify-center rounded-full">

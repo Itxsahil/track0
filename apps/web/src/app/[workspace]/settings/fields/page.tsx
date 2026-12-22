@@ -172,7 +172,7 @@ function CreateFieldForm() {
         />
         <select
           aria-label="Type"
-          className="border-input bg-background h-8 border px-2 text-xs"
+          className="border-input bg-background h-8 rounded-md border px-2 text-xs"
           onChange={(event) => {
             const next = TYPES.find(
               (entry) => entry.value === event.target.value
@@ -191,7 +191,7 @@ function CreateFieldForm() {
         </select>
         <select
           aria-label="Teams"
-          className="border-input bg-background h-8 border px-2 text-xs"
+          className="border-input bg-background h-8 rounded-md border px-2 text-xs"
           onChange={(event) => setTeamId(event.target.value)}
           value={teamId}
         >
@@ -277,7 +277,7 @@ function FieldItem({
             {field.type === "select"
               ? field.options.map((option) => (
                   <span
-                    className="border-input flex items-center gap-1 border px-1.5"
+                    className="border-input flex items-center gap-1 rounded-md border px-1.5"
                     key={option.id ?? option.name}
                   >
                     <span
