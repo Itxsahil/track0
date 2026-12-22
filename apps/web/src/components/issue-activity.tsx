@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { Textarea } from "@track0/ui/components/textarea";
+import { ZapIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -36,6 +37,9 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en", {
 function actorFallback(event: IssueActivity): string {
   if (event.data.pullRequest || event.type === "pull_request_linked") {
     return "GitHub";
+  }
+  if (typeof event.data.automationName === "string") {
+    return `Automation “${event.data.automationName}”`;
   }
   return event.data.rollover || event.type.startsWith("sla_")
     ? "track0"
@@ -218,9 +222,17 @@ function CommentItem({ comment }: { comment: Comment }) {
   return (
     <article className="ring-foreground/10 grid gap-2 p-3 ring-1">
       <header className="flex items-center gap-2 text-xs">
-        <Avatar image={comment.author?.image} name={comment.author?.name} />
+        {comment.automationName ? (
+          <span className="bg-muted inline-flex size-5 items-center justify-center rounded-full">
+            <ZapIcon aria-hidden="true" className="size-3" />
+          </span>
+        ) : (
+          <Avatar image={comment.author?.image} name={comment.author?.name} />
+        )}
         <span className="font-medium">
-          {comment.author?.name ?? "Deleted user"}
+          {comment.automationName
+            ? `Automation “${comment.automationName}”`
+            : (comment.author?.name ?? "Deleted user")}
         </span>
         <time
           className="text-muted-foreground"
@@ -363,11 +375,18 @@ export function IssueActivityFeed({ issue }: { issue: Issue }) {
               className="text-muted-foreground flex items-center gap-2 px-1 text-xs"
               key={item.event.id}
             >
-              <Avatar
-                className="size-4"
-                image={item.event.actor?.image}
-                name={item.event.actor?.name ?? actorFallback(item.event)}
-              />
+              {!item.event.actor &&
+              typeof item.event.data.automationName === "string" ? (
+                <span className="bg-muted inline-flex size-4 items-center justify-center rounded-full">
+                  <ZapIcon aria-hidden="true" className="size-2.5" />
+                </span>
+              ) : (
+                <Avatar
+                  className="size-4"
+                  image={item.event.actor?.image}
+                  name={item.event.actor?.name ?? actorFallback(item.event)}
+                />
+              )}
               <span>
                 <span className="text-foreground">
                   {item.event.actor?.name ?? actorFallback(item.event)}

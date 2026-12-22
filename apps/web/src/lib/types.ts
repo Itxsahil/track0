@@ -21,3 +21,5 @@ export type SavedView = Outputs["views"]["list"][number];
 export type StateCategory = WorkflowState["category"];
 export type InsightsOverview = Outputs["insights"]["overview"];
 export type CycleBurndown = Outputs["insights"]["burndown"];
+export type Automation = Outputs["automations"]["list"][number];
+export type AutomationRun = Outputs["automations"]["runs"][number];

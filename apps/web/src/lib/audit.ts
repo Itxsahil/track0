@@ -26,6 +26,7 @@ export const AUDIT_AREAS = [
   ["integration", "Integrations"],
   ["import", "Imports"],
   ["sso", "SSO"],
+  ["automation", "Automations"],
 ] as const;
 
 export type AuditArea = (typeof AUDIT_AREAS)[number][0];
@@ -62,6 +63,11 @@ const SENTENCES: Record<string, Describe> = {
   "team.member_removed": (target, data) =>
     `removed ${text(data.member)} from ${target}`,
   "team.cycles_changed": (target) => `changed the cycle settings of ${target}`,
+  "automation.created": (target) => `created the automation ${target}`,
+  "automation.updated": (target) => `changed the automation ${target}`,
+  "automation.toggled": (target, data) =>
+    `turned ${data.enabled ? "on" : "off"} the automation ${target}`,
+  "automation.deleted": (target) => `deleted the automation ${target}`,
   "team.triage_changed": (target, data) =>
     `turned triage ${data.triageEnabled ? "on" : "off"} for ${target}`,
   "team.sla_changed": (target) => `changed the SLAs of ${target}`,
