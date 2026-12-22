@@ -135,6 +135,37 @@ export const invitation = pgTable(
   ]
 );
 
+/**
+ * SSO connections (SAML or OIDC), from Better Auth's SSO plugin. Each one
+ * belongs to a workspace; its owners and admins manage it. Sign-in by email
+ * only uses a connection once its domain is verified through DNS.
+ */
+export const ssoProvider = pgTable(
+  "sso_provider",
+  {
+    id: text("id").primaryKey(),
+    /** For SAML, track0's own entity ID (the IdP is in saml_config). */
+    issuer: text("issuer").notNull(),
+    /** JSON. The OIDC client secret is stored here. */
+    oidcConfig: text("oidc_config"),
+    /** JSON: the IdP's entity ID, sign-in URL and signing certificate. */
+    samlConfig: text("saml_config"),
+    /** Who set it up. */
+    userId: text("user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** Appears in the sign-in URLs and the DNS record name. */
+    providerId: text("provider_id").notNull().unique(),
+    organizationId: text("organization_id").references(() => organization.id, {
+      onDelete: "cascade",
+    }),
+    /** Email domains, comma-separated: "acme.com,acme.io". */
+    domain: text("domain").notNull(),
+    domainVerified: boolean("domain_verified").default(false).notNull(),
+  },
+  (table) => [index("sso_provider_organizationId_idx").on(table.organizationId)]
+);
+
 export const authRelations = defineRelationsPart(
   { user, session, account, verification, organization, member, invitation },
   (r) => ({
