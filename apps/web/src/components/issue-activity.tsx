@@ -2,12 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
-import { Textarea } from "@track0/ui/components/textarea";
 import { ZapIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import { Markdown } from "@/components/markdown";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { cycleTitle, useTeamCycles } from "@/lib/cycles";
 import { Avatar, priorityLabel } from "@/lib/issue-meta";
 import { useProjects } from "@/lib/projects";
@@ -253,11 +252,21 @@ function CommentItem({ comment }: { comment: Comment }) {
       </header>
       {editing ? (
         <div className="grid gap-2">
-          <Textarea
-            aria-label="Edit comment"
+          <RichTextEditor
+            ariaLabel="Edit comment"
             autoFocus
-            onChange={(event) => setBody(event.target.value)}
-            value={body}
+            onCancel={() => {
+              setBody(comment.body);
+              setEditing(false);
+            }}
+            onChange={setBody}
+            onSubmit={() => {
+              if (body.trim() && !save.isPending) {
+                save.mutate();
+              }
+            }}
+            placeholder="Edit the comment…"
+            value={comment.body}
           />
           <div className="flex justify-end gap-2">
             <Button
@@ -290,6 +299,8 @@ function CommentComposer({ issue }: { issue: Issue }) {
   const { workspace } = useWorkspace();
   const queryClient = useQueryClient();
   const [body, setBody] = useState("");
+  // A new key clears the editor after a comment is sent.
+  const [editorKey, setEditorKey] = useState(0);
   const send = useMutation({
     mutationFn: () =>
       client.comments.create({
@@ -299,6 +310,7 @@ function CommentComposer({ issue }: { issue: Issue }) {
       }),
     onSuccess: () => {
       setBody("");
+      setEditorKey((key) => key + 1);
       queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
     },
     onError: (error) => toast.error(error.message),
@@ -316,19 +328,18 @@ function CommentComposer({ issue }: { issue: Issue }) {
         submit();
       }}
     >
-      <Textarea
-        aria-label="Write a comment"
-        onChange={(event) => setBody(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            submit();
-          }
-        }}
-        placeholder="Leave a comment… (Markdown, ⌘/Ctrl + Enter to send)"
-        value={body}
+      <RichTextEditor
+        ariaLabel="Write a comment"
+        key={editorKey}
+        onChange={setBody}
+        onSubmit={submit}
+        placeholder="Leave a comment…"
+        value=""
       />
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end">
+        <span className="text-muted-foreground mr-auto text-xs">
+          ⌘/Ctrl + Enter to send
+        </span>
         <Button
           disabled={!body.trim() || send.isPending}
           size="sm"

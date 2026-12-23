@@ -34,3 +34,49 @@
   --roadmap-bar: #1b64be;
   --roadmap-done: #9dc8f7;
 }
+
+/* Checklist items in the rich-text editor: the box is ::before, and a
+   click on it toggles the item (Lexical's CheckListPlugin reads the
+   width of ::before to know where the box is). */
+.rt-check {
+  position: relative;
+  padding-left: 1.5rem;
+  outline: none;
+  list-style: none;
+}
+
+.rt-check::before {
+  position: absolute;
+  top: 0.2rem;
+  left: 0;
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  content: "";
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.rt-check-on {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.rt-check-on::before {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.rt-check-on::after {
+  position: absolute;
+  top: 0.38rem;
+  left: 0.36rem;
+  width: 0.3rem;
+  height: 0.55rem;
+  pointer-events: none;
+  content: "";
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
