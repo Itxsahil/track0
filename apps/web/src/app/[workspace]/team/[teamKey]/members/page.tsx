@@ -115,7 +115,7 @@ function TeamMembers({ team }: { team: Team }) {
         >
           <select
             aria-label="Person to add"
-            className="border-input bg-background h-8 min-w-56 border px-2 text-xs"
+            className="border-input bg-background h-8 min-w-56 rounded-md border px-2 text-xs"
             onChange={(event) => setAdding(event.target.value)}
             value={adding}
           >

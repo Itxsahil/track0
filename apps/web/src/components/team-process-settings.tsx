@@ -157,7 +157,7 @@ function SlaSetting({ team, canEdit }: { canEdit: boolean; team: Team }) {
               />
               <select
                 aria-label={`${priority.label} unit`}
-                className="border-input bg-background h-8 border px-2 text-xs"
+                className="border-input bg-background h-8 rounded-md border px-2 text-xs"
                 disabled={!canEdit}
                 onChange={(event) =>
                   set(priority.key, {

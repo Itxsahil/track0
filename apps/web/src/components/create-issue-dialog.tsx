@@ -160,7 +160,7 @@ function CreateIssueForm({
 
   return (
     <form
-      className="grid gap-3"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -204,7 +204,7 @@ function CreateIssueForm({
       <input
         aria-label="Issue title"
         autoFocus
-        className="placeholder:text-muted-foreground bg-transparent text-base font-medium outline-none"
+        className="placeholder:text-muted-foreground bg-transparent text-lg font-semibold tracking-tight outline-none"
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={submitOnModEnter}
         placeholder="Issue title"
@@ -260,8 +260,8 @@ function CreateIssueForm({
         />
       </div>
 
-      <DialogFooter>
-        <span className="text-muted-foreground mr-auto text-[11px]">
+      <DialogFooter className="bg-muted/50 -mx-6 -mb-6 rounded-b-xl border-t px-6 py-3">
+        <span className="text-muted-foreground mr-auto text-xs">
           ⌘/Ctrl + Enter to create
         </span>
         <Button disabled={!canSubmit} type="submit">
@@ -312,7 +312,7 @@ export function CreateIssueProvider({
         }}
         open={defaults !== null}
       >
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-2xl">
           {defaults ? (
             <CreateIssueForm
               defaults={defaults}
