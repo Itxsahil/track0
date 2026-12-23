@@ -228,6 +228,7 @@ jobsHolder.stopTrack0Jobs?.();
 jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
   mailer,
   appUrl: ENV.CORS_ORIGIN,
+  storage: storageSettings,
   webhooksAllowPrivateUrls,
 });
 

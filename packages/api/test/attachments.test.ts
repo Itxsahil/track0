@@ -1,9 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
-
+import { attachment } from "@track0/db/schema/tracker";
+import { eq } from "drizzle-orm";
 import { appRouter } from "../src/routers/index";
+
 import {
   attachmentDownloadUrl,
+  cleanUpAttachments,
   linkedAttachmentIds,
   safeFilename,
 } from "../src/services/attachments";
@@ -266,5 +269,173 @@ describe("attachments", () => {
     );
     expect(safeFilename('../"evil".png')).toBe("evil-.png");
     expect(safeFilename("...")).toBe("file");
+  });
+});
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const later = (ms: number) => new Date(Date.now() + ms);
+
+async function rowOf(id: string) {
+  const [row] = await db.select().from(attachment).where(eq(attachment.id, id));
+  return row;
+}
+
+describe("attachment cleanup", () => {
+  test("removes uploads never finished or never linked after a day", async () => {
+    const s = await setup();
+    const unfinished = await call(
+      appRouter.attachments.createUpload,
+      { ...s.W, filename: "a.png", contentType: "image/png", size: 10 },
+      s.as(s.member)
+    );
+    const unlinked = await upload(s, s.member);
+    const clean = (at: Date) => cleanUpAttachments(db, s.storage.settings, at);
+
+    expect(await clean(later(HOUR))).toEqual({ deleted: 0, failed: 0 });
+    expect(await rowOf(unfinished.id)).toBeDefined();
+
+    expect(await clean(later(25 * HOUR))).toEqual({ deleted: 2, failed: 0 });
+    expect(await rowOf(unfinished.id)).toBeUndefined();
+    expect(await rowOf(unlinked.id)).toBeUndefined();
+    expect(s.storage.deleted).toContain(unlinked.key);
+  });
+
+  test("keeps linked files, and removes them a week after the link goes", async () => {
+    const s = await setup();
+    const kept = await upload(s, s.member);
+    const dropped = await upload(s, s.member, {
+      filename: "clip.mp4",
+      contentType: "video/mp4",
+      size: 1000,
+    });
+    const issue = await call(
+      appRouter.issues.create,
+      {
+        ...s.W,
+        teamId: s.eng.id,
+        title: "Two files",
+        description: `![](${kept.path})\n\n![](${dropped.path})`,
+      },
+      s.as(s.member)
+    );
+    const clean = (at: Date) => cleanUpAttachments(db, s.storage.settings, at);
+    expect(await clean(later(30 * DAY))).toEqual({ deleted: 0, failed: 0 });
+
+    // The video is taken out of the description.
+    await call(
+      appRouter.issues.update,
+      { ...s.W, issueId: issue.id, description: `![](${kept.path})` },
+      s.as(s.member)
+    );
+    const removedAt = later(31 * DAY);
+    await clean(removedAt);
+    expect((await rowOf(dropped.id))?.unreferencedSince).toEqual(removedAt);
+    expect(await clean(new Date(removedAt.getTime() + 6 * DAY))).toEqual({
+      deleted: 0,
+      failed: 0,
+    });
+    expect(await clean(new Date(removedAt.getTime() + 8 * DAY))).toEqual({
+      deleted: 1,
+      failed: 0,
+    });
+    expect(await rowOf(dropped.id)).toBeUndefined();
+    expect(await rowOf(kept.id)).toBeDefined();
+  });
+
+  test("a link that comes back, in a comment, stops the countdown", async () => {
+    const s = await setup();
+    const file = await upload(s, s.member);
+    const issue = await call(
+      appRouter.issues.create,
+      {
+        ...s.W,
+        teamId: s.eng.id,
+        title: "Moved to a comment",
+        description: `![](${file.path})`,
+      },
+      s.as(s.member)
+    );
+    await call(
+      appRouter.issues.update,
+      { ...s.W, issueId: issue.id, description: "No image here now" },
+      s.as(s.member)
+    );
+    const clean = (at: Date) => cleanUpAttachments(db, s.storage.settings, at);
+    await clean(later(DAY));
+    expect((await rowOf(file.id))?.unreferencedSince).not.toBeNull();
+
+    await call(
+      appRouter.comments.create,
+      { ...s.W, issueId: issue.id, body: `Here it is: ![](${file.path})` },
+      s.as(s.member)
+    );
+    await clean(later(2 * DAY));
+    expect((await rowOf(file.id))?.unreferencedSince).toBeNull();
+    expect(await clean(later(20 * DAY))).toEqual({ deleted: 0, failed: 0 });
+  });
+
+  test("a deleted comment's files go a week later", async () => {
+    const s = await setup();
+    const file = await upload(s, s.member);
+    const issue = await createIssue(db, {
+      ...s.W,
+      teamId: s.eng.id,
+      actorId: s.member.id,
+      title: "Comment with a screenshot",
+    });
+    const posted = await call(
+      appRouter.comments.create,
+      { ...s.W, issueId: issue.id, body: `![](${file.path})` },
+      s.as(s.member)
+    );
+    await call(
+      appRouter.comments.delete,
+      { ...s.W, commentId: posted.id },
+      s.as(s.member)
+    );
+    const clean = (at: Date) => cleanUpAttachments(db, s.storage.settings, at);
+    const deletedAt = later(HOUR);
+    await clean(deletedAt);
+    expect(await clean(new Date(deletedAt.getTime() + 8 * DAY))).toEqual({
+      deleted: 1,
+      failed: 0,
+    });
+  });
+
+  test("keeps the row when storage won't delete, and retries later", async () => {
+    const s = await setup();
+    const file = await upload(s, s.member);
+    const failing = {
+      ...s.storage.settings,
+      store: {
+        ...s.storage.settings.store,
+        delete: () => Promise.reject(new Error("bucket unreachable")),
+      },
+    };
+    const at = later(25 * HOUR);
+    expect(await cleanUpAttachments(db, failing, at)).toEqual({
+      deleted: 0,
+      failed: 1,
+    });
+    // Claimed, so it isn't shown or linked, but not lost.
+    expect((await rowOf(file.id))?.status).toBe("deleting");
+    expect(await downloadFor(s, s.member, file.id)).toBeNull();
+    // A later run takes the stuck claim again.
+    expect(
+      await cleanUpAttachments(
+        db,
+        s.storage.settings,
+        new Date(at.getTime() + 11 * 60 * 1000)
+      )
+    ).toEqual({ deleted: 1, failed: 0 });
+  });
+
+  test("does nothing without storage", async () => {
+    await setup();
+    expect(await cleanUpAttachments(db, undefined)).toEqual({
+      deleted: 0,
+      failed: 0,
+    });
   });
 });

@@ -152,6 +152,8 @@ docker run -d --name track0-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=localkey -e RUS
 
 Then create a bucket and its CORS rule with any S3 tool, and set `S3_ENDPOINT=http://localhost:9000` and `S3_REGION=us-east-1`. Without the `S3_` settings, attachments are off.
 
+An hourly job removes files nobody can reach any more: uploads never finished or never added to a description or comment after a day, and files a description or comment stopped linking to (an image deleted from it, a deleted comment) after a week, which leaves time to undo.
+
 ### Notifications
 
 Each person's Inbox collects what happened on issues they follow: they're assigned, someone comments, the status changes, or the issue is marked urgent. People follow issues they created, are assigned to or commented on, and anyone can subscribe or unsubscribe on the issue page. Notifications are made from `issue_event` by a job that runs every few seconds. With email set up, unread notifications also go out as a daily digest (or hourly, or off, chosen in the Inbox).
