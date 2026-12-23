@@ -281,9 +281,7 @@ export async function attachmentDownloadUrl(
     return null;
   }
   return storageSettings.store.downloadUrl(file.storageKey, {
-    contentType: file.contentType,
     expiresIn: DOWNLOAD_URL_SECONDS,
-    filename: file.filename,
   });
 }
 
