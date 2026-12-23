@@ -122,7 +122,7 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
   const { setNodeRef, isOver } = useDroppable({ id: state.id });
   const { open } = useCreateIssue();
   return (
-    <section className="bg-muted/50 ring-border/60 flex w-72 shrink-0 flex-col rounded-xl ring-1">
+    <section className="bg-muted/50 ring-border/60 flex max-h-full min-h-0 w-72 shrink-0 flex-col rounded-xl ring-1">
       <header className="flex h-10 items-center gap-2 px-3 text-[13px]">
         <StateIcon category={state.category} color={state.color} />
         <span className="font-medium">{state.name}</span>
@@ -145,7 +145,7 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
       >
         <div
           className={cn(
-            "flex min-h-24 flex-1 flex-col gap-2 rounded-b-xl p-2 pt-0 transition-colors",
+            "flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-b-xl p-2 pt-0 transition-colors",
             isOver && "bg-muted"
           )}
           ref={setNodeRef}
