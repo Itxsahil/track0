@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { IssueRow } from "@/components/issue-row";
-import { StateIcon } from "@/lib/issue-meta";
+import { CATEGORY_COLORS, StateIcon } from "@/lib/issue-meta";
 import { groupByState } from "@/lib/issue-order";
 import type { Issue, WorkflowState } from "@/lib/types";
 
@@ -102,7 +102,7 @@ export function CategoryIssueList({ issues }: { issues: Issue[] }) {
   const groups: Group[] = CATEGORY_ORDER.map(({ category, title }) => ({
     key: category,
     title,
-    icon: <StateIcon category={category} />,
+    icon: <StateIcon category={category} color={CATEGORY_COLORS[category]} />,
     issues: issues.filter((issue) => issue.stateCategory === category),
   })).filter((group) => group.issues.length > 0);
 
