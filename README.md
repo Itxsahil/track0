@@ -152,6 +152,14 @@ To set it up in the Cloudflare dashboard:
    ATTACHMENT_MAX_VIDEO_MB=200
    ```
 
+5. Check the setup:
+
+   ```bash
+   bun run storage:check
+   ```
+
+   It uploads a tiny test image through a signed URL, reads part of it back (as video seeking does), checks the CORS policy for the web app's address (`CORS_ORIGIN`), and deletes it, with a hint for anything that fails. It never prints the keys.
+
 Without the `S3_` settings, attachments are off. The access key ID appears in every signed URL, as S3 signing works, so only the secret access key is treated as a secret.
 
 An hourly job removes files nobody can reach any more: uploads never finished or never added to a description or comment after a day, and files a description or comment stopped linking to (an image deleted from it, a deleted comment) after a week, which leaves time to undo.
