@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { attachment, issue } from "@track0/db/schema/tracker";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { attachment, comment, issue } from "@track0/db/schema/tracker";
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { canSeeTeam, loadTeamAccess } from "../access";
 import type { StorageSettings } from "../storage";
@@ -296,4 +296,124 @@ export function attachmentLimits(storage: StorageSettings | undefined) {
         maxVideoBytes: storage.maxVideoBytes,
       }
     : { enabled: false, maxImageBytes: 0, maxVideoBytes: 0 };
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+/** Abandoned or never-linked uploads go after a day. */
+const UNLINKED_GRACE_MS = 24 * HOUR_MS;
+/** Files no description or comment links to go after a week (time to undo). */
+const UNREFERENCED_GRACE_MS = 7 * 24 * HOUR_MS;
+/** A claim older than this was a cleanup run that died; take it again. */
+const STUCK_CLAIM_MS = 10 * 60 * 1000;
+const CLEANUP_BATCH = 100;
+
+/**
+ * Whether the attachment's issue still links to it, in its description or
+ * any of its comments. strpos, not LIKE: no wildcards to escape.
+ */
+const referencedSql = sql`(
+  exists (
+    select 1 from ${issue}
+    where ${issue.id} = ${attachment.issueId}
+      and strpos(coalesce(${issue.description}, ''), '/api/attachments/' || ${attachment.id}::text || '/') > 0
+  )
+  or exists (
+    select 1 from ${comment}
+    where ${comment.issueId} = ${attachment.issueId}
+      and strpos(${comment.body}, '/api/attachments/' || ${attachment.id}::text || '/') > 0
+  )
+)`;
+
+export interface CleanupResult {
+  deleted: number;
+  /** Files the storage wouldn't delete; their rows stay for the next run. */
+  failed: number;
+}
+
+/**
+ * Removes attachments nobody can reach any more, file first, then row:
+ * uploads never finished or never linked after a day, and files their
+ * issue stopped linking to (an image deleted from a description, a
+ * deleted comment) after a week. Rows are claimed with SKIP LOCKED, so
+ * several servers can run this at once.
+ */
+export async function cleanUpAttachments(
+  db: Executor,
+  storage: StorageSettings | undefined,
+  now = new Date()
+): Promise<CleanupResult> {
+  if (!storage) {
+    return { deleted: 0, failed: 0 };
+  }
+  const at = now.toISOString();
+  // Start the week's countdown for files their issue no longer links to,
+  // and stop it for files linked again.
+  await db
+    .update(attachment)
+    .set({ unreferencedSince: now })
+    .where(
+      and(
+        eq(attachment.status, "ready"),
+        isNotNull(attachment.issueId),
+        isNull(attachment.unreferencedSince),
+        sql`not ${referencedSql}`
+      )
+    );
+  await db
+    .update(attachment)
+    .set({ unreferencedSince: null })
+    .where(
+      and(
+        eq(attachment.status, "ready"),
+        isNotNull(attachment.unreferencedSince),
+        referencedSql
+      )
+    );
+
+  const unlinkedBefore = new Date(now.getTime() - UNLINKED_GRACE_MS);
+  const unreferencedBefore = new Date(now.getTime() - UNREFERENCED_GRACE_MS);
+  const stuckBefore = new Date(now.getTime() - STUCK_CLAIM_MS);
+  const due = db
+    .select({ id: attachment.id })
+    .from(attachment)
+    .where(
+      or(
+        and(
+          inArray(attachment.status, ["pending", "ready"]),
+          isNull(attachment.issueId),
+          lt(attachment.createdAt, unlinkedBefore)
+        ),
+        and(
+          eq(attachment.status, "ready"),
+          lt(attachment.unreferencedSince, unreferencedBefore)
+        ),
+        and(
+          eq(attachment.status, "deleting"),
+          lt(attachment.updatedAt, stuckBefore)
+        )
+      )
+    )
+    .limit(CLEANUP_BATCH)
+    .for("update", { skipLocked: true });
+  const claimed = await db
+    .update(attachment)
+    .set({ status: "deleting", updatedAt: sql`${at}::timestamptz` })
+    .where(inArray(attachment.id, due))
+    .returning({ id: attachment.id, storageKey: attachment.storageKey });
+
+  const result: CleanupResult = { deleted: 0, failed: 0 };
+  // One at a time, so a slow bucket isn't sent a hundred deletes at once.
+  await claimed.reduce(async (previous, row) => {
+    await previous;
+    try {
+      await storage.store.delete(row.storageKey);
+    } catch (error) {
+      console.error(`[attachments] couldn't delete ${row.storageKey}`, error);
+      result.failed += 1;
+      return;
+    }
+    await db.delete(attachment).where(eq(attachment.id, row.id));
+    result.deleted += 1;
+  }, Promise.resolve());
+  return result;
 }

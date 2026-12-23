@@ -1263,8 +1263,18 @@ export const attachment = pgTable(
     contentType: text("content_type").notNull(),
     /** Bytes; the size the browser announced until the upload is confirmed. */
     size: bigint("size", { mode: "number" }).notNull(),
-    /** "pending" until the uploaded file is checked, then "ready". */
+    /**
+     * "pending" until the uploaded file is checked, then "ready";
+     * "deleting" while the cleanup job removes it.
+     */
     status: text("status").notNull().default("pending"),
+    /**
+     * When the cleanup job first saw that no description or comment on
+     * its issue links to it any more; cleared if a link comes back.
+     */
+    unreferencedSince: timestamp("unreferenced_since", {
+      withTimezone: true,
+    }),
     ...timestamps,
   },
   (table) => [
