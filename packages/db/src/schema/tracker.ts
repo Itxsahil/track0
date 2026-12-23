@@ -1236,3 +1236,52 @@ export const automationRun = pgTable(
     ),
   ]
 );
+
+/**
+ * An uploaded image or video. The file lives in object storage (any S3
+ * API: Cloudflare R2, AWS S3, RustFS) under storageKey; descriptions and
+ * comments link to it as /api/attachments/<id>/<filename>, and track0
+ * checks who may see it before handing out a short-lived storage URL.
+ * issueId is empty until a saved description or comment links to it, and
+ * until then only its uploader can see it.
+ */
+export const attachment = pgTable(
+  "attachment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id").references(() => issue.id, {
+      onDelete: "set null",
+    }),
+    uploaderId: text("uploader_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    storageKey: text("storage_key").notNull().unique(),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    /** Bytes; the size the browser announced until the upload is confirmed. */
+    size: bigint("size", { mode: "number" }).notNull(),
+    /**
+     * "pending" until the uploaded file is checked, then "ready";
+     * "deleting" while the cleanup job removes it.
+     */
+    status: text("status").notNull().default("pending"),
+    /**
+     * When the cleanup job first saw that no description or comment on
+     * its issue links to it any more; cleared if a link comes back.
+     */
+    unreferencedSince: timestamp("unreferenced_since", {
+      withTimezone: true,
+    }),
+    ...timestamps,
+  },
+  (table) => [
+    index("attachment_issue_idx").on(table.issueId),
+    index("attachment_workspace_status_idx").on(
+      table.workspaceId,
+      table.status
+    ),
+  ]
+);

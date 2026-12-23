@@ -79,3 +79,23 @@
 .tiptap table {
   border-collapse: collapse;
 }
+
+/* ProseMirror adds a hidden separator <img> after inline nodes; leave it. */
+.tiptap img:not(.ProseMirror-separator),
+.tiptap video {
+  display: block;
+  max-width: 100%;
+  max-height: 28rem;
+  margin: 0.25rem 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.tiptap video {
+  background: black;
+}
+
+.tiptap .ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

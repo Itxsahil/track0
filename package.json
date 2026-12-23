@@ -53,6 +53,7 @@
     "start": "turbo run start",
     "start:server": "turbo run start -F server --",
     "start:web": "turbo run start -F web --",
+    "storage:check": "cd apps/server && bun run storage:check",
     "test": "turbo run test"
   },
   "overrides": {
