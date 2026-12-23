@@ -15,7 +15,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
-import { Textarea } from "@track0/ui/components/textarea";
 import { CornerDownRightIcon } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useState } from "react";
@@ -29,6 +28,7 @@ import {
   StatePicker,
 } from "@/components/issue-pickers";
 import { ProjectPicker } from "@/components/project-pickers";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { isTypingTarget } from "@/lib/keyboard";
 import { useProjects } from "@/lib/projects";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
@@ -237,13 +237,12 @@ function CreateIssueForm({
         placeholder="Issue title"
         value={title}
       />
-      <Textarea
-        aria-label="Description"
-        className="min-h-24 resize-y"
-        onChange={(event) => setDescription(event.target.value)}
-        onKeyDown={submitOnModEnter}
-        placeholder="Add a description… (Markdown)"
-        value={description}
+      <RichTextEditor
+        ariaLabel="Description"
+        onChange={setDescription}
+        onSubmit={submit}
+        placeholder="Add a description…"
+        value=""
       />
 
       <div className="flex flex-wrap items-center gap-1">
