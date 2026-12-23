@@ -87,7 +87,7 @@ function AddRelation({ issue, onDone }: { issue: Issue; onDone: () => void }) {
   );
 
   return (
-    <div className="ring-foreground/10 grid gap-2 p-2 ring-1">
+    <div className="ring-foreground/10 grid gap-2 rounded-lg p-2 ring-1">
       <div className="flex items-center gap-2">
         <select
           aria-label="Relation"

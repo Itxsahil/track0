@@ -153,7 +153,7 @@ function DomainVerification({ connection }: { connection: Connection }) {
   });
 
   return (
-    <div className="grid gap-2 border border-amber-500/40 bg-amber-500/5 p-3">
+    <div className="grid gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
       <p className="text-xs">
         Prove that your company owns {connection.domain}: add this TXT record in
         its DNS, then press Verify. Until then nobody can sign in with this

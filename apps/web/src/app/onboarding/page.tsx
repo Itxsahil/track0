@@ -86,7 +86,7 @@ export default function OnboardingPage() {
   return (
     <main className="flex min-h-svh items-center justify-center p-4">
       <form
-        className="bg-card ring-foreground/10 grid w-full max-w-sm gap-5 p-6 ring-1"
+        className="bg-card ring-foreground/10 grid w-full max-w-sm gap-5 rounded-xl p-6 ring-1"
         onSubmit={submit}
       >
         <div>

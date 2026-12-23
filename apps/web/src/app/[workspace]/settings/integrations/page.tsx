@@ -34,7 +34,7 @@ function GitHubCard() {
   const { configured, installUrl, installations } = status.data;
 
   return (
-    <section className="ring-foreground/10 grid gap-3 p-4 ring-1">
+    <section className="ring-foreground/10 grid gap-3 rounded-lg p-4 ring-1">
       <header className="flex items-center gap-2">
         <GitPullRequestIcon className="size-4" />
         <h2 className="text-sm font-medium">GitHub</h2>

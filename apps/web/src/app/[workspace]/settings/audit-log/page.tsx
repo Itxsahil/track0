@@ -102,7 +102,7 @@ export default function AuditLogPage() {
               <div className="flex gap-2">
                 <select
                   aria-label="Area"
-                  className="border-input bg-background h-8 border px-2 text-xs"
+                  className="border-input bg-background h-8 rounded-md border px-2 text-xs"
                   onChange={(event) =>
                     setArea(
                       isArea(event.target.value) ? event.target.value : ""
@@ -119,7 +119,7 @@ export default function AuditLogPage() {
                 </select>
                 <select
                   aria-label="Person"
-                  className="border-input bg-background h-8 border px-2 text-xs"
+                  className="border-input bg-background h-8 rounded-md border px-2 text-xs"
                   onChange={(event) => setActorId(event.target.value)}
                   value={actorId}
                 >
