@@ -24,7 +24,7 @@ function GroupSection({ group }: { group: Group }) {
   const { open } = useCreateIssue();
   return (
     <section>
-      <div className="bg-muted/40 sticky top-11 z-[5] flex h-9 items-center gap-2 border-b px-4 text-xs">
+      <div className="bg-muted/60 sticky top-14 z-[5] flex h-9 items-center gap-2 border-b px-4 text-[13px] backdrop-blur-sm md:px-6">
         <button
           aria-expanded={!collapsed}
           className="flex items-center gap-2"
@@ -36,7 +36,9 @@ function GroupSection({ group }: { group: Group }) {
           />
           {group.icon}
           <span className="font-medium">{group.title}</span>
-          <span className="text-muted-foreground">{group.issues.length}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {group.issues.length}
+          </span>
         </button>
         {group.state ? (
           <Button
