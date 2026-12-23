@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
-import { Textarea } from "@track0/ui/components/textarea";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -36,6 +35,7 @@ import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
 import { ModeToggle } from "@/components/mode-toggle";
 import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { SlaBadge } from "@/components/sla-badge";
 import { useTeamCycles } from "@/lib/cycles";
 import {
@@ -94,24 +94,23 @@ function Description({ issue }: { issue: Issue }) {
   if (editing) {
     return (
       <div className="grid gap-2">
-        <Textarea
-          aria-label="Description"
+        <RichTextEditor
+          ariaLabel="Description"
           autoFocus
-          className="min-h-40 font-mono text-xs"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-              save();
-            }
-            if (event.key === "Escape") {
-              setDraft(issue.description ?? "");
-              setEditing(false);
-            }
+          contentClassName="min-h-40"
+          onCancel={() => {
+            setDraft(issue.description ?? "");
+            setEditing(false);
           }}
-          placeholder="Describe the issue… (Markdown)"
-          value={draft}
+          onChange={setDraft}
+          onSubmit={save}
+          placeholder="Describe the issue…"
+          value={issue.description ?? ""}
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-muted-foreground mr-auto text-xs">
+            ⌘/Ctrl + Enter to save, Esc to cancel
+          </span>
           <Button
             onClick={() => {
               setDraft(issue.description ?? "");
