@@ -10,16 +10,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@track0/ui/components/dialog";
-import { Input } from "@track0/ui/components/input";
 import { Textarea } from "@track0/ui/components/textarea";
 import { DiamondIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import { AccountMenu } from "@/components/account-menu";
 import { useCreateIssue } from "@/components/create-issue-dialog";
+import { DatePicker } from "@/components/date-picker";
 import { CategoryIssueList } from "@/components/issue-list";
 import { AssigneePicker } from "@/components/issue-pickers";
 import Loader from "@/components/loader";
@@ -197,14 +196,11 @@ function MilestoneRow({ milestone }: { milestone: Milestone }) {
           value={name}
         />
       </span>
-      <Input
-        aria-label="Milestone target date"
-        className="h-7"
-        onChange={(event) =>
-          update.mutate({ targetDate: event.target.value || null })
-        }
-        type="date"
-        value={milestone.targetDate ?? ""}
+      <DatePicker
+        label="Milestone target date"
+        onChange={(targetDate) => update.mutate({ targetDate })}
+        placeholder="No target"
+        value={milestone.targetDate}
       />
       <ProgressBar counts={milestone} />
       <Button
@@ -388,25 +384,19 @@ function Properties({ project }: { project: ProjectDetail }) {
         />
       </Property>
       <Property label="Start date">
-        <Input
-          aria-label="Start date"
-          className="h-7"
-          onChange={(event) =>
-            update.mutate({ startDate: event.target.value || null })
-          }
-          type="date"
-          value={project.startDate ?? ""}
+        <DatePicker
+          label="Start date"
+          onChange={(startDate) => update.mutate({ startDate })}
+          placeholder="No start date"
+          value={project.startDate}
         />
       </Property>
       <Property label="Target date">
-        <Input
-          aria-label="Target date"
-          className="h-7"
-          onChange={(event) =>
-            update.mutate({ targetDate: event.target.value || null })
-          }
-          type="date"
-          value={project.targetDate ?? ""}
+        <DatePicker
+          label="Target date"
+          onChange={(targetDate) => update.mutate({ targetDate })}
+          placeholder="No target date"
+          value={project.targetDate}
         />
       </Property>
       <Property label="Progress">

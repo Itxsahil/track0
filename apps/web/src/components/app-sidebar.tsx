@@ -3,6 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@track0/ui/components/collapsible";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -17,6 +22,7 @@ import {
   BoxIcon,
   ChartColumnIcon,
   ChartGanttIcon,
+  ChevronRightIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
   DownloadIcon,
@@ -38,6 +44,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
@@ -238,6 +245,113 @@ function CycleCard({ team }: { team: Team | undefined }) {
   );
 }
 
+const EXPANDED_TEAMS_KEY = "track0:sidebar-teams:";
+
+/**
+ * Which teams you've opened or shut in the sidebar, kept per workspace in
+ * localStorage so they stay that way across visits.
+ */
+function useExpandedTeams(workspaceId: string) {
+  const [expanded, setAll] = useState<Record<string, boolean>>({});
+  const storageKey = `${EXPANDED_TEAMS_KEY}${workspaceId}`;
+
+  // Read after mount, so the server render and the first client render match.
+  useEffect(() => {
+    try {
+      const stored: unknown = JSON.parse(
+        window.localStorage.getItem(storageKey) ?? "{}"
+      );
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+        setAll(
+          Object.fromEntries(
+            Object.entries(stored).filter(
+              (entry): entry is [string, boolean] =>
+                typeof entry[1] === "boolean"
+            )
+          )
+        );
+      }
+    } catch {
+      // A bad or blocked entry just means every team starts at its default.
+    }
+  }, [storageKey]);
+
+  const setExpanded = (teamId: string, open: boolean) => {
+    setAll((current) => {
+      const next = { ...current, [teamId]: open };
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // Storage is full or blocked: the choice lasts until the page reloads.
+      }
+      return next;
+    });
+  };
+
+  return { expanded, setExpanded };
+}
+
+/** A team's name, which opens and shuts the list of its pages. */
+function TeamSection({
+  team,
+  base,
+  active,
+  expanded,
+  onExpandedChange,
+}: {
+  team: Team;
+  base: string;
+  /** One of the team's pages is open. */
+  active: boolean;
+  expanded: boolean;
+  onExpandedChange: (open: boolean) => void;
+}) {
+  const teamBase = `${base}/team/${team.key}`;
+  return (
+    <Collapsible onOpenChange={onExpandedChange} open={expanded}>
+      <CollapsibleTrigger
+        className={cn(
+          "group/team flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors outline-none",
+          "focus-visible:ring-ring/50 hover:bg-foreground/5 focus-visible:ring-3",
+          active && !expanded
+            ? "text-foreground font-medium"
+            : "text-foreground/70 hover:text-foreground"
+        )}
+      >
+        <span className="bg-muted text-muted-foreground inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-0.5 font-mono text-[9px] font-medium">
+          {team.key.slice(0, 3)}
+        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate">{team.name}</span>
+          {team.private ? (
+            <LockIcon
+              aria-label="Private team"
+              className="text-muted-foreground size-3 shrink-0"
+            />
+          ) : null}
+        </span>
+        <ChevronRightIcon
+          aria-hidden
+          className="text-muted-foreground size-3.5 shrink-0 transition-transform duration-150 group-data-panel-open/team:rotate-90 motion-reduce:transition-none"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="grid gap-0.5 pt-0.5 pl-6">
+          <NavLink exact href={teamBase}>
+            Issues
+          </NavLink>
+          {team.triageEnabled ? (
+            <NavLink href={`${teamBase}/triage`}>Triage</NavLink>
+          ) : null}
+          <NavLink href={`${teamBase}/cycles`}>Cycles</NavLink>
+          <NavLink href={`${teamBase}/workflow`}>Workflow</NavLink>
+          <NavLink href={`${teamBase}/members`}>Members</NavLink>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 export function AppSidebar() {
   const { workspace, teams, me, members } = useWorkspace();
   const pathname = usePathname();
@@ -252,10 +366,15 @@ export function AppSidebar() {
   );
   const { open: openCreateIssue } = useCreateIssue();
   const base = `/${workspace.slug}`;
-  // The team whose pages are open shows its own pages under its name.
   const activeTeam = teams.find((team) =>
     pathname.startsWith(`${base}/team/${team.key}`)
   );
+  const { expanded: expandedTeams, setExpanded: setTeamExpanded } =
+    useExpandedTeams(workspace.id);
+  // A team you haven't opened or shut yourself is open while you're on its
+  // pages, and shut otherwise.
+  const teamExpanded = (team: Team) =>
+    expandedTeams[team.id] ?? activeTeam?.id === team.id;
 
   return (
     <aside className="text-foreground flex w-60 shrink-0 flex-col">
@@ -274,7 +393,7 @@ export function AppSidebar() {
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-3">
+      <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-3 [&::-webkit-scrollbar]:hidden">
         <button
           className="border-border/70 bg-background/60 text-muted-foreground hover:bg-background hover:text-foreground flex h-8 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors"
           onClick={() =>
@@ -323,45 +442,14 @@ export function AppSidebar() {
             {isGuest ? null : <CreateTeamDialog />}
           </SectionLabel>
           {teams.map((team) => (
-            <div className="grid gap-0.5" key={team.id}>
-              <NavLink
-                exact
-                href={`${base}/team/${team.key}`}
-                icon={
-                  <span className="bg-muted text-muted-foreground inline-flex h-4 min-w-4 items-center justify-center rounded px-0.5 font-mono text-[9px] font-medium">
-                    {team.key.slice(0, 3)}
-                  </span>
-                }
-              >
-                <span className="flex items-center gap-1.5">
-                  {team.name}
-                  {team.private ? (
-                    <LockIcon
-                      aria-label="Private team"
-                      className="text-muted-foreground size-3"
-                    />
-                  ) : null}
-                </span>
-              </NavLink>
-              {activeTeam?.id === team.id ? (
-                <div className="grid gap-0.5 pl-6">
-                  {team.triageEnabled ? (
-                    <NavLink href={`${base}/team/${team.key}/triage`}>
-                      Triage
-                    </NavLink>
-                  ) : null}
-                  <NavLink href={`${base}/team/${team.key}/cycles`}>
-                    Cycles
-                  </NavLink>
-                  <NavLink href={`${base}/team/${team.key}/workflow`}>
-                    Workflow
-                  </NavLink>
-                  <NavLink href={`${base}/team/${team.key}/members`}>
-                    Members
-                  </NavLink>
-                </div>
-              ) : null}
-            </div>
+            <TeamSection
+              active={activeTeam?.id === team.id}
+              base={base}
+              expanded={teamExpanded(team)}
+              key={team.id}
+              onExpandedChange={(open) => setTeamExpanded(team.id, open)}
+              team={team}
+            />
           ))}
         </nav>
 

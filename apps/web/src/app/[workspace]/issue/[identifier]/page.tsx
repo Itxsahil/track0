@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
-import { Input } from "@track0/ui/components/input";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -20,6 +19,7 @@ import { useCurrentIssue } from "@/components/command-menu";
 import type { CreateIssueDefaults } from "@/components/create-issue-dialog";
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CustomFieldProperties } from "@/components/custom-field-properties";
+import { DatePicker } from "@/components/date-picker";
 import { IssueActivityFeed } from "@/components/issue-activity";
 import {
   AssigneePicker,
@@ -397,16 +397,13 @@ function Properties({ issue }: { issue: Issue }) {
       {issue.projectId ? <MilestoneProperty issue={issue} /> : null}
       <CycleProperty issue={issue} />
       <Property label="Due date">
-        <Input
-          aria-label="Due date"
-          className="h-7"
-          onChange={(event) =>
-            update.mutate({
-              input: { issueId: issue.id, dueDate: event.target.value || null },
-            })
+        <DatePicker
+          label="Due date"
+          onChange={(dueDate) =>
+            update.mutate({ input: { issueId: issue.id, dueDate } })
           }
-          type="date"
-          value={issue.dueDate ?? ""}
+          placeholder="No due date"
+          value={issue.dueDate}
         />
       </Property>
       {issue.slaDueAt ? (
