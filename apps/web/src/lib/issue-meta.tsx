@@ -52,6 +52,19 @@ export function PriorityIcon({
   }
 }
 
+/**
+ * A color per state category, the same as a new team's default states, for
+ * places that group issues from several teams by category (My issues),
+ * where no one team's state colors apply.
+ */
+export const CATEGORY_COLORS: Record<StateCategory, string> = {
+  backlog: "#95a2b3",
+  unstarted: "#e2e2e2",
+  started: "#f2c94c",
+  completed: "#4cb782",
+  canceled: "#95a2b3",
+};
+
 export function StateIcon({
   category,
   color,
