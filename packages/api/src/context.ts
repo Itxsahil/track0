@@ -3,6 +3,7 @@ import type { Database } from "@track0/db";
 
 import type { Publish } from "./realtime";
 import type { GitHubConfig } from "./services/github";
+import type { StorageSettings } from "./storage";
 
 export interface Context {
   /**
@@ -21,6 +22,11 @@ export interface Context {
   /** Where the request came from, for the audit log. */
   request?: { ip?: string | null; userAgent?: string | null };
   session: Session | null;
+  /**
+   * Where attachments are stored, and the size limits. Missing when the
+   * server has no storage set up, which turns attachments off.
+   */
+  storage?: StorageSettings;
   /**
    * Whether webhooks may point at private and local addresses. Off unless
    * the server sets WEBHOOK_ALLOW_PRIVATE_URLS.

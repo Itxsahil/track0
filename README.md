@@ -109,6 +109,44 @@ EMAIL_FROM="track0 <no-reply@example.com>"
 
 Without `SMTP_URL`, invitation links are printed in the server log instead, and digests are skipped.
 
+### Images and videos
+
+Paste, drop or attach images (PNG, JPEG, GIF, WebP, AVIF) and videos (MP4, WebM, MOV) in descriptions and comments. Files go straight from the browser to any S3-compatible bucket, such as Cloudflare R2, AWS S3 or a self-hosted RustFS, and never through the track0 server. Descriptions link to them as `/api/attachments/<id>/<name>`; track0 checks that the viewer can see the issue, then redirects to a short-lived signed URL, so videos stream and seek straight from the bucket. Set these in `apps/server/.env`:
+
+```bash
+# Cloudflare R2: https://<account id>.r2.cloudflarestorage.com, region "auto"
+S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+S3_BUCKET=track0
+S3_REGION=auto
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+# Largest image and video, in megabytes
+ATTACHMENT_MAX_IMAGE_MB=20
+ATTACHMENT_MAX_VIDEO_MB=200
+```
+
+Keep the bucket private, and give it a CORS rule so the web app can upload to it and play videos from it (replace the origin with your web app's address):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://track0.example.com"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["Content-Range", "Accept-Ranges", "Content-Length", "ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+To try it locally, RustFS runs in one container:
+
+```bash
+docker run -d --name track0-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=localkey -e RUSTFS_SECRET_KEY=localsecret rustfs/rustfs /data
+```
+
+Then create a bucket and its CORS rule with any S3 tool, and set `S3_ENDPOINT=http://localhost:9000` and `S3_REGION=us-east-1`. Without the `S3_` settings, attachments are off.
+
 ### Notifications
 
 Each person's Inbox collects what happened on issues they follow: they're assigned, someone comments, the status changes, or the issue is marked urgent. People follow issues they created, are assigned to or commented on, and anyone can subscribe or unsubscribe on the issue page. Notifications are made from `issue_event` by a job that runs every few seconds. With email set up, unread notifications also go out as a daily digest (or hourly, or off, chosen in the Inbox).
