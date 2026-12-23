@@ -12,7 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
 import { cn } from "@track0/ui/lib/utils";
-import { BotIcon, CircleUserIcon, RefreshCwIcon, TagIcon } from "lucide-react";
+import {
+  BotIcon,
+  CircleUserIcon,
+  InboxIcon,
+  RefreshCwIcon,
+  TagIcon,
+} from "lucide-react";
 import { cycleDates, cycleTitle, useTeamCycles } from "@/lib/cycles";
 import {
   Avatar,
@@ -35,7 +41,7 @@ export function triggerButton(look: Look, label: string) {
   return (
     <Button
       aria-label={label}
-      className={cn(look === "full" && "justify-start")}
+      className={cn(look === "full" && "max-w-full min-w-0 justify-start")}
       size={look === "icon" ? "icon-xs" : "sm"}
       title={label}
       variant="ghost"
@@ -48,12 +54,15 @@ export function stopRowClick(event: React.MouseEvent) {
   event.stopPropagation();
 }
 
+const TRIAGE = "__triage__";
+
 export function StatePicker({
   teamId,
   stateId,
   stateName,
   category,
   onChange,
+  triage,
   look = "icon",
 }: {
   teamId: string;
@@ -61,6 +70,12 @@ export function StatePicker({
   stateName: string;
   category: WorkflowState["category"];
   onChange: (state: WorkflowState) => void;
+  /**
+   * Offers "Triage" as a choice (the create dialog, for teams with triage
+   * on). While it's selected no state is checked, though the issue sits
+   * in a backlog state underneath.
+   */
+  triage?: { selected: boolean; onSelect: () => void };
   look?: Look;
 }) {
   const states = useTeamStates(teamId);
@@ -79,13 +94,23 @@ export function StatePicker({
           <DropdownMenuLabel>Status</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={(value) => {
+              if (value === TRIAGE) {
+                triage?.onSelect();
+                return;
+              }
               const next = states.data?.find((state) => state.id === value);
               if (next) {
                 onChange(next);
               }
             }}
-            value={stateId}
+            value={triage?.selected ? TRIAGE : stateId}
           >
+            {triage ? (
+              <DropdownMenuRadioItem value={TRIAGE}>
+                <InboxIcon className="text-muted-foreground" />
+                Triage
+              </DropdownMenuRadioItem>
+            ) : null}
             {(states.data ?? []).map((state) => (
               <DropdownMenuRadioItem key={state.id} value={state.id}>
                 <StateIcon category={state.category} color={state.color} />
@@ -228,10 +253,13 @@ export function LabelPicker({
         render={triggerButton(look, "Labels")}
       >
         <TagIcon className="text-muted-foreground" />
-        {look === "full" &&
-          (selected.length > 0
-            ? selected.map((label) => label.name).join(", ")
-            : "Add labels")}
+        {look === "full" && (
+          <span className="truncate">
+            {selected.length > 0
+              ? selected.map((label) => label.name).join(", ")
+              : "Add labels"}
+          </span>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-48" onClick={stopRowClick}>
         <DropdownMenuGroup>

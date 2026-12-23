@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
 import { Textarea } from "@track0/ui/components/textarea";
+import { CornerDownRightIcon } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -36,7 +37,8 @@ import { client, orpc } from "@/utils/orpc";
 export interface CreateIssueDefaults {
   assigneeId?: string | null;
   cycleId?: string | null;
-  parentId?: string;
+  /** Set when adding a sub-issue: shown in the dialog and linked on create. */
+  parent?: { id: string; identifier: string; title: string };
   projectId?: string | null;
   stateId?: string;
   teamId?: string;
@@ -54,6 +56,24 @@ export function useCreateIssue(): CreateIssueContextValue {
     throw new Error("useCreateIssue must be used inside CreateIssueProvider");
   }
   return value;
+}
+
+/** "Sub-issue of ENG-12 Title", under the dialog's heading. */
+function ParentLine({
+  parent,
+}: {
+  parent: NonNullable<CreateIssueDefaults["parent"]>;
+}) {
+  return (
+    <p className="text-muted-foreground -mt-2 flex min-w-0 items-center gap-1.5 text-xs">
+      <CornerDownRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="shrink-0">Sub-issue of</span>
+      <span className="text-foreground shrink-0 font-mono">
+        {parent.identifier}
+      </span>
+      <span className="truncate">{parent.title}</span>
+    </p>
+  );
 }
 
 function CreateIssueForm({
@@ -88,9 +108,13 @@ function CreateIssueForm({
   // With triage on, issues filed without a status (and all of a guest's)
   // wait in the team's queue.
   const myRole = members.find((member) => member.id === me.id)?.role ?? "";
-  const toTriage = Boolean(
-    team?.triageEnabled && (!chosenStateId || myRole.startsWith("guest"))
-  );
+  const isGuest = myRole.startsWith("guest");
+  const toTriage = Boolean(team?.triageEnabled && (!chosenStateId || isGuest));
+  // Members of a team with triage on can send the issue there by choice.
+  const triageChoice =
+    team?.triageEnabled && !isGuest
+      ? { selected: toTriage, onSelect: () => setChosenStateId(undefined) }
+      : undefined;
   // Until a state is picked, show where the server will put the issue.
   const state =
     states.data?.find((entry) => entry.id === chosenStateId) ??
@@ -107,7 +131,7 @@ function CreateIssueForm({
         priority,
         assigneeId,
         stateId: chosenStateId,
-        parentId: defaults.parentId,
+        parentId: defaults.parent?.id,
         cycleId,
         projectId,
       });
@@ -198,8 +222,11 @@ function CreateIssueForm({
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <DialogTitle>New issue</DialogTitle>
+        <DialogTitle>
+          {defaults.parent ? "New sub-issue" : "New issue"}
+        </DialogTitle>
       </div>
+      {defaults.parent ? <ParentLine parent={defaults.parent} /> : null}
 
       <input
         aria-label="Issue title"
@@ -228,6 +255,7 @@ function CreateIssueForm({
             stateId={state.id}
             stateName={toTriage ? "Triage" : state.name}
             teamId={teamId}
+            triage={triageChoice}
           />
         ) : null}
         <PriorityPicker
