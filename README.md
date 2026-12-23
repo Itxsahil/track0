@@ -117,6 +117,61 @@ EMAIL_FROM="track0 <no-reply@example.com>"
 
 Without `SMTP_URL`, invitation links are printed in the server log instead, and digests are skipped.
 
+### Images and videos
+
+Paste, drop or attach images (PNG, JPEG, GIF, WebP, AVIF) and videos (MP4, WebM, MOV) in descriptions and comments. Files are stored in Cloudflare R2, which has no egress fees, so watching videos costs nothing extra. They go straight from the browser to the bucket and never through the track0 server. Descriptions link to them as `/api/attachments/<id>/<name>`; track0 checks that the viewer can see the issue, then redirects to a short-lived signed URL, so videos stream and seek straight from R2.
+
+To set it up in the Cloudflare dashboard:
+
+1. **R2 → Create bucket**, for example `track0`. Keep it private: no public access or custom domain is needed.
+2. **R2 → Manage API tokens → Create API token** with **Object Read & Write**, limited to that bucket. Note the access key ID, the secret access key and the S3 endpoint, `https://<account id>.r2.cloudflarestorage.com`.
+3. **Your bucket → Settings → CORS policy**, so the web app can upload to the bucket and play videos from it (use your web app's address):
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://track0.example.com"],
+       "AllowedMethods": ["GET", "PUT", "HEAD"],
+       "AllowedHeaders": ["*"],
+       "ExposeHeaders": ["Content-Range", "Accept-Ranges", "Content-Length", "ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+4. Set these in `apps/server/.env`:
+
+   ```bash
+   S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   S3_BUCKET=track0
+   S3_REGION=auto
+   S3_ACCESS_KEY_ID=...
+   S3_SECRET_ACCESS_KEY=...
+   # Largest image and video, in megabytes
+   ATTACHMENT_MAX_IMAGE_MB=20
+   ATTACHMENT_MAX_VIDEO_MB=200
+   ```
+
+5. Check the setup:
+
+   ```bash
+   bun run storage:check
+   ```
+
+   It uploads a tiny test image through a signed URL, reads part of it back (as video seeking does), checks the CORS policy for the web app's address (`CORS_ORIGIN`), and deletes it, with a hint for anything that fails. It never prints the keys.
+
+Without the `S3_` settings, attachments are off. The access key ID appears in every signed URL, as S3 signing works, so only the secret access key is treated as a secret.
+
+An hourly job removes files nobody can reach any more: uploads never finished or never added to a description or comment after a day, and files a description or comment stopped linking to (an image deleted from it, a deleted comment) after a week, which leaves time to undo.
+
+The settings work with any S3-compatible store, too. For local development without an R2 account, RustFS runs in one container:
+
+```bash
+docker run -d --name track0-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=localkey -e RUSTFS_SECRET_KEY=localsecret rustfs/rustfs /data
+```
+
+Create a bucket and the same CORS rule with any S3 tool, then set `S3_ENDPOINT=http://localhost:9000` and `S3_REGION=us-east-1`.
+
 ### Notifications
 
 Each person's Inbox collects what happened on issues they follow: they're assigned, someone comments, the status changes, or the issue is marked urgent. People follow issues they created, are assigned to or commented on, and anyone can subscribe or unsubscribe on the issue page. Notifications are made from `issue_event` by a job that runs every few seconds. With email set up, unread notifications also go out as a daily digest (or hourly, or off, chosen in the Inbox).

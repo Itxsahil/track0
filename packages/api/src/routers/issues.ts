@@ -9,6 +9,7 @@ import {
 import type { Context } from "../context";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
 import { isAgent } from "../services/agents";
+import { linkAttachments } from "../services/attachments";
 import { notFound } from "../services/errors";
 import { listIssuePullRequests } from "../services/github";
 import {
@@ -218,6 +219,12 @@ export const issuesRouter = {
         actorId,
         alwaysTriage,
       });
+      await linkAttachments(context.db, {
+        actorId,
+        issueId: created.id,
+        markdown: input.description,
+        workspaceId: input.workspaceId,
+      });
       context.publish(input.workspaceId, {
         entity: "issue",
         action: "created",
@@ -257,6 +264,12 @@ export const issuesRouter = {
       }
       const actorId = context.session.user.id;
       const updated = await updateIssue(context.db, { ...input, actorId });
+      await linkAttachments(context.db, {
+        actorId,
+        issueId: updated.id,
+        markdown: input.description,
+        workspaceId: input.workspaceId,
+      });
       context.publish(input.workspaceId, {
         entity: "issue",
         action: "updated",

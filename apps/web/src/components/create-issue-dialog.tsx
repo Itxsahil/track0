@@ -239,6 +239,9 @@ function CreateIssueForm({
       />
       <RichTextEditor
         ariaLabel="Description"
+        // A long description or tall images scroll inside the editor, so
+        // the dialog stays on screen with Create in view.
+        contentClassName="max-h-[min(22rem,40dvh)] overflow-y-auto"
         onChange={setDescription}
         onSubmit={submit}
         placeholder="Add a description…"
