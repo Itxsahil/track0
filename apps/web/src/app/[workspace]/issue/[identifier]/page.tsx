@@ -128,24 +128,36 @@ function Description({ issue }: { issue: Issue }) {
       </div>
     );
   }
+  const startEditing = () => {
+    setDraft(issue.description ?? "");
+    setEditing(true);
+  };
+  if (!issue.description) {
+    return (
+      <button
+        className="hover:bg-muted/50 text-muted-foreground -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left text-sm transition-colors"
+        onClick={startEditing}
+        type="button"
+      >
+        Add a description…
+      </button>
+    );
+  }
+  // The edit button lies behind the text, so a click on the text edits
+  // it, while links, images and videos (which a button can't contain)
+  // catch their own clicks.
   return (
-    <button
-      aria-label="Edit description"
-      className="hover:bg-muted/50 -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left transition-colors"
-      onClick={() => {
-        setDraft(issue.description ?? "");
-        setEditing(true);
-      }}
-      type="button"
-    >
-      {issue.description ? (
+    <div className="hover:bg-muted/50 relative -mx-2 rounded-md px-2 py-1 transition-colors">
+      <button
+        aria-label="Edit description"
+        className="focus-visible:ring-ring/50 absolute inset-0 rounded-md outline-none focus-visible:ring-3"
+        onClick={startEditing}
+        type="button"
+      />
+      <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_video]:pointer-events-auto">
         <Markdown>{issue.description}</Markdown>
-      ) : (
-        <span className="text-muted-foreground text-sm">
-          Add a description…
-        </span>
-      )}
-    </button>
+      </div>
+    </div>
   );
 }
 

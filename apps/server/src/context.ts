@@ -4,6 +4,7 @@ import { ENV } from "./env.server";
 import { githubSettings } from "./github";
 import { publish } from "./realtime";
 import { auth, db } from "./services";
+import { storageSettings } from "./storage";
 
 export interface CreateContextOptions {
   context: HonoContext;
@@ -24,6 +25,7 @@ export async function createContext({
     session,
     request,
     github: githubSettings,
+    storage: storageSettings,
     webhooksAllowPrivateUrls: ENV.WEBHOOK_ALLOW_PRIVATE_URLS === true,
   };
 }

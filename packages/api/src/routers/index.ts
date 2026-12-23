@@ -1,8 +1,8 @@
 import type { RouterClient } from "@orpc/server";
-
 import { publicProcedure } from "../index";
 import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
+import { attachmentsRouter } from "./attachments";
 import { auditLogRouter } from "./audit-log";
 import { automationsRouter } from "./automations";
 import { commentsRouter } from "./comments";
@@ -27,6 +27,7 @@ export const appRouter = {
   teams: teamsRouter,
   triage: triageRouter,
   issues: issuesRouter,
+  attachments: attachmentsRouter,
   labels: labelsRouter,
   comments: commentsRouter,
   cycles: cyclesRouter,

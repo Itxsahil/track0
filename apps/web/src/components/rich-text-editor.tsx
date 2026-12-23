@@ -1,5 +1,6 @@
 "use client";
 
+import FileHandler from "@tiptap/extension-file-handler";
 import { Placeholder } from "@tiptap/extensions";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -9,6 +10,7 @@ import {
   BoldIcon,
   CodeIcon,
   Heading2Icon,
+  ImagePlusIcon,
   ItalicIcon,
   LinkIcon,
   ListChecksIcon,
@@ -18,10 +20,24 @@ import {
   StrikethroughIcon,
   TextQuoteIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { PROSE_CLASSES } from "@/components/markdown";
-import { normalizeUrl, richTextExtensions } from "@/lib/rich-text";
+import {
+  ACCEPTED_TYPES,
+  fileProblem,
+  resolveMediaSource,
+  uploadAttachment,
+  useAttachmentLimits,
+} from "@/lib/attachments";
+import {
+  isVideoSource,
+  markdownToDoc,
+  normalizeUrl,
+  richTextExtensions,
+} from "@/lib/rich-text";
+import { useWorkspace } from "@/lib/workspace";
 
 const MOD =
   typeof navigator !== "undefined" && /Mac/u.test(navigator.platform)
@@ -93,7 +109,13 @@ function LinkInput({ onDone }: { onDone: (url: string | null) => void }) {
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({
+  editor,
+  onAttach,
+}: {
+  editor: Editor;
+  onAttach?: () => void;
+}) {
   const [linking, setLinking] = useState(false);
   // Re-render only when what the buttons show changes.
   const active = useEditorState({
@@ -215,6 +237,112 @@ function Toolbar({ editor }: { editor: Editor }) {
       >
         <SquareCodeIcon />
       </ToolbarButton>
+      {onAttach ? (
+        <>
+          <span aria-hidden className="bg-border mx-1 h-4 w-px" />
+          <ToolbarButton
+            label="Attach an image or video (or paste, or drop it here)"
+            onClick={onAttach}
+            pressed={false}
+          >
+            <ImagePlusIcon />
+          </ToolbarButton>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+interface Upload {
+  id: string;
+  name: string;
+  progress: number;
+}
+
+/**
+ * Uploads pasted, dropped or picked files to storage and puts each one in
+ * the editor as an image or video once it's ready.
+ */
+function useUploads() {
+  const { workspace } = useWorkspace();
+  const limits = useAttachmentLimits();
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const enabled = limits.data?.enabled === true;
+
+  const upload = useCallback(
+    async (editor: Editor, files: File[], position?: number) => {
+      if (!limits.data?.enabled) {
+        toast.error("Attachments aren't set up on this server.");
+        return;
+      }
+      const allowed = limits.data;
+      // One at a time, so files land in the order they were picked.
+      await files.reduce(async (previous, file) => {
+        await previous;
+        const problem = fileProblem(file, allowed);
+        if (problem) {
+          toast.error(problem);
+          return;
+        }
+        const id = crypto.randomUUID();
+        setUploads((list) => [...list, { id, name: file.name, progress: 0 }]);
+        try {
+          const done = await uploadAttachment(workspace.id, file, (progress) =>
+            setUploads((list) =>
+              list.map((entry) =>
+                entry.id === id ? { ...entry, progress } : entry
+              )
+            )
+          );
+          const node = {
+            type: isVideoSource(done.path) ? "video" : "image",
+            attrs: { src: done.path, alt: done.filename },
+          };
+          const chain = editor.chain().focus();
+          (position === undefined
+            ? chain.insertContent(node)
+            : chain.insertContentAt(position, node)
+          ).run();
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : "The upload failed."
+          );
+        } finally {
+          setUploads((list) => list.filter((entry) => entry.id !== id));
+        }
+      }, Promise.resolve());
+    },
+    [limits.data, workspace.id]
+  );
+
+  return { enabled, upload, uploads };
+}
+
+function UploadProgress({ uploads }: { uploads: Upload[] }) {
+  if (uploads.length === 0) {
+    return null;
+  }
+  return (
+    <div
+      aria-live="polite"
+      className="grid gap-1 border-t px-2.5 py-1.5 text-xs"
+    >
+      {uploads.map((entry) => (
+        <div className="flex items-center gap-2" key={entry.id}>
+          <span className="text-muted-foreground min-w-0 flex-1 truncate">
+            Uploading {entry.name}…
+          </span>
+          <span className="bg-muted h-1 w-24 overflow-hidden rounded-full">
+            <span
+              className="bg-primary block h-full rounded-full transition-[width]"
+              style={{ width: `${Math.round(entry.progress * 100)}%` }}
+            />
+          </span>
+          <span className="w-8 text-right tabular-nums">
+            {Math.round(entry.progress * 100)}%
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -250,18 +378,28 @@ export function RichTextEditor({
   contentClassName?: string;
 }) {
   // The editor is created once; read the latest callbacks through a ref.
-  const callbacks = useRef({ onChange, onSubmit, onCancel });
+  const { enabled: canAttach, upload, uploads } = useUploads();
+  const callbacks = useRef({ onChange, onSubmit, onCancel, upload });
   useEffect(() => {
-    callbacks.current = { onChange, onSubmit, onCancel };
+    callbacks.current = { onChange, onSubmit, onCancel, upload };
   });
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
     extensions: [
-      ...richTextExtensions(),
+      ...richTextExtensions(resolveMediaSource),
       Placeholder.configure({ placeholder }),
+      FileHandler.configure({
+        allowedMimeTypes: ACCEPTED_TYPES,
+        onPaste: (current, files) => {
+          callbacks.current.upload(current, files);
+        },
+        onDrop: (current, files, position) => {
+          callbacks.current.upload(current, files, position);
+        },
+      }),
     ],
-    content: value,
-    contentType: "markdown",
+    content: markdownToDoc(value),
     autofocus: autoFocus ? "end" : false,
     // The page renders on the server first; build the editor in the browser.
     immediatelyRender: false,
@@ -306,8 +444,34 @@ export function RichTextEditor({
         className
       )}
     >
-      {editor ? <Toolbar editor={editor} /> : <div className="h-8 border-b" />}
+      {editor ? (
+        <Toolbar
+          editor={editor}
+          onAttach={canAttach ? () => fileInput.current?.click() : undefined}
+        />
+      ) : (
+        <div className="h-8 border-b" />
+      )}
       <EditorContent editor={editor} />
+      <UploadProgress uploads={uploads} />
+      {canAttach ? (
+        <input
+          accept={ACCEPTED_TYPES.join(",")}
+          aria-hidden
+          className="hidden"
+          multiple
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (editor && files.length > 0) {
+              upload(editor, files);
+            }
+          }}
+          ref={fileInput}
+          tabIndex={-1}
+          type="file"
+        />
+      ) : null}
     </div>
   );
 }
