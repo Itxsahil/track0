@@ -133,7 +133,12 @@ Keep the bucket private, and give it a CORS rule so the web app can upload to it
     "AllowedOrigins": ["https://track0.example.com"],
     "AllowedMethods": ["GET", "PUT", "HEAD"],
     "AllowedHeaders": ["*"],
-    "ExposeHeaders": ["Content-Range", "Accept-Ranges", "Content-Length", "ETag"],
+    "ExposeHeaders": [
+      "Content-Range",
+      "Accept-Ranges",
+      "Content-Length",
+      "ETag"
+    ],
     "MaxAgeSeconds": 3600
   }
 ]
