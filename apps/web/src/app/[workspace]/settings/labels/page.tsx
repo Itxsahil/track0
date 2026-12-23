@@ -7,41 +7,11 @@ import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { COLOR_SWATCHES, ColorPicker } from "@/components/color-picker";
 import { PageHeader } from "@/components/page-header";
 import type { Label } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
-
-const SWATCHES = [
-  "#eb5757",
-  "#f2994a",
-  "#f2c94c",
-  "#4cb782",
-  "#26b5ce",
-  "#5e6ad2",
-  "#bb87fc",
-  "#95a2b3",
-];
-
-function ColorInput({
-  value,
-  onChange,
-  label,
-}: {
-  value: string;
-  onChange: (color: string) => void;
-  label: string;
-}) {
-  return (
-    <input
-      aria-label={label}
-      className="size-6 shrink-0 cursor-pointer border-0 bg-transparent p-0"
-      onChange={(event) => onChange(event.target.value)}
-      type="color"
-      value={value}
-    />
-  );
-}
 
 function LabelRow({ label }: { label: Label }) {
   const { workspace, teams } = useWorkspace();
@@ -76,7 +46,7 @@ function LabelRow({ label }: { label: Label }) {
 
   return (
     <div className="flex h-10 items-center gap-3 border-b text-sm">
-      <ColorInput
+      <ColorPicker
         label={`Color of ${label.name}`}
         onChange={(color) => update.mutate({ color })}
         value={label.color}
@@ -122,7 +92,7 @@ export default function LabelsPage() {
   const { workspace, labels } = useWorkspace();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
-  const [color, setColor] = useState(SWATCHES[5] ?? "#5e6ad2");
+  const [color, setColor] = useState(COLOR_SWATCHES[5] ?? "#5e6ad2");
 
   const create = useMutation({
     mutationFn: () =>
@@ -135,7 +105,9 @@ export default function LabelsPage() {
       queryClient.invalidateQueries({ queryKey: orpc.labels.key() });
       setName("");
       setColor(
-        SWATCHES[(SWATCHES.indexOf(color) + 1) % SWATCHES.length] ?? color
+        COLOR_SWATCHES[
+          (COLOR_SWATCHES.indexOf(color) + 1) % COLOR_SWATCHES.length
+        ] ?? color
       );
     },
     onError: (error) => toast.error(error.message),
@@ -154,7 +126,7 @@ export default function LabelsPage() {
             }
           }}
         >
-          <ColorInput
+          <ColorPicker
             label="New label color"
             onChange={setColor}
             value={color}

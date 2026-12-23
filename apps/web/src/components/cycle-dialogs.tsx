@@ -16,6 +16,7 @@ import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DatePicker } from "@/components/date-picker";
 import { startOfLocalDay, toDateInput } from "@/lib/cycles";
 import type { Cycle, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -126,11 +127,13 @@ function CycleSettingsForm({
       {askFirstStart ? (
         <div className="grid gap-1.5">
           <Label htmlFor="cycle-first-start">First cycle starts</Label>
-          <Input
+          <DatePicker
+            clearable={false}
             id="cycle-first-start"
-            onChange={(event) => setFirstStart(event.target.value)}
-            type="date"
+            onChange={(next) => setFirstStart(next ?? "")}
+            placeholder="Pick a day"
             value={firstStart}
+            variant="outline"
           />
           <p className="text-muted-foreground text-[11px]">
             Later cycles start on the same weekday.
@@ -271,22 +274,26 @@ function CycleForm({
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="cycle-start">First day</Label>
-          <Input
+          <DatePicker
+            clearable={false}
             disabled={datesLocked}
             id="cycle-start"
-            onChange={(event) => setStart(event.target.value)}
-            type="date"
+            onChange={(next) => setStart(next ?? "")}
+            placeholder="Pick a day"
             value={start}
+            variant="outline"
           />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="cycle-end">Last day</Label>
-          <Input
+          <DatePicker
+            clearable={false}
             disabled={datesLocked}
             id="cycle-end"
-            onChange={(event) => setEnd(event.target.value)}
-            type="date"
+            onChange={(next) => setEnd(next ?? "")}
+            placeholder="Pick a day"
             value={end}
+            variant="outline"
           />
         </div>
       </div>

@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ColorPicker } from "@/components/color-picker";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { TeamProcessSettings } from "@/components/team-process-settings";
@@ -184,12 +185,10 @@ function StateItem({
     <li className="border-b">
       <div className="flex items-center gap-3 py-2">
         <StateIcon category={state.category} color={state.color} />
-        <input
-          aria-label={`Color of ${state.name}`}
-          className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default"
+        <ColorPicker
           disabled={!canEdit}
-          onChange={(event) => update.mutate({ color: event.target.value })}
-          type="color"
+          label={`Color of ${state.name}`}
+          onChange={(color) => update.mutate({ color })}
           value={state.color}
         />
         <Input

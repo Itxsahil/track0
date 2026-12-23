@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ColorPicker } from "@/components/color-picker";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/lib/workspace";
@@ -57,17 +58,15 @@ function OptionsEditor({
     <div className="grid gap-1.5">
       {options.map((option, index) => (
         <div className="flex items-center gap-2" key={option.id ?? index}>
-          <input
-            aria-label={`Color of option ${index + 1}`}
-            className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
-            onChange={(event) =>
+          <ColorPicker
+            label={`Color of option ${index + 1}`}
+            onChange={(color) =>
               onChange(
                 options.map((entry, at) =>
-                  at === index ? { ...entry, color: event.target.value } : entry
+                  at === index ? { ...entry, color } : entry
                 )
               )
             }
-            type="color"
             value={option.color}
           />
           <Input
