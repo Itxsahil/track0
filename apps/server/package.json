@@ -9,7 +9,8 @@
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --hot src/index.ts",
     "env:generate": "varlock codegen",
-    "start": "bun run dist/index.mjs"
+    "start": "bun run dist/index.mjs",
+    "storage:check": "bun src/check-storage.ts"
   },
   "dependencies": {
     "@orpc/openapi": "catalog:",
