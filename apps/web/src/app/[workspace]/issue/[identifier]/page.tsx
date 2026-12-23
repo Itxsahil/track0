@@ -18,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AccountMenu } from "@/components/account-menu";
 import { useCurrentIssue } from "@/components/command-menu";
+import type { CreateIssueDefaults } from "@/components/create-issue-dialog";
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CustomFieldProperties } from "@/components/custom-field-properties";
 import { IssueActivityFeed } from "@/components/issue-activity";
@@ -149,6 +150,24 @@ function Description({ issue }: { issue: Issue }) {
   );
 }
 
+/**
+ * A new sub-issue starts in its parent's team, project and cycle, and in
+ * its parent's status while that's still open, so it skips triage and
+ * sits beside its parent on the board. Priority, assignee and labels are
+ * left for the sub-issue's own work.
+ */
+function subIssueDefaults(issue: Issue): CreateIssueDefaults {
+  const stillOpen =
+    issue.stateCategory !== "completed" && issue.stateCategory !== "canceled";
+  return {
+    teamId: issue.teamId,
+    parent: { id: issue.id, identifier: issue.identifier, title: issue.title },
+    stateId: stillOpen ? issue.stateId : undefined,
+    projectId: issue.projectId,
+    cycleId: issue.cycleId,
+  };
+}
+
 function SubIssues({ issue }: { issue: Issue }) {
   const { workspace } = useWorkspace();
   const { open } = useCreateIssue();
@@ -169,7 +188,7 @@ function SubIssues({ issue }: { issue: Issue }) {
         )}
         <Button
           className="ml-auto"
-          onClick={() => open({ teamId: issue.teamId, parentId: issue.id })}
+          onClick={() => open(subIssueDefaults(issue))}
           size="sm"
           variant="ghost"
         >
