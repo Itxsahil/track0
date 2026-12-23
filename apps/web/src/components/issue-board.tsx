@@ -145,7 +145,7 @@ function Column({ state, issues }: { state: WorkflowState; issues: Issue[] }) {
       >
         <div
           className={cn(
-            "flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-b-xl p-2 pt-0 transition-colors",
+            "flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-b-xl p-2 pt-1 transition-colors",
             isOver && "bg-muted"
           )}
           ref={setNodeRef}
