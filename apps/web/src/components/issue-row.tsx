@@ -46,7 +46,7 @@ export function SubIssueProgress({ issue }: { issue: Issue }) {
   }
   return (
     <span
-      className="text-muted-foreground ring-border inline-flex h-5 items-center px-1.5 text-[11px] ring-1"
+      className="text-muted-foreground ring-border inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium tabular-nums ring-1"
       title="Sub-issues done"
     >
       {issue.subIssueDoneCount}/{issue.subIssueCount}
@@ -61,7 +61,7 @@ export function BlockedBadge({ issue }: { issue: Issue }) {
   }
   return (
     <span
-      className="inline-flex h-5 items-center px-1.5 text-[11px] text-orange-600 ring-1 ring-orange-500/40 dark:text-orange-400"
+      className="inline-flex h-5 items-center rounded-full bg-orange-500/10 px-2 text-[11px] font-medium text-orange-700 ring-1 ring-orange-500/30 dark:text-orange-400"
       title={`Blocked by ${issue.blockedByCount} open ${issue.blockedByCount === 1 ? "issue" : "issues"}`}
     >
       Blocked
@@ -72,7 +72,7 @@ export function BlockedBadge({ issue }: { issue: Issue }) {
 export function IssueRow({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
   return (
-    <div className="group hover:bg-muted/50 focus-within:bg-muted/50 relative flex h-9 items-center gap-2 border-b px-4 text-sm">
+    <div className="group hover:bg-muted/60 focus-within:bg-muted/60 relative flex h-10 items-center gap-2.5 border-b px-4 text-sm transition-colors md:px-6">
       {/* Pickers sit above the row-wide link so they stay clickable. */}
       <div className="relative z-10 flex items-center gap-1">
         <PriorityPicker
@@ -81,7 +81,7 @@ export function IssueRow({ issue }: { issue: Issue }) {
           }
           priority={issue.priority}
         />
-        <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
+        <span className="text-muted-foreground w-16 shrink-0 text-xs font-medium tabular-nums">
           {issue.identifier}
         </span>
         <StatePicker
@@ -100,13 +100,13 @@ export function IssueRow({ issue }: { issue: Issue }) {
           teamId={issue.teamId}
         />
       </div>
-      <IssueLink className="min-w-0 flex-1" issue={issue} />
+      <IssueLink className="min-w-0 flex-1 font-medium" issue={issue} />
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
         <SlaBadge issue={issue} />
         <BlockedBadge issue={issue} />
         <SubIssueProgress issue={issue} />
         <LabelChips labelIds={issue.labelIds} />
-        <span className="text-muted-foreground w-12 text-right text-xs">
+        <span className="text-muted-foreground w-12 text-right text-xs tabular-nums">
           {DATE_FORMAT.format(issue.createdAt)}
         </span>
         <AssigneePicker

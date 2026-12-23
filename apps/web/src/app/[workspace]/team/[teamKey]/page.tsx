@@ -78,11 +78,15 @@ function TeamIssues() {
         {active || view === "board" ? (
           <SaveViewButton teamId={team.id} />
         ) : null}
-        <div className="ring-border ml-2 flex ring-1">
+        <div className="bg-muted ml-2 flex gap-0.5 rounded-lg p-0.5">
           <Button
             aria-label="List view"
             aria-pressed={view === "list"}
-            className={view === "list" ? "bg-muted" : undefined}
+            className={
+              view === "list"
+                ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
+                : undefined
+            }
             onClick={() => set("view", null)}
             size="icon-sm"
             variant="ghost"
@@ -92,7 +96,11 @@ function TeamIssues() {
           <Button
             aria-label="Board view"
             aria-pressed={view === "board"}
-            className={view === "board" ? "bg-muted" : undefined}
+            className={
+              view === "board"
+                ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
+                : undefined
+            }
             onClick={() => set("view", "board")}
             size="icon-sm"
             variant="ghost"
