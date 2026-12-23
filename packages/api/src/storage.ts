@@ -8,11 +8,11 @@ import { S3Client } from "bun";
 export interface AttachmentStorage {
   /** Removes a file; missing files are fine. */
   delete: (key: string) => Promise<void>;
-  /** A URL the browser can GET the file from for a while. */
-  downloadUrl: (
-    key: string,
-    options: { contentType: string; expiresIn: number; filename: string }
-  ) => string;
+  /**
+   * A URL the browser can GET the file from for a while. It serves the
+   * Content-Type stored at upload, inline, and answers range requests.
+   */
+  downloadUrl: (key: string, options: { expiresIn: number }) => string;
   /** The stored file's size and type, or null if nothing is there. */
   stat: (key: string) => Promise<{ size: number; type: string } | null>;
   /** A URL the browser can PUT the file to for a while. */
@@ -37,8 +37,9 @@ export interface S3Config {
 }
 
 /**
- * Any S3 API: Cloudflare R2 (region "auto"), AWS S3, or a self-hosted
- * store such as RustFS. Uses Bun's built-in S3 client to sign requests.
+ * Cloudflare R2 (region "auto"), or any other S3 API: AWS S3, or a
+ * self-hosted store such as RustFS. Uses Bun's built-in S3 client to sign
+ * requests, with path-style URLs (endpoint/bucket/key), which R2 accepts.
  */
 export function createS3Storage(config: S3Config): AttachmentStorage {
   const client = new S3Client({
@@ -49,16 +50,15 @@ export function createS3Storage(config: S3Config): AttachmentStorage {
     region: config.region ?? "auto",
   });
   return {
-    uploadUrl: (key, { contentType, expiresIn }) =>
-      client.presign(key, { method: "PUT", expiresIn, type: contentType }),
-    downloadUrl: (key, { contentType, expiresIn, filename }) =>
-      client.presign(key, {
-        method: "GET",
-        expiresIn,
-        type: contentType,
-        // Shown in the browser, never as a page from track0's own origin.
-        contentDisposition: `inline; filename="${filename}"`,
-      }),
+    // The browser's own Content-Type header sets the stored type (the
+    // upload is checked against it afterwards); passing it here would only
+    // add a response-content-type parameter, meant for downloads.
+    uploadUrl: (key, { expiresIn }) =>
+      client.presign(key, { method: "PUT", expiresIn }),
+    // Only the address is signed: no response-* overrides, which not every
+    // S3-compatible store honours. The type was set when the file went up.
+    downloadUrl: (key, { expiresIn }) =>
+      client.presign(key, { method: "GET", expiresIn }),
     stat: async (key) => {
       const file = client.file(key);
       if (!(await file.exists())) {
