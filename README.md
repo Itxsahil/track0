@@ -49,6 +49,14 @@ bun run dev
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
 The API is running at [http://localhost:3000](http://localhost:3000).
 
+To run the production builds instead, without hot reload:
+
+```bash
+bun run start
+```
+
+This builds everything first, then serves the web app on port 3001 and the API on port 3000, the same as `bun run dev`.
+
 ### Sign-in
 
 Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
@@ -402,6 +410,9 @@ track0/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
+- `bun run start`: Build everything, then run the production builds (API on 3000, web on 3001)
+- `bun run start:web`: Build and run only the web application
+- `bun run start:server`: Build and run only the server
 - `bun run setup`: Create `.env` files and push the schema once `DATABASE_URL` is set
 - `bun run check-types`: Check TypeScript types across all apps
 - `bun run test`: Run the tests against `TEST_DATABASE_URL`

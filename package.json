@@ -50,6 +50,9 @@
     "fix": "ultracite fix",
     "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "setup": "bun scripts/setup.ts",
+    "start": "turbo run start",
+    "start:server": "turbo run start -F server --",
+    "start:web": "turbo run start -F web --",
     "test": "turbo run test"
   },
   "overrides": {

@@ -7,7 +7,7 @@
     "check-types": "tsc -b ../../packages/api && tsc --noEmit && tsc -p test",
     "dev": "next dev --port 3001",
     "env:generate": "varlock codegen",
-    "start": "next start",
+    "start": "next start --port 3001",
     "test": "bun test test"
   },
   "dependencies": {
