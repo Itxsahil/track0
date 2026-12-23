@@ -26,12 +26,12 @@ function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop
-        className="data-open:fade-in-0 data-closed:fade-out-0 data-open:animate-in data-closed:animate-out fixed inset-0 z-50 bg-black/40 duration-100"
+        className="data-open:fade-in-0 data-closed:fade-out-0 data-open:animate-in data-closed:animate-out fixed inset-0 z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs"
         data-slot="dialog-backdrop"
       />
       <DialogPrimitive.Popup
         className={cn(
-          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-[15%] left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 gap-4 p-4 shadow-lg ring-1 duration-100 outline-none",
+          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-[15%] left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 gap-5 rounded-xl p-6 text-sm shadow-lg ring-1 duration-100 outline-none",
           className
         )}
         data-slot="dialog-content"
@@ -41,7 +41,7 @@ function DialogContent({
         {showClose ? (
           <DialogPrimitive.Close
             aria-label="Close"
-            className="text-muted-foreground hover:text-foreground absolute top-3 right-3"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-4 right-4 rounded-md p-1"
           >
             <XIcon className="size-4" />
           </DialogPrimitive.Close>
@@ -54,7 +54,7 @@ function DialogContent({
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-sm font-medium", className)}
+      className={cn("text-base leading-none font-medium", className)}
       data-slot="dialog-title"
       {...props}
     />
@@ -67,7 +67,7 @@ function DialogDescription({
 }: DialogPrimitive.Description.Props) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-muted-foreground text-xs", className)}
+      className={cn("text-muted-foreground text-sm", className)}
       data-slot="dialog-description"
       {...props}
     />
