@@ -8,6 +8,43 @@ import { schema } from "./schema";
 export const zql = createBuilder(schema);
 
 const workspaceArgs = z.object({ workspaceId: z.string().min(1) });
+const teamArgs = workspaceArgs.extend({ teamId: z.uuid() });
+
+/**
+ * Issues someone may see in a workspace, with what a list row or board
+ * card shows: the team (for ENG-142), the state, labels, sub-issue
+ * progress and open blockers. Archived issues stay out.
+ *
+ * Sub-issues and blockers can sit in another team, and Zero sends every
+ * related row whole to the browser, so they pass the same team check:
+ * an issue in a private team never reaches someone outside it, not even
+ * as another issue's sub-issue or blocker.
+ */
+function visibleIssues(workspaceId: string, userId: string) {
+  const visible = teamVisibleTo(userId);
+  return zql.issue
+    .where("workspaceId", workspaceId)
+    .where("archivedAt", "IS", null)
+    .whereExists("team", (team) => team.where(visible))
+    .related("team")
+    .related("state")
+    .related("issueLabels")
+    .related("children", (children) =>
+      children
+        .where("archivedAt", "IS", null)
+        .whereExists("team", (team) => team.where(visible))
+    )
+    .related("incomingRelations", (relations) =>
+      relations
+        .where("type", "blocks")
+        .whereExists("source", (source) =>
+          source.whereExists("team", (team) => team.where(visible))
+        )
+        .related("source")
+    )
+    .orderBy("sortOrder", "asc")
+    .orderBy("id", "asc");
+}
 
 /**
  * Every query the browser may ask zero-cache for. The API runs the same
@@ -16,6 +53,19 @@ const workspaceArgs = z.object({ workspaceId: z.string().min(1) });
  * aren't in.
  */
 export const queries = defineQueries({
+  issues: {
+    /**
+     * Every visible issue in a workspace. The web app preloads it, so
+     * switching teams and filters reads from the browser.
+     */
+    workspace: defineQuery(workspaceArgs, ({ args, ctx }) =>
+      visibleIssues(args.workspaceId, ctx.userId)
+    ),
+    /** One team's issues, for its list and board. */
+    team: defineQuery(teamArgs, ({ args, ctx }) =>
+      visibleIssues(args.workspaceId, ctx.userId).where("teamId", args.teamId)
+    ),
+  },
   teams: {
     /** The teams someone can see in a workspace, with their states. */
     visible: defineQuery(workspaceArgs, ({ args, ctx }) =>
