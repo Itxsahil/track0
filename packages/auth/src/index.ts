@@ -53,7 +53,10 @@ export function createAuth(
       transaction: true,
     }),
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
-    emailAndPassword: { enabled: methods.emailPassword },
+    emailAndPassword: {
+      enabled: methods.emailPassword,
+      disableSignUp: !methods.emailSignUp,
+    },
     socialProviders: socialProviders(env),
     account: {
       // One person is one user. Signing in with Google, GitHub or SSO under

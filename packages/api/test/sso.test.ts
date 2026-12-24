@@ -1048,6 +1048,7 @@ describe("sign-in methods are switched on and off in the environment", () => {
   test("email and password and SSO are on, Google and GitHub off, by default", () => {
     expect(signInMethods({})).toEqual({
       emailPassword: true,
+      emailSignUp: true,
       github: false,
       google: false,
       sso: true,
@@ -1063,6 +1064,54 @@ describe("sign-in methods are switched on and off in the environment", () => {
     ).toThrow("GITHUB_CLIENT_SECRET");
     expect(() => signInMethods({ AUTH_EMAIL_PASSWORD: false })).toThrow(
       "at least one"
+    );
+  });
+
+  test("with email sign-up off, existing email accounts still sign in", async () => {
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    await auth.api.signUpEmail({
+      body: { name: "Ada", email, password: "password1234" },
+    });
+    const signInOnly = createAuth(
+      {
+        ...BASE_CONFIG,
+        AUTH_EMAIL_SIGNUP: false,
+        AUTH_GOOGLE: true,
+        GOOGLE_CLIENT_ID: "google-test-client",
+        GOOGLE_CLIENT_SECRET: "google-test-secret",
+      },
+      db,
+      createMemoryMailer()
+    );
+    expect(
+      signInMethods({
+        AUTH_EMAIL_SIGNUP: false,
+        AUTH_GITHUB: true,
+        GITHUB_CLIENT_ID: "id",
+        GITHUB_CLIENT_SECRET: "secret",
+      }).emailSignUp
+    ).toBe(false);
+    expect(
+      await statusOf(
+        signInOnly.api.signInEmail({
+          body: { email, password: "password1234" },
+        })
+      )
+    ).toBe("ok");
+    expect(
+      await statusOf(
+        signInOnly.api.signUpEmail({
+          body: {
+            name: "Eve",
+            email: `eve-${crypto.randomUUID()}@example.com`,
+            password: "password1234",
+          },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    // Email sign-in alone can't let the first person in on a new server.
+    expect(() => signInMethods({ AUTH_EMAIL_SIGNUP: false })).toThrow(
+      "AUTH_EMAIL_SIGNUP"
     );
   });
 

@@ -169,7 +169,7 @@ export default function SignInForm({
         </Button>
       ) : null}
 
-      {methods.emailPassword ? (
+      {methods.emailSignUp ? (
         <div className="mt-4 text-center">
           <Button
             className="text-indigo-600 hover:text-indigo-800"
