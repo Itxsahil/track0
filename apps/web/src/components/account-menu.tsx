@@ -12,14 +12,15 @@ import {
 } from "@track0/ui/components/dropdown-menu";
 import { ChevronDown, HeartIcon, LogOut } from "lucide-react";
 
-import { authClient } from "@/lib/auth-client";
 import { Avatar } from "@/lib/issue-meta";
 import { SPONSOR_URL } from "@/lib/sponsor";
 import { useWorkspace } from "@/lib/workspace";
+import { useSignOut } from "@/lib/zero";
 
 /** The signed-in person's menu, at the right of the top bar. */
 export function AccountMenu() {
   const { me, members } = useWorkspace();
+  const signOut = useSignOut();
   // Owners and admins are the ones who can decide to sponsor.
   const [role = ""] = (
     members.find((entry) => entry.id === me.id)?.role ?? ""
@@ -53,14 +54,7 @@ export function AccountMenu() {
             Sponsor track0
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          onClick={() =>
-            authClient.signOut({
-              fetchOptions: { onSuccess: () => window.location.assign("/") },
-            })
-          }
-          variant="destructive"
-        >
+        <DropdownMenuItem onClick={signOut} variant="destructive">
           <LogOut />
           Sign out
         </DropdownMenuItem>
