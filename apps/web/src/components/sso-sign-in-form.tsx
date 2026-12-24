@@ -82,7 +82,7 @@ export default function SsoSignInForm({
       </form>
       <div className="mt-4 text-center">
         <Button onClick={onBack} variant="link">
-          Sign in with a password instead
+          Sign in another way
         </Button>
       </div>
     </div>
