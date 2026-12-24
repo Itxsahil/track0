@@ -626,7 +626,7 @@ async function diffProjectFields(
   }
 }
 
-export function updateIssue(db: Database, input: UpdateIssueInput) {
+export function updateIssue(db: Executor, input: UpdateIssueInput) {
   return db.transaction(async (tx) => {
     if (input.cycleId) {
       // Check (and share-lock) the cycle before locking the issue, the same
@@ -723,7 +723,7 @@ export interface MoveIssueInput {
  * Drag and drop: places an issue between two neighbours, optionally in a
  * new state. Only the moved issue's sort key changes.
  */
-export function moveIssue(db: Database, input: MoveIssueInput) {
+export function moveIssue(db: Executor, input: MoveIssueInput) {
   return db.transaction(async (tx) => {
     const current = await lockIssue(tx, input.workspaceId, input.issueId);
     const targetStateId = input.stateId ?? current.stateId;
@@ -792,7 +792,7 @@ export interface ArchiveIssueInput {
   workspaceId: string;
 }
 
-export function setIssueArchived(db: Database, input: ArchiveIssueInput) {
+export function setIssueArchived(db: Executor, input: ArchiveIssueInput) {
   return db.transaction(async (tx) => {
     const current = await lockIssue(tx, input.workspaceId, input.issueId);
     if (Boolean(current.archivedAt) !== input.archived) {
@@ -823,7 +823,7 @@ export interface SetIssueLabelsInput {
 }
 
 /** Replaces an issue's labels and logs which were added and removed. */
-export function setIssueLabels(db: Database, input: SetIssueLabelsInput) {
+export function setIssueLabels(db: Executor, input: SetIssueLabelsInput) {
   return db.transaction(async (tx) => {
     const current = await lockIssue(tx, input.workspaceId, input.issueId);
     const wanted = [...new Set(input.labelIds)];

@@ -1,4 +1,8 @@
-import { handleZeroQuery } from "@track0/api/zero";
+import {
+  createZeroDbProvider,
+  handleZeroMutate,
+  handleZeroQuery,
+} from "@track0/api/zero";
 import {
   createZeroToken,
   verifyZeroToken,
@@ -7,11 +11,13 @@ import {
 import type { Hono } from "hono";
 
 import { ENV } from "./env.server";
+import { publish } from "./realtime";
 import type { ServerEnv } from "./server-env";
-import { auth } from "./services";
+import { auth, db } from "./services";
 
 const BEARER = /^Bearer\s+(?<token>\S+)$/iu;
 const key = zeroTokenKey(ENV.BETTER_AUTH_SECRET);
+const dbProvider = createZeroDbProvider(db);
 
 /** The user a zero-cache request is for, from the token it passes on. */
 function userFromRequest(request: Request) {
@@ -23,7 +29,7 @@ function userFromRequest(request: Request) {
 /**
  * Routes for Zero, the sync engine that keeps a copy of issues in the
  * browser. The web app gets a sync token here with its session cookie;
- * zero-cache calls /zero/query with that token.
+ * zero-cache calls /zero/query and /zero/mutate with that token.
  */
 export function mountZeroRoutes(app: Hono<ServerEnv>) {
   app.get("/zero/token", async (c) => {
@@ -42,5 +48,15 @@ export function mountZeroRoutes(app: Hono<ServerEnv>) {
       return c.json({ code: "UNAUTHORIZED", message: "Invalid token" }, 401);
     }
     return c.json(await handleZeroQuery(c.req.raw, userId));
+  });
+
+  app.post("/zero/mutate", async (c) => {
+    const userId = userFromRequest(c.req.raw);
+    if (!userId) {
+      return c.json({ code: "UNAUTHORIZED", message: "Invalid token" }, 401);
+    }
+    return c.json(
+      await handleZeroMutate(c.req.raw, userId, dbProvider, publish)
+    );
   });
 }
