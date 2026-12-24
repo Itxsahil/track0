@@ -27,7 +27,8 @@
       "@types/react": "^19.3.4",
       "@types/react-dom": "^19.3.0",
       "tailwindcss": "^4.3.5",
-      "drizzle-orm": "1.0.0-rc.6"
+      "drizzle-orm": "1.0.0-rc.6",
+      "@rocicorp/zero": "1.13.0"
     }
   },
   "scripts": {
@@ -42,6 +43,7 @@
     "dev": "turbo run dev",
     "dev:server": "turbo run dev -F server --",
     "dev:web": "turbo run dev -F web --",
+    "dev:zero": "bun scripts/zero-dev.ts",
     "docker:build": "docker compose build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",

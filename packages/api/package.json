@@ -16,9 +16,11 @@
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",
+    "@rocicorp/zero": "catalog:",
     "@track0/auth": "workspace:*",
     "@track0/db": "workspace:*",
     "@track0/email": "workspace:*",
+    "@track0/zero": "workspace:*",
     "drizzle-orm": "catalog:",
     "fractional-indexing": "^4.0.0",
     "zod": "catalog:"

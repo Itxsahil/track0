@@ -57,6 +57,22 @@ bun run start
 
 This builds everything first, then serves the web app on port 3001 and the API on port 3000, the same as `bun run dev`.
 
+### Sync (Zero)
+
+track0 uses [Zero](https://zero.rocicorp.dev) to keep a copy of your issues in the browser, so lists and boards open at once and changes show before the server answers. Zero's `zero-cache` server replicates the issue tables from Postgres and streams updates to every open tab. Without it, the web app loads everything from the API as before.
+
+To run it locally:
+
+1. Start Postgres with logical replication: `wal_level = logical` in `postgresql.conf` (or `-c wal_level=logical`), then restart it. Cloud providers call this logical replication; see [Zero's provider notes](https://zero.rocicorp.dev/docs/connecting-to-postgres).
+2. Run `bun run dev:zero` next to `bun run dev`. It needs [Node.js](https://nodejs.org) 22 or newer, creates the `track0_zero` publication if `bun run setup` pushed the schema without it, and serves zero-cache on port 4848.
+3. Set `NEXT_PUBLIC_ZERO_URL=http://localhost:4848` in `apps/web/.env` and restart the web app.
+
+How it fits together:
+
+- **What syncs:** the `track0_zero` publication (a migration) lists the tables and columns zero-cache may copy. Sign-in data, secrets and the search index stay in Postgres. The Zero schema in `packages/zero` must match it.
+- **Who sees what:** zero-cache asks the API (`/zero/query`) for each query, and the API answers for the signed-in user only, with the same team rules as the rest of track0.
+- **Signing in:** the web app gets a short-lived token from `/zero/token` with its session, and zero-cache passes it to the API. The session cookie itself isn't used, because it's `SameSite=None`.
+
 ### Sign-in
 
 Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
@@ -433,9 +449,13 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ### Docker Compose
 
-- Target: web + server + Postgres, plus a one-shot `migrate` service that applies database migrations before the server starts
+- Target: web + server + Postgres + zero-cache, plus a one-shot `migrate` service that applies database migrations before the server starts
 - Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
 - Set a real `POSTGRES_PASSWORD` before deploying; the default is only for local use
+- `bun run setup` writes `ZERO_ADMIN_PASSWORD` to `.env` next to `docker-compose.yml`; compose won't start without it. Upgrading an existing install: run `bun run setup` once, or add the line yourself
+- Postgres runs with `wal_level=logical` for zero-cache; the setting takes effect when the container restarts
+- zero-cache listens on port 4848 and keeps its replica in the `track0_zero_data` volume. Browsers connect to it directly, so behind a domain give it its own address (such as `https://sync.example.com`) and build the web image with `ZERO_PUBLIC_URL` set to it. Set `ZERO_PUBLIC_URL=` (empty) to build without sync
+- zero-cache holds a replication slot in Postgres: while it's stopped, Postgres keeps the changes it hasn't read, so don't leave it stopped for long, or remove the slot (`track0_0_*` in `pg_replication_slots`) if you drop zero-cache
 - Build images: bun run docker:build
 - Start: bun run docker:up
 - Logs: bun run docker:logs
@@ -456,7 +476,8 @@ track0/
 │   ├── ui/          # Shared shadcn/ui components and styles
 │   ├── api/         # API layer / business logic
 │   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
+│   ├── db/          # Database schema & queries
+│   └── zero/        # Zero sync: synced schema, queries, permissions
 ```
 
 ## Available Scripts
@@ -465,6 +486,7 @@ track0/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
+- `bun run dev:zero`: Start zero-cache, the sync server (see [Sync (Zero)](#sync-zero))
 - `bun run start`: Build everything, then run the production builds (API on 3000, web on 3001)
 - `bun run start:web`: Build and run only the web application
 - `bun run start:server`: Build and run only the server

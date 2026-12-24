@@ -40,6 +40,8 @@ const migrationsFolder = fileURLToPath(
 export async function migrateFresh() {
   await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
   await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
+  // Publications live outside the schema, so the migration's would remain.
+  await db.execute(sql`DROP PUBLICATION IF EXISTS track0_zero`);
   await db.execute(sql`CREATE SCHEMA public`);
   await migrate(db, { migrationsFolder });
 }
