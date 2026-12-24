@@ -15,6 +15,7 @@ import {
   authenticateApiKey,
 } from "@track0/api/services/api-keys";
 import { attachmentDownloadUrl } from "@track0/api/services/attachments";
+import { signInMethods } from "@track0/auth";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import type { Server } from "bun";
 import type { MiddlewareHandler } from "hono";
@@ -221,6 +222,11 @@ app.get("/api/attachments/:id/:filename", async (c) => {
 });
 
 app.get("/", (c) => c.text("OK"));
+
+// The sign-in methods this server offers, for the login page's buttons.
+// Public, like the login page itself.
+const methods = signInMethods(ENV);
+app.get("/api/sign-in-methods", (c) => c.json(methods));
 
 // Notifications, cycle rollover and email digests run on timers inside the
 // server process.

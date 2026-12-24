@@ -75,7 +75,22 @@ How it fits together:
 
 ### Sign-in
 
-Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
+Each way of signing in is switched on or off in `apps/server/.env`, and the login page shows only the ones that are on. A method that's off is refused by the server, not only hidden.
+
+| Setting | Default | What it turns on |
+|---|---|---|
+| `AUTH_EMAIL_PASSWORD` | `true` | Email and password sign-up and sign-in |
+| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
+| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
+| `AUTH_SSO` | `true` | Workspace SSO, set up in Settings → SSO (below) |
+
+- **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
+- **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.
+- **Going public:** email sign-ups aren't verified yet, so on an instance on the public internet, consider `AUTH_EMAIL_PASSWORD=false` with Google, GitHub and SSO on.
+
+The server won't start if a method is on without its keys, or if email and password, Google and GitHub are all off: SSO is set up inside a workspace, so it can't sign in the first person on a new server.
+
+**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. That happens only when the email is verified on both sides: by Google or GitHub (an address GitHub hasn't verified doesn't count), and on the existing user, by an earlier Google, GitHub or SSO sign-in. A password sign-up's email isn't verified, so Google or GitHub won't join it. Otherwise anyone could sign up with your address first and wait for you. That person is told to sign in with their password instead. SSO signs in to an existing user with the same email, password account or not, because the workspace proved it owns the domain.
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 

@@ -8,31 +8,27 @@ import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
+import type { SignInConfig } from "./methods";
+import { methodGuard, signInMethods, socialProviders } from "./methods";
 import { ac, roles } from "./roles";
-import { SSO_TOKEN_PREFIX, ssoGetRole, ssoPolicy, ssoResolveUser } from "./sso";
+import {
+  SSO_TOKEN_PREFIX,
+  ssoGetRole,
+  ssoPolicy,
+  ssoResolveUser,
+  trustSsoEmail,
+} from "./sso";
 
-export interface AuthConfig {
+export type { SignInMethods } from "./methods";
+export { signInMethods } from "./methods";
+
+export interface AuthConfig extends SignInConfig {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   CORS_ORIGIN: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
 }
 
 const INVITATION_TTL_SECONDS = 60 * 60 * 24 * 7;
-
-// Google sign-in is optional, so a self-hosted instance works without it.
-function googleProvider(env: AuthConfig) {
-  if (!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) {
-    return {};
-  }
-  return {
-    google: {
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-    },
-  };
-}
 
 export function createAuth(
   env: AuthConfig,
@@ -40,9 +36,15 @@ export function createAuth(
   mailer: Mailer,
   desktopOrigins: readonly string[] = []
 ) {
+  const methods = signInMethods(env);
   return betterAuth({
     // Member, invitation and workspace changes go to the audit log.
     hooks: auditHooks(database),
+    databaseHooks: {
+      // SSO only signs in emails on a domain the workspace proved it owns
+      // (see ssoResolveUser), so the identity provider vouches for them.
+      account: { create: { after: trustSsoEmail() } },
+    },
     database: drizzleAdapter(database, {
       provider: "pg",
       schema,
@@ -51,8 +53,18 @@ export function createAuth(
       transaction: true,
     }),
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
-    emailAndPassword: { enabled: true },
-    socialProviders: googleProvider(env),
+    emailAndPassword: { enabled: methods.emailPassword },
+    socialProviders: socialProviders(env),
+    account: {
+      // One person is one user. Signing in with Google, GitHub or SSO under
+      // an email that already has a user signs in to that user, adding the
+      // new way in. Better Auth only links when both sides have verified
+      // the email: the provider (Google and GitHub say so) and the user
+      // (set by an earlier Google, GitHub or SSO sign-in). An email-and-
+      // password sign-up isn't verified, so it can't be claimed by
+      // registering someone else's address first.
+      accountLinking: { enabled: true, requireLocalEmailVerified: true },
+    },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
@@ -95,6 +107,9 @@ export function createAuth(
           );
         },
       }),
+      // Refuses SSO's routes when this server has switched SSO off. First,
+      // so it runs before the SSO plugins' own checks.
+      methodGuard(methods),
       // Single sign-on (SAML and OIDC), free for every workspace. Owners
       // and admins connect their identity provider in Settings → SSO and
       // prove they own the email domain with a DNS record.
