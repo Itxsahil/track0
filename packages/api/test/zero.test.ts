@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 
 import { appRouter } from "../src/routers/index";
 import { createTeam } from "../src/services/teams";
+import { toIssue } from "../src/synced-issue";
 import {
   createZeroToken,
   verifyZeroToken,
@@ -147,5 +148,103 @@ describe("synced teams follow the team access rules", () => {
         )
       );
     expect(await syncedKeys(W.workspaceId, people.guest.id)).toEqual([]);
+  });
+});
+
+describe("synced issues look the same as the API's list", () => {
+  beforeAll(migrateFresh);
+  beforeEach(truncateAll);
+
+  test("identifiers, states, labels, sub-issues, blockers and SLAs match", async () => {
+    const owner = await createUser("Owner");
+    const workspace = await createWorkspace(owner.id);
+    const W = { workspaceId: workspace.id };
+    const as = { context: contextFor(owner) };
+    const team = await createTeam(db, { ...W, key: "ENG", name: "Eng" });
+    await call(
+      appRouter.teams.updateProcess,
+      {
+        ...W,
+        teamId: team.id,
+        slaHours: { "1": 24, "2": 72, "3": null, "4": null },
+      },
+      as
+    );
+    const create = (title: string, extra: object = {}) =>
+      call(
+        appRouter.issues.create,
+        { ...W, teamId: team.id, title, ...extra },
+        as
+      );
+    const parent = await create("Parent", { priority: 1 });
+    const child = await create("Child", { parentId: parent.id });
+    await create("Second child", { parentId: parent.id });
+    const blocker = await create("Blocker", { priority: 2 });
+    const archived = await create("Archived");
+    await call(
+      appRouter.issues.addRelation,
+      { ...W, issueId: blocker.id, relatedIssueId: parent.id, kind: "blocks" },
+      as
+    );
+    const bug = await call(
+      appRouter.labels.create,
+      { ...W, name: "Bug", color: "#ff0000" },
+      as
+    );
+    const ui = await call(
+      appRouter.labels.create,
+      { ...W, name: "UI", color: "#00ff00" },
+      as
+    );
+    await call(
+      appRouter.issues.setLabels,
+      { ...W, issueId: parent.id, labelIds: [ui.id, bug.id] },
+      as
+    );
+    const states = await call(
+      appRouter.teams.states,
+      { ...W, teamId: team.id },
+      as
+    );
+    const done = states.find((state) => state.category === "completed");
+    await call(
+      appRouter.issues.update,
+      {
+        ...W,
+        issueId: child.id,
+        stateId: done?.id,
+        dueDate: "2027-01-31",
+        description: "Some **notes**",
+      },
+      as
+    );
+    await call(
+      appRouter.issues.setArchived,
+      { ...W, issueId: archived.id, archived: true },
+      as
+    );
+
+    const fromApi = await call(
+      appRouter.issues.list,
+      { ...W, teamId: team.id, limit: 1000 },
+      as
+    );
+    const rows = await zql.run(
+      queries.issues.team.fn({
+        args: { ...W, teamId: team.id },
+        ctx: { userId: owner.id },
+      })
+    );
+    const now = new Date();
+    const synced = rows.map((row) => toIssue(row, now));
+    expect(synced).toEqual(fromApi);
+    expect(synced.map((issue) => issue?.identifier)).not.toContain(
+      archived.identifier
+    );
+    const syncedParent = synced.find((issue) => issue?.id === parent.id);
+    expect(syncedParent?.subIssueCount).toBe(2);
+    expect(syncedParent?.subIssueDoneCount).toBe(1);
+    expect(syncedParent?.blockedByCount).toBe(1);
+    expect(syncedParent?.slaStatus).toBe("on_track");
   });
 });
