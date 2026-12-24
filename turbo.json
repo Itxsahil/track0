@@ -53,6 +53,7 @@
     "CORS_ORIGIN",
     "DATABASE_URL",
     "NEXT_PUBLIC_SERVER_URL",
+    "NEXT_PUBLIC_ZERO_URL",
     "NODE_ENV",
     "VERCEL",
     "VERCEL_ENV",
