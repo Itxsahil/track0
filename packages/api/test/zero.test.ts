@@ -8,6 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { appRouter } from "../src/routers/index";
 import { createTeam } from "../src/services/teams";
 import { toIssue } from "../src/synced-issue";
+import type { Change } from "../src/zero";
+import { createZeroDbProvider, runServerMutator } from "../src/zero";
 import {
   createZeroToken,
   verifyZeroToken,
@@ -314,5 +316,87 @@ describe("synced issues look the same as the API's list", () => {
       "Open child",
     ]);
     expect(forMember?.incomingRelations).toEqual([]);
+  });
+});
+
+describe("issue changes through Zero run the API's services", () => {
+  beforeAll(migrateFresh);
+  beforeEach(truncateAll);
+
+  const dbProvider = createZeroDbProvider(db);
+
+  /** Runs a server mutator the way /zero/mutate does, in Zero's transaction. */
+  async function runMutation(userId: string, name: string, args: object) {
+    const changes: Change[] = [];
+    await dbProvider.transaction(
+      (tx) =>
+        runServerMutator(
+          tx,
+          name,
+          JSON.parse(JSON.stringify(args)),
+          { userId },
+          changes
+        ),
+      {
+        upstreamSchema: "track0_0",
+        clientGroupID: "group",
+        clientID: "client",
+        mutationID: 1,
+      }
+    );
+    return changes;
+  }
+
+  test("a state change records history and leaves triage; outsiders are refused", async () => {
+    const owner = await createUser("Owner");
+    const outsider = await createUser("Outsider");
+    const workspace = await createWorkspace(owner.id);
+    const W = { workspaceId: workspace.id };
+    const as = { context: contextFor(owner) };
+    const team = await createTeam(db, { ...W, key: "ENG", name: "Eng" });
+    const issue = await call(
+      appRouter.issues.create,
+      { ...W, teamId: team.id, title: "Ship sync" },
+      as
+    );
+    const states = await call(
+      appRouter.teams.states,
+      { ...W, teamId: team.id },
+      as
+    );
+    const started = states.find((state) => state.category === "started");
+    if (!started) {
+      throw new Error("No started state");
+    }
+
+    const changes = await runMutation(owner.id, "issue.update", {
+      ...W,
+      issueId: issue.id,
+      stateId: started.id,
+      priority: 2,
+    });
+    expect(changes.map((change) => change.event.id)).toEqual([issue.id]);
+    const after = await call(
+      appRouter.issues.get,
+      { ...W, identifier: issue.identifier },
+      as
+    );
+    expect(after.stateName).toBe(started.name);
+    expect(after.priority).toBe(2);
+    expect(after.startedAt).not.toBeNull();
+    const activity = await call(
+      appRouter.issues.activity,
+      { ...W, issueId: issue.id },
+      as
+    );
+    expect(activity.map((entry) => entry.type)).toContain("state_changed");
+
+    await expect(
+      runMutation(outsider.id, "issue.update", {
+        ...W,
+        issueId: issue.id,
+        title: "Taken over",
+      })
+    ).rejects.toThrow("Workspace not found");
   });
 });

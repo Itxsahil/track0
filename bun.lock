@@ -194,6 +194,7 @@
       "name": "@track0/zero",
       "dependencies": {
         "@rocicorp/zero": "catalog:",
+        "fractional-indexing": "^4.0.0",
         "zod": "catalog:",
       },
       "devDependencies": {

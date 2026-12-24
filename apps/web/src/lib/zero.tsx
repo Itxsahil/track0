@@ -3,7 +3,7 @@
 import { useConnectionState, ZeroProvider } from "@rocicorp/zero/react";
 import { useQuery } from "@tanstack/react-query";
 import type { ZeroContext } from "@track0/zero";
-import { schema } from "@track0/zero";
+import { mutators, schema } from "@track0/zero";
 import { createContext, use, useCallback, useEffect, useMemo } from "react";
 
 import { getServerUrl } from "@/lib/server-url";
@@ -121,6 +121,7 @@ export function SyncProvider({
       auth={token.data.token}
       cacheURL={ZERO_URL}
       context={context}
+      mutators={mutators}
       schema={schema}
       userID={userId}
     >
