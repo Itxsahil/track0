@@ -14,18 +14,33 @@ const teamArgs = workspaceArgs.extend({ teamId: z.uuid() });
  * Issues someone may see in a workspace, with what a list row or board
  * card shows: the team (for ENG-142), the state, labels, sub-issue
  * progress and open blockers. Archived issues stay out.
+ *
+ * Sub-issues and blockers can sit in another team, and Zero sends every
+ * related row whole to the browser, so they pass the same team check:
+ * an issue in a private team never reaches someone outside it, not even
+ * as another issue's sub-issue or blocker.
  */
 function visibleIssues(workspaceId: string, userId: string) {
+  const visible = teamVisibleTo(userId);
   return zql.issue
     .where("workspaceId", workspaceId)
     .where("archivedAt", "IS", null)
-    .whereExists("team", (team) => team.where(teamVisibleTo(userId)))
+    .whereExists("team", (team) => team.where(visible))
     .related("team")
     .related("state")
     .related("issueLabels")
-    .related("children", (children) => children.where("archivedAt", "IS", null))
+    .related("children", (children) =>
+      children
+        .where("archivedAt", "IS", null)
+        .whereExists("team", (team) => team.where(visible))
+    )
     .related("incomingRelations", (relations) =>
-      relations.where("type", "blocks").related("source")
+      relations
+        .where("type", "blocks")
+        .whereExists("source", (source) =>
+          source.whereExists("team", (team) => team.where(visible))
+        )
+        .related("source")
     )
     .orderBy("sortOrder", "asc")
     .orderBy("id", "asc");
