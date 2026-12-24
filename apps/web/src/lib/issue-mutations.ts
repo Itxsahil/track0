@@ -1,7 +1,11 @@
 "use client";
 
+import type { Zero } from "@rocicorp/zero";
+import { ZeroContext } from "@rocicorp/zero/react";
 import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { mutators } from "@track0/zero";
+import { use } from "react";
 import { toast } from "sonner";
 
 import type { Issue } from "@/lib/types";
@@ -53,13 +57,49 @@ interface IssueMutationVariables<TInput> {
   optimistic?: Partial<Issue>;
 }
 
+type MutateRequest = Parameters<Zero["mutate"]>[0];
+
+export interface IssueMutation<TInput> {
+  mutate: (variables: IssueMutationVariables<TInput>) => void;
+}
+
+/**
+ * Sends a change through Zero: its copy in the browser changes at once,
+ * and the server runs the same service the API does. Pages that still
+ * read from the API get the change in their cache too, and refetch once
+ * the server has it.
+ */
+function sendThroughZero<TInput extends { issueId: string }>(
+  zero: Zero,
+  queryClient: QueryClient,
+  request: MutateRequest,
+  input: TInput,
+  patch: Partial<Issue>
+) {
+  const result = zero.mutate(request);
+  const undo = patchCachedIssue(queryClient, input.issueId, patch);
+  result.server
+    .then(async (outcome) => {
+      if (outcome.type === "error") {
+        (await undo)();
+        toast.error(outcome.error.message);
+      }
+      await queryClient.invalidateQueries({ queryKey: orpc.issues.key() });
+    })
+    .catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : String(error));
+    });
+}
+
 function useIssueMutation<TInput extends { issueId: string }>(
   mutate: (input: TInput & { workspaceId: string }) => Promise<unknown>,
-  toPatch: (input: TInput) => Partial<Issue>
-) {
+  toPatch: (input: TInput) => Partial<Issue>,
+  toRequest: (input: TInput & { workspaceId: string }) => MutateRequest
+): IssueMutation<TInput> {
   const queryClient = useQueryClient();
   const { workspace } = useWorkspace();
-  return useMutation({
+  const zero = use(ZeroContext);
+  const viaApi = useMutation({
     mutationFn: ({ input }: IssueMutationVariables<TInput>) =>
       mutate({ ...input, workspaceId: workspace.id }),
     onMutate: async ({ input, optimistic }) => ({
@@ -75,6 +115,19 @@ function useIssueMutation<TInput extends { issueId: string }>(
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: orpc.issues.key() }),
   });
+  if (!zero) {
+    return viaApi;
+  }
+  return {
+    mutate: ({ input, optimistic }) =>
+      sendThroughZero(
+        zero,
+        queryClient,
+        toRequest({ ...input, workspaceId: workspace.id }),
+        input,
+        { ...toPatch(input), ...optimistic }
+      ),
+  };
 }
 
 type UpdateInput = Omit<
@@ -86,7 +139,8 @@ type UpdateInput = Omit<
 export function useUpdateIssue() {
   return useIssueMutation<UpdateInput>(
     (input) => client.issues.update(input),
-    ({ issueId: _id, ...fields }) => fields
+    ({ issueId: _id, ...fields }) => fields,
+    (input) => mutators.issue.update(input)
   );
 }
 
@@ -95,7 +149,8 @@ type MoveInput = Omit<Parameters<typeof client.issues.move>[0], "workspaceId">;
 export function useMoveIssue() {
   return useIssueMutation<MoveInput>(
     (input) => client.issues.move(input),
-    ({ stateId }) => (stateId ? { stateId } : {})
+    ({ stateId }) => (stateId ? { stateId } : {}),
+    (input) => mutators.issue.move(input)
   );
 }
 
@@ -107,7 +162,8 @@ type LabelsInput = Omit<
 export function useSetIssueLabels() {
   return useIssueMutation<LabelsInput>(
     (input) => client.issues.setLabels(input),
-    ({ labelIds }) => ({ labelIds })
+    ({ labelIds }) => ({ labelIds }),
+    (input) => mutators.issue.setLabels(input)
   );
 }
 
@@ -119,6 +175,7 @@ type ArchiveInput = Omit<
 export function useArchiveIssue() {
   return useIssueMutation<ArchiveInput>(
     (input) => client.issues.setArchived(input),
-    ({ archived }) => ({ archivedAt: archived ? new Date() : null })
+    ({ archived }) => ({ archivedAt: archived ? new Date() : null }),
+    (input) => mutators.issue.setArchived(input)
   );
 }
