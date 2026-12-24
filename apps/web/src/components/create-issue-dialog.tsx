@@ -302,17 +302,31 @@ function CreateIssueForm({
   );
 }
 
+/**
+ * The team the current page belongs to: a team page's own team, or the
+ * team of the issue an issue page shows.
+ */
+function pageTeamKey(params: { identifier?: string; teamKey?: string }) {
+  if (params.teamKey) {
+    return params.teamKey;
+  }
+  // An identifier such as ENG-142; team keys never contain a dash.
+  const [key, number] = (params.identifier ?? "").split("-");
+  return number ? key?.toUpperCase() : undefined;
+}
+
 export function CreateIssueProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const { teams } = useWorkspace();
-  const params = useParams<{ teamKey?: string }>();
+  const params = useParams<{ identifier?: string; teamKey?: string }>();
   const [defaults, setDefaults] = useState<CreateIssueDefaults | null>(null);
 
-  // On a team page, new issues default to that team.
-  const pageTeamId = teams.find((team) => team.key === params.teamKey)?.id;
+  // On a team page or one of its issues, new issues default to that team.
+  const teamKey = pageTeamKey(params);
+  const pageTeamId = teams.find((team) => team.key === teamKey)?.id;
   const open = (next: CreateIssueDefaults = {}) =>
     setDefaults({ teamId: pageTeamId, ...next });
 

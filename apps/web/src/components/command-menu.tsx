@@ -8,7 +8,11 @@ import {
 } from "@track0/ui/components/dialog";
 import { Command } from "cmdk";
 import {
+  BoxIcon,
+  ChartColumnIcon,
+  ChartGanttIcon,
   CircleUserIcon,
+  InboxIcon,
   MoonIcon,
   PenSquareIcon,
   SearchIcon,
@@ -177,8 +181,12 @@ function RootCommands({
   onDone: () => void;
 }) {
   const router = useRouter();
-  const { workspace, teams } = useWorkspace();
+  const { workspace, teams, me, members } = useWorkspace();
   const { open: openCreateIssue } = useCreateIssue();
+  const myRole = members.find((entry) => entry.id === me.id)?.role ?? "";
+  // As in the sidebar: projects, the roadmap, insights and workspace
+  // settings are for members, not guests.
+  const isGuest = myRole.startsWith("guest");
   const { resolvedTheme, setTheme } = useTheme();
   const query = useSettled(search.trim());
   const issues = useQuery({
@@ -247,9 +255,31 @@ function RootCommands({
         </Command.Item>
       </Command.Group>
       <Command.Group className={groupClass} heading="Go to">
+        <Command.Item className={itemClass} onSelect={() => go("/inbox")}>
+          <InboxIcon className="size-4" /> Inbox
+        </Command.Item>
         <Command.Item className={itemClass} onSelect={() => go("/my-issues")}>
           <CircleUserIcon className="size-4" /> My issues
         </Command.Item>
+        {isGuest ? null : (
+          <>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/projects")}
+            >
+              <BoxIcon className="size-4" /> Projects
+            </Command.Item>
+            <Command.Item className={itemClass} onSelect={() => go("/roadmap")}>
+              <ChartGanttIcon className="size-4" /> Roadmap
+            </Command.Item>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/insights")}
+            >
+              <ChartColumnIcon className="size-4" /> Insights
+            </Command.Item>
+          </>
+        )}
         {teams.map((team) => (
           <Command.Item
             className={itemClass}
@@ -263,18 +293,22 @@ function RootCommands({
             {team.name}
           </Command.Item>
         ))}
-        <Command.Item
-          className={itemClass}
-          onSelect={() => go("/settings/members")}
-        >
-          <UsersIcon className="size-4" /> Members
-        </Command.Item>
-        <Command.Item
-          className={itemClass}
-          onSelect={() => go("/settings/labels")}
-        >
-          <TagIcon className="size-4" /> Labels
-        </Command.Item>
+        {isGuest ? null : (
+          <>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/settings/members")}
+            >
+              <UsersIcon className="size-4" /> Members
+            </Command.Item>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/settings/labels")}
+            >
+              <TagIcon className="size-4" /> Labels
+            </Command.Item>
+          </>
+        )}
       </Command.Group>
       {query ? (
         <Command.Group className={groupClass} heading="Issues">
