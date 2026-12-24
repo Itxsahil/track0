@@ -1,11 +1,18 @@
 "use client";
 
-import { useConnectionState, ZeroProvider } from "@rocicorp/zero/react";
+import {
+  useConnectionState,
+  ZeroContext as ZeroInstanceContext,
+  ZeroProvider,
+} from "@rocicorp/zero/react";
 import { useQuery } from "@tanstack/react-query";
 import type { ZeroContext } from "@track0/zero";
 import { mutators, schema } from "@track0/zero";
 import { createContext, use, useCallback, useEffect, useMemo } from "react";
 
+import { toast } from "sonner";
+
+import { authClient } from "@/lib/auth-client";
 import { getServerUrl } from "@/lib/server-url";
 
 /**
@@ -135,4 +142,49 @@ export function SyncProvider({
 export function useSyncPending(userId: string | undefined) {
   const token = useZeroToken(userId);
   return Boolean(ZERO_URL && userId) && token.isPending;
+}
+
+/**
+ * Deleting the copy waits for this page's other tabs to let go of it.
+ * They do so at once, but don't keep someone who signed out waiting on a
+ * tab that hangs.
+ */
+const DELETE_TIMEOUT_MS = 3000;
+
+/** Resolves once Zero has deleted its copy, or after the timeout. */
+async function deleteSyncedCopy(zero: { delete: () => Promise<unknown> }) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, DELETE_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([zero.delete(), timeout]);
+  } catch {
+    // Signing out already worked, and what's left can't sync again without
+    // signing in. The delete runs again on this person's next sign-out.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Signs out, then deletes the synced copy of your issues from this
+ * browser, so the next person to use it can't read them in the browser's
+ * storage. Without sync there's nothing to delete.
+ */
+export function useSignOut() {
+  const zero = use(ZeroInstanceContext);
+  return useCallback(async () => {
+    const result = await authClient.signOut().catch((error: unknown) => ({
+      error: { message: error instanceof Error ? error.message : undefined },
+    }));
+    if (result.error) {
+      toast.error(result.error.message ?? "Couldn't sign out");
+      return;
+    }
+    if (zero) {
+      await deleteSyncedCopy(zero);
+    }
+    window.location.assign("/");
+  }, [zero]);
 }
