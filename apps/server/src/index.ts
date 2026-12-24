@@ -29,6 +29,7 @@ import { publish, upgradeToWebSocket, websocket } from "./realtime";
 import type { ServerEnv } from "./server-env";
 import { auth, db, mailer } from "./services";
 import { storageSettings } from "./storage";
+import { mountZeroRoutes } from "./zero";
 
 /** The client's address: the socket's, or X-Forwarded-For behind a proxy. */
 function clientIp(request: Request, socketIp: string | undefined) {
@@ -88,6 +89,7 @@ function requestOf(c: {
 }
 
 mountGitHubRoutes(app);
+mountZeroRoutes(app);
 
 export const publicApiHandler = createPublicApiHandler();
 

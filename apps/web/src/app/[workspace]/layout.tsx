@@ -9,6 +9,7 @@ import { CreateIssueProvider } from "@/components/create-issue-dialog";
 import Loader from "@/components/loader";
 import { authClient } from "@/lib/auth-client";
 import { useMyWorkspaces, WorkspaceProvider } from "@/lib/workspace";
+import { SyncProvider, useSyncPending } from "@/lib/zero";
 
 export default function WorkspaceLayout({
   children,
@@ -20,6 +21,8 @@ export default function WorkspaceLayout({
   const router = useRouter();
   const session = authClient.useSession();
   const workspaces = useMyWorkspaces();
+  // The sync token loads alongside the workspaces, not after them.
+  const syncPending = useSyncPending(session.data?.user.id);
 
   useEffect(() => {
     if (!(session.isPending || session.data)) {
@@ -27,7 +30,12 @@ export default function WorkspaceLayout({
     }
   }, [router, pathname, session.isPending, session.data]);
 
-  if (session.isPending || !session.data || workspaces.isPending) {
+  if (
+    session.isPending ||
+    !session.data ||
+    workspaces.isPending ||
+    syncPending
+  ) {
     return (
       <main className="flex min-h-svh items-center justify-center">
         <Loader />
@@ -48,27 +56,29 @@ export default function WorkspaceLayout({
   }
 
   return (
-    <WorkspaceProvider
-      me={{ id: session.data.user.id, name: session.data.user.name }}
-      workspace={{
-        id: workspace.id,
-        name: workspace.name,
-        slug: workspace.slug,
-      }}
-    >
-      <CreateIssueProvider>
-        <CommandMenuProvider>
-          {/* Sidebar on the window frame, the page in an inset panel (as in c0). */}
-          <div className="bg-frame flex h-svh overflow-clip">
-            <AppSidebar />
-            <div className="flex min-w-0 flex-1 flex-col py-2 pr-2">
-              <main className="bg-background border-border min-h-0 flex-1 overflow-auto rounded-xl border shadow-xs">
-                {children}
-              </main>
+    <SyncProvider userId={session.data.user.id}>
+      <WorkspaceProvider
+        me={{ id: session.data.user.id, name: session.data.user.name }}
+        workspace={{
+          id: workspace.id,
+          name: workspace.name,
+          slug: workspace.slug,
+        }}
+      >
+        <CreateIssueProvider>
+          <CommandMenuProvider>
+            {/* Sidebar on the window frame, the page in an inset panel (as in c0). */}
+            <div className="bg-frame flex h-svh overflow-clip">
+              <AppSidebar />
+              <div className="flex min-w-0 flex-1 flex-col py-2 pr-2">
+                <main className="bg-background border-border min-h-0 flex-1 overflow-auto rounded-xl border shadow-xs">
+                  {children}
+                </main>
+              </div>
             </div>
-          </div>
-        </CommandMenuProvider>
-      </CreateIssueProvider>
-    </WorkspaceProvider>
+          </CommandMenuProvider>
+        </CreateIssueProvider>
+      </WorkspaceProvider>
+    </SyncProvider>
   );
 }
