@@ -77,12 +77,12 @@ How it fits together:
 
 Each way of signing in is switched on or off in `apps/server/.env`, and the login page shows only the ones that are on. A method that's off is refused by the server, not only hidden.
 
-| Setting | Default | What it turns on |
-|---|---|---|
-| `AUTH_EMAIL_PASSWORD` | `true` | Email and password sign-up and sign-in |
-| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
-| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
-| `AUTH_SSO` | `true` | Workspace SSO, set up in Settings → SSO (below) |
+| Setting               | Default | What it turns on                                                            |
+| --------------------- | ------- | --------------------------------------------------------------------------- |
+| `AUTH_EMAIL_PASSWORD` | `true`  | Email and password sign-up and sign-in                                      |
+| `AUTH_GOOGLE`         | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
+| `AUTH_GITHUB`         | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
+| `AUTH_SSO`            | `true`  | Workspace SSO, set up in Settings → SSO (below)                             |
 
 - **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
 - **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.
