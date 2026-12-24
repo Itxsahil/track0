@@ -138,7 +138,11 @@ function TeamIssues() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      className={
+        view === "board" ? "flex h-full flex-col" : "flex min-h-full flex-col"
+      }
+    >
       <PageHeader title={<TeamTabs active="issues" team={team} />}>
         <IssueFilterBar teamId={team.id} />
         {active || view === "board" ? (

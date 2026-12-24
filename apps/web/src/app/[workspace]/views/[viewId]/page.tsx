@@ -227,7 +227,11 @@ function ViewContent({ view }: { view: SavedView }) {
   const canEdit = view.ownerId === me.id || (view.shared && isAdmin);
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      className={
+        layout === "board" ? "flex h-full flex-col" : "flex min-h-full flex-col"
+      }
+    >
       <PageHeader
         title={
           <span className="flex items-center gap-2">
