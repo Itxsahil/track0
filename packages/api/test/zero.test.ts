@@ -249,6 +249,74 @@ describe("synced issues look the same as the API's list", () => {
     expect(syncedParent?.blockedByCount).toBe(1);
     expect(syncedParent?.slaStatus).toBe("on_track");
   });
+
+  test("sub-issues and blockers in a private team stay with its members", async () => {
+    const owner = await createUser("Owner");
+    const someone = await createUser("Member");
+    const workspace = await createWorkspace(owner.id);
+    const W = { workspaceId: workspace.id };
+    await addMember(workspace.id, someone.id);
+    const as = { context: contextFor(owner) };
+    const eng = await createTeam(db, { ...W, key: "ENG", name: "Eng" });
+    const sec = await createTeam(db, {
+      ...W,
+      key: "SEC",
+      name: "Security",
+      private: true,
+      creatorId: owner.id,
+    });
+    const parent = await call(
+      appRouter.issues.create,
+      { ...W, teamId: eng.id, title: "Parent" },
+      as
+    );
+    await call(
+      appRouter.issues.create,
+      { ...W, teamId: eng.id, title: "Open child", parentId: parent.id },
+      as
+    );
+    await call(
+      appRouter.issues.create,
+      { ...W, teamId: sec.id, title: "Secret child", parentId: parent.id },
+      as
+    );
+    const blocker = await call(
+      appRouter.issues.create,
+      { ...W, teamId: sec.id, title: "Secret blocker" },
+      as
+    );
+    await call(
+      appRouter.issues.addRelation,
+      { ...W, issueId: blocker.id, relatedIssueId: parent.id, kind: "blocks" },
+      as
+    );
+
+    const syncedParent = async (userId: string) => {
+      const rows = await zql.run(
+        queries.issues.team.fn({
+          args: { ...W, teamId: eng.id },
+          ctx: { userId },
+        })
+      );
+      return rows.find((row) => row.id === parent.id);
+    };
+
+    const forOwner = await syncedParent(owner.id);
+    expect(forOwner?.children.map((child) => child.title).sort()).toEqual([
+      "Open child",
+      "Secret child",
+    ]);
+    expect(forOwner?.incomingRelations.map((r) => r.source?.title)).toEqual([
+      "Secret blocker",
+    ]);
+
+    // Zero would send these rows whole, so the member gets none of them.
+    const forMember = await syncedParent(someone.id);
+    expect(forMember?.children.map((child) => child.title)).toEqual([
+      "Open child",
+    ]);
+    expect(forMember?.incomingRelations).toEqual([]);
+  });
 });
 
 describe("issue changes through Zero run the API's services", () => {
