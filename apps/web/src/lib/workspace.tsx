@@ -5,8 +5,11 @@ import { createContext, use } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { useRealtime } from "@/lib/realtime";
+import { SyncPreload } from "@/lib/synced-issues";
 import type { Label, Member, Team } from "@/lib/types";
 import { orpc } from "@/utils/orpc";
+
+import { useSyncEnabled } from "./zero";
 
 export interface WorkspaceInfo {
   id: string;
@@ -41,6 +44,7 @@ export function WorkspaceProvider({
   const members = useQuery(orpc.workspaces.members.queryOptions({ input }));
   const labels = useQuery(orpc.labels.list.queryOptions({ input }));
   useRealtime(workspace.id);
+  const synced = useSyncEnabled();
 
   return (
     <WorkspaceContext
@@ -53,6 +57,7 @@ export function WorkspaceProvider({
         ready: teams.isSuccess,
       }}
     >
+      {synced ? <SyncPreload workspaceId={workspace.id} /> : null}
       {children}
     </WorkspaceContext>
   );
