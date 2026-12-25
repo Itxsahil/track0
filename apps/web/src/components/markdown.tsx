@@ -1,4 +1,5 @@
 import { cn } from "@track0/ui/lib/utils";
+import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -47,6 +48,7 @@ export function Markdown({
             const source = resolveMediaSource(String(src ?? ""));
             if (isVideoSource(source)) {
               return (
+                // biome-ignore lint/a11y/useMediaCaption: uploaded videos come without caption files, so there is no track to point at.
                 <video
                   aria-label={alt || undefined}
                   controls
@@ -59,11 +61,19 @@ export function Markdown({
             }
             return (
               <a href={source} rel="noopener noreferrer" target="_blank">
-                <img
+                {/* Pictures in Markdown carry no size, so this is Next's
+                    pattern for an image of unknown size: no size given, and
+                    CSS keeps its own proportions within the column. As with
+                    avatars, it loads straight from where it lives. */}
+                <Image
                   alt={alt ?? ""}
-                  loading="lazy"
+                  className="h-auto w-auto"
+                  height={0}
+                  sizes="(max-width: 768px) 100vw, 768px"
                   src={source}
                   title={title}
+                  unoptimized
+                  width={0}
                 />
               </a>
             );
