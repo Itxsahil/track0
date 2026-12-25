@@ -2,20 +2,13 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
 /**
- * Which ways of signing in a server offers. Each is switched on or off in
- * the server's environment, so a self-hosted instance can, for example,
- * turn email and password off before it goes on the public internet.
+ * Which ways of signing in a server offers. Email and password is for
+ * development only: in production, people sign up and sign in with
+ * Google, GitHub or SSO, so nobody gets an account with an address they
+ * only typed in, such as a throwaway one. Google, GitHub and SSO are
+ * switched on or off in the server's environment.
  */
 export interface SignInConfig {
-  /** Email and password. On unless set to false. */
-  AUTH_EMAIL_PASSWORD?: boolean;
-  /**
-   * New accounts with email and password. On unless set to false. With it
-   * off, existing email accounts still sign in, and new people sign up
-   * with Google, GitHub or SSO, so nobody gets an account with an address
-   * they only typed in.
-   */
-  AUTH_EMAIL_SIGNUP?: boolean;
   /** GitHub. Off unless set to true; needs the two GitHub keys. */
   AUTH_GITHUB?: boolean;
   /** Google. Off unless set to true; needs the two Google keys. */
@@ -26,11 +19,13 @@ export interface SignInConfig {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Email and password works unless this is "production". */
+  NODE_ENV?: string;
 }
 
 export interface SignInMethods {
+  /** Email and password sign-up and sign-in: development only. */
   emailPassword: boolean;
-  emailSignUp: boolean;
   github: boolean;
   google: boolean;
   sso: boolean;
@@ -42,10 +37,8 @@ export interface SignInMethods {
  * button that fails.
  */
 export function signInMethods(env: SignInConfig): SignInMethods {
-  const emailPassword = env.AUTH_EMAIL_PASSWORD ?? true;
   const methods: SignInMethods = {
-    emailPassword,
-    emailSignUp: emailPassword && (env.AUTH_EMAIL_SIGNUP ?? true),
+    emailPassword: env.NODE_ENV !== "production",
     github: env.AUTH_GITHUB ?? false,
     google: env.AUTH_GOOGLE ?? false,
     sso: env.AUTH_SSO ?? true,
@@ -61,10 +54,10 @@ export function signInMethods(env: SignInConfig): SignInMethods {
     );
   }
   // SSO is set up inside a workspace, so it can't sign up the first person
-  // on a new server: email sign-up, Google or GitHub has to be on.
-  if (!(methods.emailSignUp || methods.google || methods.github)) {
+  // on a new server. In production, without email, Google or GitHub must.
+  if (!(methods.emailPassword || methods.google || methods.github)) {
     throw new Error(
-      "Turn on at least one of AUTH_EMAIL_SIGNUP, AUTH_GOOGLE and AUTH_GITHUB: SSO alone can't sign up the first person"
+      "In production, sign-in is Google, GitHub and SSO: turn on AUTH_GOOGLE or AUTH_GITHUB (SSO alone can't sign up the first person)"
     );
   }
   return methods;

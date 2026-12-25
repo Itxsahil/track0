@@ -1044,13 +1044,27 @@ describe("one person is one user, whichever way they sign in", () => {
   });
 });
 
-describe("sign-in methods are switched on and off in the environment", () => {
-  test("email and password and SSO are on, Google and GitHub off, by default", () => {
+describe("sign-in methods", () => {
+  const PRODUCTION_WITH_GOOGLE = {
+    ...BASE_CONFIG,
+    NODE_ENV: "production",
+    AUTH_GOOGLE: true,
+    GOOGLE_CLIENT_ID: "google-test-client",
+    GOOGLE_CLIENT_SECRET: "google-test-secret",
+  };
+
+  test("email and password works in development only", () => {
     expect(signInMethods({})).toEqual({
       emailPassword: true,
-      emailSignUp: true,
       github: false,
       google: false,
+      sso: true,
+    });
+    expect(signInMethods({ NODE_ENV: "development" }).emailPassword).toBe(true);
+    expect(signInMethods(PRODUCTION_WITH_GOOGLE)).toEqual({
+      emailPassword: false,
+      github: false,
+      google: true,
       sso: true,
     });
   });
@@ -1062,75 +1076,34 @@ describe("sign-in methods are switched on and off in the environment", () => {
     expect(() =>
       signInMethods({ AUTH_GITHUB: true, GITHUB_CLIENT_ID: "only-the-id" })
     ).toThrow("GITHUB_CLIENT_SECRET");
-    expect(() => signInMethods({ AUTH_EMAIL_PASSWORD: false })).toThrow(
-      "at least one"
+    // In production, SSO alone can't sign up the first person.
+    expect(() => signInMethods({ NODE_ENV: "production" })).toThrow(
+      "AUTH_GOOGLE or AUTH_GITHUB"
     );
   });
 
-  test("with email sign-up off, existing email accounts still sign in", async () => {
+  test("in production, email sign-up and sign-in are refused, not only hidden", async () => {
     const email = `ada-${crypto.randomUUID()}@example.com`;
+    // An account made in development can't sign in with its password once
+    // the server runs in production.
     await auth.api.signUpEmail({
       body: { name: "Ada", email, password: "password1234" },
     });
-    const signInOnly = createAuth(
-      {
-        ...BASE_CONFIG,
-        AUTH_EMAIL_SIGNUP: false,
-        AUTH_GOOGLE: true,
-        GOOGLE_CLIENT_ID: "google-test-client",
-        GOOGLE_CLIENT_SECRET: "google-test-secret",
-      },
+    const production = createAuth(
+      { ...PRODUCTION_WITH_GOOGLE, AUTH_SSO: false },
       db,
       createMemoryMailer()
     );
     expect(
-      signInMethods({
-        AUTH_EMAIL_SIGNUP: false,
-        AUTH_GITHUB: true,
-        GITHUB_CLIENT_ID: "id",
-        GITHUB_CLIENT_SECRET: "secret",
-      }).emailSignUp
-    ).toBe(false);
-    expect(
       await statusOf(
-        signInOnly.api.signInEmail({
+        production.api.signInEmail({
           body: { email, password: "password1234" },
         })
       )
-    ).toBe("ok");
-    expect(
-      await statusOf(
-        signInOnly.api.signUpEmail({
-          body: {
-            name: "Eve",
-            email: `eve-${crypto.randomUUID()}@example.com`,
-            password: "password1234",
-          },
-        })
-      )
     ).toBe("BAD_REQUEST");
-    // Email sign-in alone can't let the first person in on a new server.
-    expect(() => signInMethods({ AUTH_EMAIL_SIGNUP: false })).toThrow(
-      "AUTH_EMAIL_SIGNUP"
-    );
-  });
-
-  test("switched off means refused, not only hidden", async () => {
-    const locked = createAuth(
-      {
-        ...BASE_CONFIG,
-        AUTH_EMAIL_PASSWORD: false,
-        AUTH_SSO: false,
-        AUTH_GITHUB: true,
-        GITHUB_CLIENT_ID: "github-test-client",
-        GITHUB_CLIENT_SECRET: "github-test-secret",
-      },
-      db,
-      createMemoryMailer()
-    );
     expect(
       await statusOf(
-        locked.api.signUpEmail({
+        production.api.signUpEmail({
           body: {
             name: "Eve",
             email: `eve-${crypto.randomUUID()}@example.com`,
@@ -1141,18 +1114,26 @@ describe("sign-in methods are switched on and off in the environment", () => {
     ).toBe("BAD_REQUEST");
     expect(
       await statusOf(
-        locked.api.signInSSO({
+        production.api.signInSSO({
           body: { email: "eve@example.com", callbackURL: `${WEB}/done` },
         })
       )
     ).toBe("NOT_FOUND");
-    const google = await locked.handler(
+    const github = await production.handler(
+      new Request(`${SERVER}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: WEB },
+        body: JSON.stringify({ provider: "github", callbackURL: `${WEB}/x` }),
+      })
+    );
+    expect(github.status).toBeGreaterThanOrEqual(400);
+    const google = await production.handler(
       new Request(`${SERVER}/api/auth/sign-in/social`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: WEB },
         body: JSON.stringify({ provider: "google", callbackURL: `${WEB}/x` }),
       })
     );
-    expect(google.status).toBeGreaterThanOrEqual(400);
+    expect(google.status).toBe(200);
   });
 });

@@ -54,7 +54,7 @@ function LoginForms() {
       </>
     );
   }
-  if (mode === "signup" && on.emailSignUp) {
+  if (mode === "signup" && on.emailPassword) {
     return (
       <SignUpForm
         methods={on}
