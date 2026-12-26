@@ -84,7 +84,7 @@ export function IssueRow({ issue }: { issue: Issue }) {
           }
           priority={issue.priority}
         />
-        <span className="text-muted-foreground w-16 shrink-0 text-xs font-medium tabular-nums">
+        <span className="text-muted-foreground w-14 shrink-0 text-xs font-medium tabular-nums sm:w-16">
           {issue.identifier}
         </span>
         <StatePicker
@@ -105,11 +105,16 @@ export function IssueRow({ issue }: { issue: Issue }) {
       </div>
       <IssueLink className="min-w-0 flex-1 font-medium" issue={issue} />
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
-        <SlaBadge issue={issue} />
-        <BlockedBadge issue={issue} />
-        <SubIssueProgress issue={issue} />
-        <LabelChips labelIds={issue.labelIds} />
-        <span className="text-muted-foreground w-12 text-right text-xs tabular-nums">
+        {/* Narrow screens keep the title readable and drop the extras. */}
+        <span className="hidden items-center gap-1.5 md:flex">
+          <SlaBadge issue={issue} />
+          <BlockedBadge issue={issue} />
+          <SubIssueProgress issue={issue} />
+        </span>
+        <span className="hidden items-center gap-1.5 lg:flex">
+          <LabelChips labelIds={issue.labelIds} />
+        </span>
+        <span className="text-muted-foreground hidden w-12 text-right text-xs tabular-nums sm:inline">
           {DATE_FORMAT.format(issue.createdAt)}
         </span>
         <AssigneePicker

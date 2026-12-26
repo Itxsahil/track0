@@ -27,17 +27,17 @@ export function TeamTabs({ team, active }: { team: Team; active: TeamTab }) {
     (tab) => tab.key !== "triage" || team.triageEnabled || active === "triage"
   );
   return (
-    <span className="flex items-center gap-3">
-      <span className="font-medium">{team.name}</span>
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="truncate font-medium">{team.name}</span>
       <nav
         aria-label={`${team.name} pages`}
-        className="bg-muted flex gap-0.5 rounded-lg p-0.5"
+        className="bg-muted flex max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-lg p-0.5"
       >
         {tabs.map((tab) => (
           <Link
             aria-current={tab.key === active ? "page" : undefined}
             className={cn(
-              "text-muted-foreground hover:text-foreground inline-flex h-6 items-center rounded-md px-2.5 text-xs font-medium transition-colors",
+              "text-muted-foreground hover:text-foreground inline-flex h-6 shrink-0 items-center rounded-md px-2.5 text-xs font-medium transition-colors",
               tab.key === active &&
                 "bg-background text-foreground ring-border/60 shadow-xs ring-1"
             )}

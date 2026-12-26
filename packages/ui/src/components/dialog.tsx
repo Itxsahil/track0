@@ -31,7 +31,7 @@ function DialogContent({
       />
       <DialogPrimitive.Popup
         className={cn(
-          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-[15%] left-1/2 z-50 grid max-h-[calc(85dvh-1rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 gap-5 overflow-y-auto rounded-xl p-6 text-sm shadow-lg ring-1 duration-100 outline-none",
+          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-4 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] sm:top-[15%] sm:max-h-[calc(85dvh-1rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 gap-5 overflow-y-auto rounded-xl p-6 text-sm shadow-lg ring-1 duration-100 outline-none",
           className
         )}
         data-slot="dialog-content"

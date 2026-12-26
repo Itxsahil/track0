@@ -35,6 +35,7 @@ import { IssueRow } from "@/components/issue-row";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
 import { ModeToggle } from "@/components/mode-toggle";
+import { NavTrigger } from "@/components/nav-trigger";
 import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
 import { Property } from "@/components/property";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -394,7 +395,7 @@ function Properties({
   const setLabels = useSetIssueLabels();
   const archive = useArchiveIssue();
   return (
-    <aside className="bg-muted/30 grid content-start gap-2 border-l p-4 md:p-5">
+    <aside className="bg-muted/30 grid content-start gap-2 border-t p-4 md:p-5 lg:border-t-0 lg:border-l">
       <Property label="Status">
         <StatePicker
           category={issue.stateCategory}
@@ -529,9 +530,10 @@ function IssueContent({
   return (
     <div className="flex min-h-full flex-col">
       <header className="bg-background sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1.5 border-b px-4 text-sm md:px-6">
+        <NavTrigger />
         {team ? (
           <Link
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground min-w-0 truncate"
             href={{ pathname: `/${workspace.slug}/team/${team.key}` }}
           >
             {team.name}
@@ -549,7 +551,8 @@ function IssueContent({
           <AccountMenu />
         </div>
       </header>
-      <div className="grid flex-1 grid-cols-[1fr_18rem]">
+      {/* The properties sit beside the content, or under it on narrow screens. */}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
           <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
             <div className="grid gap-2">
