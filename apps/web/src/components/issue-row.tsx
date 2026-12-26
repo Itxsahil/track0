@@ -10,6 +10,7 @@ import {
 } from "@/components/issue-pickers";
 import { SlaBadge } from "@/components/sla-badge";
 import { useUpdateIssue } from "@/lib/issue-mutations";
+import { usePrefetchIssue } from "@/lib/prefetch-issue";
 import type { Issue } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -27,8 +28,10 @@ export function IssueLink({
   className?: string;
 }) {
   const { workspace } = useWorkspace();
+  const prefetch = usePrefetchIssue(issue);
   return (
     <Link
+      {...prefetch}
       className={cn(
         "truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none",
         className

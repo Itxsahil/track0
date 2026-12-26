@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
 import { Input } from "@track0/ui/components/input";
+import { Skeleton } from "@track0/ui/components/skeleton";
 import { cn } from "@track0/ui/lib/utils";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
@@ -20,7 +21,7 @@ import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
 import { triggerButton } from "@/components/issue-pickers";
 import { Property } from "@/components/property";
-import type { CustomField, IssueDetail } from "@/lib/types";
+import type { CustomField, Issue, IssueDetail } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -239,20 +240,35 @@ function FieldProperty({
   );
 }
 
-/** The issue's custom fields, as rows of the properties sidebar. */
-export function CustomFieldProperties({ issue }: { issue: IssueDetail }) {
+/**
+ * The issue's custom fields, as rows of the properties sidebar. Their
+ * values don't sync, so until they load each row keeps its place.
+ */
+export function CustomFieldProperties({
+  issue,
+  fieldValues,
+}: {
+  issue: Issue;
+  fieldValues: IssueDetail["fieldValues"] | undefined;
+}) {
   const { fields } = useWorkspace();
-  const values = new Map(
-    issue.fieldValues.map((row) => [row.fieldId, row.value])
-  );
+  const values = fieldValues
+    ? new Map(fieldValues.map((row) => [row.fieldId, row.value]))
+    : undefined;
   return fields
     .filter((field) => !field.teamId || field.teamId === issue.teamId)
-    .map((field) => (
-      <FieldProperty
-        field={field}
-        issueId={issue.id}
-        key={`${issue.id}:${field.id}`}
-        value={values.get(field.id) ?? null}
-      />
-    ));
+    .map((field) =>
+      values ? (
+        <FieldProperty
+          field={field}
+          issueId={issue.id}
+          key={`${issue.id}:${field.id}`}
+          value={values.get(field.id) ?? null}
+        />
+      ) : (
+        <Property key={`${issue.id}:${field.id}`} label={field.name}>
+          <Skeleton className="mx-2.5 h-4 w-20" />
+        </Property>
+      )
+    );
 }

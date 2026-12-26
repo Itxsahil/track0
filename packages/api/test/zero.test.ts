@@ -248,6 +248,33 @@ describe("synced issues look the same as the API's list", () => {
     expect(syncedParent?.subIssueDoneCount).toBe(1);
     expect(syncedParent?.blockedByCount).toBe(1);
     expect(syncedParent?.slaStatus).toBe("on_track");
+
+    // The issue page and My issues read the same issues one at a time.
+    const ctx = { userId: owner.id };
+    const byNumber = await zql.run(
+      queries.issues.byNumber.fn({
+        args: { ...W, teamId: team.id, number: parent.number },
+        ctx,
+      })
+    );
+    expect(byNumber && toIssue(byNumber, now)).toEqual(syncedParent);
+    const byId = await zql.run(
+      queries.issues.byId.fn({ args: { ...W, issueId: parent.id }, ctx })
+    );
+    expect(byId?.id).toBe(parent.id);
+    const children = await zql.run(
+      queries.issues.children.fn({ args: { ...W, issueId: parent.id }, ctx })
+    );
+    expect(children.map((row) => toIssue(row, now))).toEqual(
+      await call(appRouter.issues.list, { ...W, parentId: parent.id }, as)
+    );
+    await call(
+      appRouter.issues.update,
+      { ...W, issueId: blocker.id, assigneeId: owner.id },
+      as
+    );
+    const mine = await zql.run(queries.issues.mine.fn({ args: W, ctx }));
+    expect(mine.map((row) => row.id)).toEqual([blocker.id]);
   });
 
   test("sub-issues and blockers in a private team stay with its members", async () => {
@@ -316,6 +343,26 @@ describe("synced issues look the same as the API's list", () => {
       "Open child",
     ]);
     expect(forMember?.incomingRelations).toEqual([]);
+
+    // Asking for the private issue directly doesn't give it away either.
+    const ctx = { userId: someone.id };
+    const [byNumber, byId, children] = await Promise.all([
+      zql.run(
+        queries.issues.byNumber.fn({
+          args: { ...W, teamId: sec.id, number: blocker.number },
+          ctx,
+        })
+      ),
+      zql.run(
+        queries.issues.byId.fn({ args: { ...W, issueId: blocker.id }, ctx })
+      ),
+      zql.run(
+        queries.issues.children.fn({ args: { ...W, issueId: parent.id }, ctx })
+      ),
+    ]);
+    expect(byNumber).toBeUndefined();
+    expect(byId).toBeUndefined();
+    expect(children.map((child) => child.title)).toEqual(["Open child"]);
   });
 });
 
