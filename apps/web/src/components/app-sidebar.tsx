@@ -30,6 +30,8 @@ import {
   KeyRoundIcon,
   LayersIcon,
   LockIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PenSquareIcon,
   PlugIcon,
   PlusIcon,
@@ -49,6 +51,8 @@ import { useEffect, useState } from "react";
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
+import { useSidebarLayout } from "@/lib/sidebar-layout";
+import { SIDEBAR_KEY_STEP, SIDEBAR_WIDTH } from "@/lib/sidebar-width";
 import { useSignInMethods } from "@/lib/sign-in-methods";
 import type { Team } from "@/lib/types";
 import { useViews } from "@/lib/views";
@@ -62,6 +66,7 @@ function NavLink({
   icon,
   badge,
   exact,
+  compact,
   children,
 }: {
   href: string;
@@ -70,11 +75,39 @@ function NavLink({
   badge?: number;
   /** Active only on this exact page, not on the pages under it. */
   exact?: boolean;
-  children: React.ReactNode;
+  /** Icon only, for the collapsed sidebar; the label becomes its name and tooltip. */
+  compact?: boolean;
+  children: string;
 }) {
   const pathname = usePathname();
   const active =
     pathname === href || (!exact && pathname.startsWith(`${href}/`));
+  const hasBadge = badge !== undefined && badge > 0;
+  if (compact) {
+    return (
+      <Link
+        aria-current={active ? "page" : undefined}
+        aria-label={hasBadge ? `${children}, ${badge} unread` : children}
+        className={cn(
+          "relative flex size-9 items-center justify-center rounded-md transition-colors [&_svg]:size-4",
+          active
+            ? "bg-background text-brand ring-border/60 shadow-xs ring-1"
+            : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
+        )}
+        // Built from route params, which typedRoutes can't check statically.
+        href={{ pathname: href }}
+        title={children}
+      >
+        {icon}
+        {hasBadge ? (
+          <span
+            aria-hidden="true"
+            className="bg-brand absolute top-1.5 right-1.5 size-2 rounded-full"
+          />
+        ) : null}
+      </Link>
+    );
+  }
   return (
     <Link
       aria-current={active ? "page" : undefined}
@@ -98,7 +131,7 @@ function NavLink({
         </span>
       ) : null}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {badge !== undefined && badge > 0 ? (
+      {hasBadge ? (
         <span className="bg-brand min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-medium text-white tabular-nums">
           {badge > 99 ? "99+" : String(badge)}
         </span>
@@ -353,6 +386,68 @@ function TeamSection({
   );
 }
 
+/**
+ * The sidebar's right edge: drag it to resize, double-click to reset, or
+ * focus it and use the arrow keys. A button, so keyboards and screen
+ * readers reach it.
+ */
+function ResizeHandle({
+  width,
+  onResize,
+  onDragging,
+}: {
+  width: number;
+  onResize: (width: number) => void;
+  onDragging: (dragging: boolean) => void;
+}) {
+  const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const startX = event.clientX;
+    const startWidth = width;
+    handle.setPointerCapture(event.pointerId);
+    onDragging(true);
+    const move = (moved: PointerEvent) =>
+      onResize(startWidth + moved.clientX - startX);
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      onDragging(false);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const step =
+        event.key === "ArrowLeft" ? -SIDEBAR_KEY_STEP : SIDEBAR_KEY_STEP;
+      onResize(width + step);
+    }
+  };
+  return (
+    <button
+      aria-label={`Resize sidebar, ${width} pixels wide`}
+      className="group/resize absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none outline-none"
+      onDoubleClick={() => onResize(SIDEBAR_WIDTH.default)}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      title="Drag to resize. Double-click to reset."
+      type="button"
+    >
+      <span
+        aria-hidden="true"
+        className="group-hover/resize:bg-border group-focus-visible/resize:bg-brand group-active/resize:bg-brand mx-auto block h-full w-0.5 rounded-full bg-transparent transition-colors"
+      />
+    </button>
+  );
+}
+
 export function AppSidebar() {
   const { workspace, teams, me, members } = useWorkspace();
   const pathname = usePathname();
@@ -377,9 +472,116 @@ export function AppSidebar() {
   // pages, and shut otherwise.
   const teamExpanded = (team: Team) =>
     expandedTeams[team.id] ?? activeTeam?.id === team.id;
+  const { layout, toggle, setWidth } = useSidebarLayout();
+  const [dragging, setDragging] = useState(false);
+
+  // While dragging, the whole page shows the resize cursor and text isn't
+  // selected as the pointer passes over it.
+  useEffect(() => {
+    if (!dragging) {
+      return;
+    }
+    const { cursor, userSelect } = document.body.style;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    return () => {
+      document.body.style.cursor = cursor;
+      document.body.style.userSelect = userSelect;
+    };
+  }, [dragging]);
+
+  const youLinks = [
+    {
+      href: `${base}/inbox`,
+      icon: <InboxIcon />,
+      label: "Inbox",
+      badge: unread.data?.count,
+    },
+    { href: `${base}/my-issues`, icon: <CircleUserIcon />, label: "My issues" },
+    ...(isGuest
+      ? []
+      : [
+          { href: `${base}/projects`, icon: <BoxIcon />, label: "Projects" },
+          {
+            href: `${base}/roadmap`,
+            icon: <ChartGanttIcon />,
+            label: "Roadmap",
+          },
+          {
+            href: `${base}/insights`,
+            icon: <ChartColumnIcon />,
+            label: "Insights",
+          },
+        ]),
+  ];
+  const openSearch = () =>
+    document.dispatchEvent(new CustomEvent("track0:command-menu"));
+
+  if (layout.collapsed) {
+    // A strip of icons: the main pages stay one click away, and teams,
+    // views and settings are in the full sidebar or Ctrl K.
+    return (
+      <aside
+        className="text-foreground flex shrink-0 flex-col items-center gap-1 px-2 pt-2.5 pb-3"
+        style={{ width: SIDEBAR_WIDTH.collapsed }}
+      >
+        <Button
+          aria-label="Expand sidebar ([)"
+          onClick={toggle}
+          size="icon-sm"
+          title="Expand sidebar ([)"
+          variant="ghost"
+        >
+          <PanelLeftOpenIcon />
+        </Button>
+        <Button
+          aria-label="New issue (C)"
+          onClick={() => openCreateIssue()}
+          size="icon-sm"
+          title="New issue (C)"
+          variant="ghost"
+        >
+          <PenSquareIcon />
+        </Button>
+        <Button
+          aria-label="Search (⌘K)"
+          onClick={openSearch}
+          size="icon-sm"
+          title="Search (⌘K)"
+          variant="ghost"
+        >
+          <SearchIcon />
+        </Button>
+        <nav aria-label="You" className="mt-3 grid gap-0.5">
+          {youLinks.map((link) => (
+            <NavLink
+              badge={link.badge}
+              compact
+              href={link.href}
+              icon={link.icon}
+              key={link.href}
+            >
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+    );
+  }
 
   return (
-    <aside className="text-foreground flex w-60 shrink-0 flex-col">
+    <aside
+      className={cn(
+        "text-foreground relative flex shrink-0 flex-col",
+        dragging ? "" : "transition-[width] duration-150"
+      )}
+      style={{ width: layout.width }}
+    >
+      <ResizeHandle
+        onDragging={setDragging}
+        onResize={setWidth}
+        width={layout.width}
+      />
       <div className="flex items-center gap-1 px-2 pt-2.5 pb-1">
         <div className="min-w-0 flex-1">
           <WorkspaceMenu />
@@ -393,14 +595,21 @@ export function AppSidebar() {
         >
           <PenSquareIcon />
         </Button>
+        <Button
+          aria-label="Collapse sidebar ([)"
+          onClick={toggle}
+          size="icon-sm"
+          title="Collapse sidebar ([)"
+          variant="ghost"
+        >
+          <PanelLeftCloseIcon />
+        </Button>
       </div>
 
       <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-3 [&::-webkit-scrollbar]:hidden">
         <button
           className="border-border/70 bg-background/60 text-muted-foreground hover:bg-background hover:text-foreground flex h-8 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors"
-          onClick={() =>
-            document.dispatchEvent(new CustomEvent("track0:command-menu"))
-          }
+          onClick={openSearch}
           type="button"
         >
           <SearchIcon className="size-4 shrink-0" />
@@ -411,31 +620,16 @@ export function AppSidebar() {
         </button>
 
         <nav aria-label="You" className="grid gap-0.5">
-          <NavLink
-            badge={unread.data?.count}
-            href={`${base}/inbox`}
-            icon={<InboxIcon />}
-          >
-            Inbox
-          </NavLink>
-          <NavLink href={`${base}/my-issues`} icon={<CircleUserIcon />}>
-            My issues
-          </NavLink>
-          {isGuest ? null : (
-            <NavLink href={`${base}/projects`} icon={<BoxIcon />}>
-              Projects
+          {youLinks.map((link) => (
+            <NavLink
+              badge={link.badge}
+              href={link.href}
+              icon={link.icon}
+              key={link.href}
+            >
+              {link.label}
             </NavLink>
-          )}
-          {isGuest ? null : (
-            <NavLink href={`${base}/roadmap`} icon={<ChartGanttIcon />}>
-              Roadmap
-            </NavLink>
-          )}
-          {isGuest ? null : (
-            <NavLink href={`${base}/insights`} icon={<ChartColumnIcon />}>
-              Insights
-            </NavLink>
-          )}
+          ))}
         </nav>
 
         <nav aria-label="Teams" className="grid gap-0.5">
