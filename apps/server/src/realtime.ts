@@ -7,10 +7,11 @@ import {
   wireEvent,
 } from "@track0/api/realtime-audience";
 import { getMemberRole, isMember } from "@track0/api/services/workspaces";
+import type { Auth } from "@track0/auth";
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 
+import { db } from "./db";
 import { ENV } from "./env.server";
-import { auth, db } from "./services";
 
 export interface SocketData {
   /** What this person can see, cached for ACCESS_TTL_MS. */
@@ -23,8 +24,8 @@ type Socket = ServerWebSocket<SocketData>;
 
 /**
  * How long a socket trusts its cached team access. Team and member
- * changes clear it at once; this bounds anything else, such as a role
- * changed through Better Auth.
+ * changes clear it at once; this bounds anything else, such as a change
+ * made straight in the database.
  */
 const ACCESS_TTL_MS = 30_000;
 /** Closes a socket whose person left the workspace. */
@@ -34,8 +35,16 @@ const CLOSE_REMOVED = 4403;
  * Open sockets by workspace. This lives in one process, which is enough
  * for a single server; running several servers needs a shared channel
  * such as Redis pub/sub so an event reaches sockets on every server.
+ *
+ * `bun --hot` re-runs this module on each edit but keeps the sockets open,
+ * so the list is kept across reloads. Otherwise open tabs would stay
+ * connected and never hear another event.
  */
-const socketsByWorkspace = new Map<string, Set<Socket>>();
+const socketsHolder = globalThis as {
+  track0Sockets?: Map<string, Set<Socket>>;
+};
+socketsHolder.track0Sockets ??= new Map();
+const socketsByWorkspace = socketsHolder.track0Sockets;
 
 /** This socket's team access, reloaded when stale; null once removed. */
 async function accessOf(socket: Socket): Promise<TeamAccess | null> {
@@ -118,7 +127,8 @@ export const websocket: WebSocketHandler<SocketData> = {
  */
 export async function upgradeToWebSocket(
   request: Request,
-  server: Server<SocketData>
+  server: Server<SocketData>,
+  auth: Auth
 ): Promise<Response | undefined> {
   if (request.headers.get("origin") !== ENV.CORS_ORIGIN) {
     return new Response("Forbidden origin", { status: 403 });

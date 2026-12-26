@@ -52,6 +52,8 @@ export function listMembers(db: Database, workspaceId: string) {
   return db
     .select({
       id: user.id,
+      /** The membership, which Better Auth changes roles by. */
+      memberId: member.id,
       name: user.name,
       email: user.email,
       image: user.image,

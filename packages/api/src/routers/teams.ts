@@ -22,6 +22,7 @@ import {
   reorderStates,
   updateState,
 } from "../services/workflow";
+import { listMembers } from "../services/workspaces";
 
 const workspaceId = z.string().min(1);
 /** Up to a year; null for no deadline. */
@@ -52,6 +53,26 @@ function publishWorkflow(
       actorId,
     });
   }
+}
+
+/**
+ * Tells people who may just have lost sight of a team. Its own events only
+ * reach those who can still see it, so without this their open tabs would
+ * go on showing it.
+ */
+function publishAccessLost(
+  context: Context & { session: { user: { id: string } } },
+  inWorkspace: string,
+  teamId: string,
+  recipientIds: string[]
+) {
+  context.publish(inWorkspace, {
+    entity: "team",
+    action: "updated",
+    id: teamId,
+    actorId: context.session.user.id,
+    recipientIds,
+  });
 }
 
 export const teamsRouter = {
@@ -370,6 +391,9 @@ export const teamsRouter = {
       assertCanManageTeams(context.workspaceRole);
       const removed = await removeTeamMember(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      publishAccessLost(context, input.workspaceId, input.teamId, [
+        input.userId,
+      ]);
       await audit(context, {
         workspaceId: input.workspaceId,
         action: "team.member_removed",
@@ -391,6 +415,15 @@ export const teamsRouter = {
       assertCanManageTeams(context.workspaceRole);
       const updated = await setTeamPrivate(context.db, input);
       publishWorkflow(context, input.workspaceId, input.teamId);
+      if (input.private) {
+        const members = await listMembers(context.db, input.workspaceId);
+        publishAccessLost(
+          context,
+          input.workspaceId,
+          input.teamId,
+          members.map((entry) => entry.id)
+        );
+      }
       await audit(context, {
         workspaceId: input.workspaceId,
         action: "team.privacy_changed",

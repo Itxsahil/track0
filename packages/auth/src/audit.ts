@@ -31,6 +31,29 @@ async function userName(db: Database, userId: string | null) {
   return row ? `${row.name} (${row.email})` : null;
 }
 
+/** A change to who is in a workspace, their roles, or its invitations. */
+export interface MembersChange {
+  action: "created" | "updated" | "deleted";
+  /** Who made the change. */
+  actorId: string;
+  /** The person who joined, changed or left; the workspace for invitations. */
+  id: string;
+  workspaceId: string;
+}
+
+/** Called after each change, so the server can tell open tabs. */
+export type OnMembersChange = (change: MembersChange) => void;
+
+/** The audit actions that change what the members page shows. */
+const MEMBER_CHANGES: Record<string, MembersChange["action"]> = {
+  "member.invited": "updated",
+  "member.invitation_canceled": "updated",
+  "member.joined": "created",
+  "member.role_changed": "updated",
+  "member.removed": "deleted",
+  "member.left": "deleted",
+};
+
 /** Roles before a change, so the entry can say "from member to admin". */
 const previousRoles = new Map<string, string>();
 
@@ -176,9 +199,10 @@ const DESCRIBE: Record<string, Describe> = {
 /**
  * Records member, invitation and workspace changes made through Better
  * Auth's organization endpoints. Runs before and after each request; only
- * successful changes are recorded.
+ * successful changes are recorded, and passed to onMembersChange if they
+ * touch the members.
  */
-export function auditHooks(db: Database) {
+export function auditHooks(db: Database, onMembersChange?: OnMembersChange) {
   const before = createAuthMiddleware(async (ctx: AuthContext) => {
     if (ctx.path !== "/organization/update-member-role") {
       return;
@@ -224,6 +248,17 @@ export function auditHooks(db: Database) {
     });
     if (!entry) {
       return;
+    }
+    const action = MEMBER_CHANGES[entry.action];
+    if (action) {
+      const { target, workspaceId } = entry;
+      onMembersChange?.({
+        workspaceId,
+        action,
+        // An invitation's id opens its invite link, so it isn't passed on.
+        id: target.type === "member" && target.id ? target.id : workspaceId,
+        actorId: session.user.id,
+      });
     }
     const headers = ctx.request?.headers ?? ctx.headers;
     await recordAudit(db, {
