@@ -45,8 +45,6 @@ export function useRealtime(workspaceId: string) {
           // Cycle and project progress count issues, so they change too.
           queryClient.invalidateQueries({ queryKey: orpc.cycles.key() });
           queryClient.invalidateQueries({ queryKey: orpc.projects.key() });
-          // Custom field values are their own query.
-          queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
           break;
         case "comment":
           queryClient.invalidateQueries({ queryKey: orpc.comments.key() });
@@ -68,6 +66,8 @@ export function useRealtime(workspaceId: string) {
           queryClient.invalidateQueries({ queryKey: orpc.views.key() });
           break;
         case "field":
+          // Removing an option or a field also clears it from issues.
+          queryClient.invalidateQueries({ queryKey: orpc.issues.key() });
           queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
           break;
         case "member":
