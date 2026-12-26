@@ -14,6 +14,7 @@ import {
   CircleUserIcon,
   InboxIcon,
   MoonIcon,
+  PanelLeftIcon,
   PenSquareIcon,
   SearchIcon,
   TagIcon,
@@ -27,6 +28,7 @@ import { useCreateIssue } from "@/components/create-issue-dialog";
 import { Avatar, PRIORITIES, PriorityIcon, StateIcon } from "@/lib/issue-meta";
 import { useUpdateIssue } from "@/lib/issue-mutations";
 import { isTypingTarget } from "@/lib/keyboard";
+import { TOGGLE_SIDEBAR_EVENT } from "@/lib/sidebar-width";
 import type { Issue } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
@@ -252,6 +254,18 @@ function RootCommands({
           }}
         >
           <MoonIcon className="size-4" /> Toggle dark theme
+        </Command.Item>
+        <Command.Item
+          className={itemClass}
+          onSelect={() => {
+            document.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT));
+            onDone();
+          }}
+        >
+          <PanelLeftIcon className="size-4" /> Toggle sidebar
+          <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-mono text-[11px]">
+            [
+          </kbd>
         </Command.Item>
       </Command.Group>
       <Command.Group className={groupClass} heading="Go to">
