@@ -139,47 +139,49 @@ export default function AuditLogPage() {
                 </p>
               ) : null}
               {entries.length > 0 ? (
-                <table className="w-full border-t text-sm">
-                  <thead className="text-muted-foreground text-left text-xs">
-                    <tr className="border-b">
-                      <th className="py-2 pr-3 font-normal">When</th>
-                      <th className="py-2 pr-3 font-normal">Who</th>
-                      <th className="py-2 pr-3 font-normal">What</th>
-                      <th className="py-2 font-normal">From</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry) => (
-                      <tr className="border-b align-top" key={entry.id}>
-                        <td
-                          className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap"
-                          title={exact.format(new Date(entry.createdAt))}
-                        >
-                          {when(entry.createdAt)}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <span className="flex items-center gap-2 whitespace-nowrap">
-                            <Avatar name={entry.actorName ?? "track0"} />
-                            {entry.actorName ?? "track0"}
-                          </span>
-                          {entry.apiKeyName ? (
-                            <span className="text-muted-foreground mt-0.5 flex items-center gap-1 pl-7 text-[11px]">
-                              <KeyRoundIcon className="size-3" />
-                              via {entry.apiKeyName}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-2 pr-3">{describeAudit(entry)}</td>
-                        <td
-                          className="text-muted-foreground py-2 font-mono text-xs"
-                          title={entry.userAgent ?? undefined}
-                        >
-                          {entry.ip ?? "–"}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-t text-sm">
+                    <thead className="text-muted-foreground text-left text-xs">
+                      <tr className="border-b">
+                        <th className="py-2 pr-3 font-normal">When</th>
+                        <th className="py-2 pr-3 font-normal">Who</th>
+                        <th className="py-2 pr-3 font-normal">What</th>
+                        <th className="py-2 font-normal">From</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {entries.map((entry) => (
+                        <tr className="border-b align-top" key={entry.id}>
+                          <td
+                            className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap"
+                            title={exact.format(new Date(entry.createdAt))}
+                          >
+                            {when(entry.createdAt)}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <span className="flex items-center gap-2 whitespace-nowrap">
+                              <Avatar name={entry.actorName ?? "track0"} />
+                              {entry.actorName ?? "track0"}
+                            </span>
+                            {entry.apiKeyName ? (
+                              <span className="text-muted-foreground mt-0.5 flex items-center gap-1 pl-7 text-[11px]">
+                                <KeyRoundIcon className="size-3" />
+                                via {entry.apiKeyName}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-2 pr-3">{describeAudit(entry)}</td>
+                          <td
+                            className="text-muted-foreground py-2 font-mono text-xs"
+                            title={entry.userAgent ?? undefined}
+                          >
+                            {entry.ip ?? "–"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : null}
               {log.hasNextPage ? (
                 <Button

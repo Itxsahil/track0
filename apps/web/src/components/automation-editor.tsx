@@ -479,7 +479,7 @@ export function AutomationEditor({
             <legend className="mb-1.5 text-xs font-medium">Then</legend>
             {draft.actions.map((action, index) => (
               <div
-                className="grid grid-cols-[10rem_1fr_auto] items-start gap-2"
+                className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[10rem_1fr_auto]"
                 key={keys[index] ?? action.type}
               >
                 <select

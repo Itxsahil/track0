@@ -23,11 +23,12 @@ function readSaved(): SidebarLayout {
 
 /**
  * The sidebar's width and whether it's collapsed, remembered in this
- * browser. Toggles on "[" (as in Linear) and on TOGGLE_SIDEBAR_EVENT.
+ * browser. Toggles on "[" (as in Linear) and on TOGGLE_SIDEBAR_EVENT,
+ * or runs onShortcut instead where given (narrow screens open the drawer).
  * The sidebar only renders after the session loads, never on the server,
  * so reading storage while rendering can't cause a hydration mismatch.
  */
-export function useSidebarLayout() {
+export function useSidebarLayout(onShortcut?: () => void) {
   const [layout, setLayout] = useState<SidebarLayout>(readSaved);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export function useSidebarLayout() {
   }, []);
 
   useEffect(() => {
+    const shortcut = onShortcut ?? toggle;
     function onKeyDown(event: KeyboardEvent) {
       if (
         event.key === "[" &&
@@ -54,16 +56,16 @@ export function useSidebarLayout() {
         !isTypingTarget(event.target)
       ) {
         event.preventDefault();
-        toggle();
+        shortcut();
       }
     }
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
+    document.addEventListener(TOGGLE_SIDEBAR_EVENT, shortcut);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
+      document.removeEventListener(TOGGLE_SIDEBAR_EVENT, shortcut);
     };
-  }, [toggle]);
+  }, [toggle, onShortcut]);
 
   return { layout, toggle, setWidth };
 }

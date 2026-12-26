@@ -276,7 +276,7 @@ function Column({
     ? cardWindow(ids, heights, view, activeId ? ids.indexOf(activeId) : -1)
     : { start: 0, end: issues.length, paddingTop: 0, paddingBottom: 0 };
   return (
-    <section className="bg-muted/50 ring-border/60 flex max-h-full min-h-0 w-72 shrink-0 flex-col rounded-xl ring-1">
+    <section className="bg-muted/50 ring-border/60 flex max-h-full min-h-0 w-[min(18rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-xl ring-1">
       <header className="flex h-10 items-center gap-2 px-3 text-[13px]">
         <StateIcon category={state.category} color={state.color} />
         <span className="font-medium">{state.name}</span>
@@ -512,7 +512,8 @@ export function IssueBoard({
       onDragStart={onDragStart}
       sensors={sensors}
     >
-      <div className="flex h-full gap-3 overflow-x-auto p-4 md:p-6">
+      {/* On a phone the lanes snap into place as you swipe across them. */}
+      <div className="flex h-full snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto p-4 md:snap-none md:p-6">
         {states.map((state) => (
           <Column
             activeId={activeId}
