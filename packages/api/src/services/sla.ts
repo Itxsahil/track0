@@ -3,7 +3,12 @@ import { issue, issueEvent, workflowState } from "@track0/db/schema/tracker";
 import type { SQL } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
+import type { SlaStatus } from "../sla-status";
+import { SLA_WARN_FRACTION } from "../sla-status";
 import type { Executor } from "./workspaces";
+
+export type { SlaInput, SlaStatus } from "../sla-status";
+export { SLA_STATUSES, SLA_WARN_FRACTION, slaStatus } from "../sla-status";
 
 /*
  * SLAs: each team sets how many hours an issue of each priority has to be
@@ -14,18 +19,6 @@ import type { Executor } from "./workspaces";
  */
 
 const HOUR_MS = 60 * 60 * 1000;
-/** Warn once this share of the time is used. */
-export const SLA_WARN_FRACTION = 0.75;
-
-export const SLA_STATUSES = [
-  "none",
-  "on_track",
-  "at_risk",
-  "breached",
-  "met",
-  "missed",
-] as const;
-export type SlaStatus = (typeof SLA_STATUSES)[number];
 
 const PRIORITY_KEYS = ["1", "2", "3", "4"] as const;
 
@@ -75,30 +68,6 @@ export function slaFieldsFor(
     slaWarnedAt: ahead ? null : (current.slaWarnedAt ?? null),
     slaBreachedAt: ahead ? null : (current.slaBreachedAt ?? null),
   };
-}
-
-export interface SlaInput {
-  canceledAt: Date | null;
-  completedAt: Date | null;
-  slaDueAt: Date | null;
-  slaStartedAt: Date | null;
-}
-
-/** Where an issue stands against its deadline. */
-export function slaStatus(row: SlaInput, now: Date): SlaStatus {
-  if (!row.slaDueAt || row.canceledAt) {
-    return "none";
-  }
-  const due = row.slaDueAt.getTime();
-  if (row.completedAt) {
-    return row.completedAt.getTime() <= due ? "met" : "missed";
-  }
-  if (now.getTime() >= due) {
-    return "breached";
-  }
-  const start = (row.slaStartedAt ?? row.slaDueAt).getTime();
-  const warnAt = start + (due - start) * SLA_WARN_FRACTION;
-  return now.getTime() >= warnAt ? "at_risk" : "on_track";
 }
 
 /** The same as slaStatus, in SQL, for queries (sla:breached). */

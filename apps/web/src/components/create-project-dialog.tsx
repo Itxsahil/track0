@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DatePicker } from "@/components/date-picker";
 import { AssigneePicker } from "@/components/issue-pickers";
 import { ProjectStatusPicker, TeamsPicker } from "@/components/project-pickers";
 import type { ProjectStatus } from "@/lib/types";
@@ -99,11 +100,12 @@ function CreateProjectForm({
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="project-target">Target date (optional)</Label>
-        <Input
+        <DatePicker
           id="project-target"
-          onChange={(event) => setTargetDate(event.target.value)}
-          type="date"
+          onChange={(next) => setTargetDate(next ?? "")}
+          placeholder="No target date"
           value={targetDate}
+          variant="outline"
         />
       </div>
       <DialogFooter>

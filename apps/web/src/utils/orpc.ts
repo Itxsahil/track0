@@ -28,6 +28,10 @@ export function createQueryClient() {
     defaultOptions: { queries: { retry: shouldRetry } },
     queryCache: new QueryCache({
       onError: (error, query) => {
+        // Queries that handle their own failure, such as the sync token.
+        if (query.meta?.silent) {
+          return;
+        }
         toast.error(`Error: ${error.message}`, {
           action: {
             label: "retry",

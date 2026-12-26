@@ -3,7 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { cn } from "@track0/ui/lib/utils";
-import { CheckCheckIcon, InboxIcon, MailIcon } from "lucide-react";
+import {
+  AlarmClockIcon,
+  CheckCheckIcon,
+  InboxIcon,
+  MailIcon,
+  UserIcon,
+  ZapIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -29,6 +36,34 @@ const DIGEST_OPTIONS = [
 ] as const;
 
 type DigestValue = (typeof DIGEST_OPTIONS)[number]["value"];
+
+/**
+ * Who a notification is from: a person's avatar, or for track0's own
+ * notifications an icon of what sent it (an automation, an SLA timer, or
+ * someone whose account is gone).
+ */
+function ActorAvatar({ item }: { item: Notification }) {
+  if (item.actor) {
+    return <Avatar image={item.actor.image} name={item.actor.name} />;
+  }
+  let Icon = UserIcon;
+  let label = "Someone who has left";
+  if (typeof item.data?.automationName === "string") {
+    Icon = ZapIcon;
+    label = "An automation";
+  } else if (item.type.startsWith("sla_")) {
+    Icon = AlarmClockIcon;
+    label = "track0's SLA timer";
+  }
+  return (
+    <span
+      className="bg-muted text-muted-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full"
+      title={label}
+    >
+      <Icon aria-hidden="true" className="size-3" />
+    </span>
+  );
+}
 
 function isDigestValue(value: string): value is DigestValue {
   return DIGEST_OPTIONS.some((option) => option.value === value);
@@ -101,7 +136,7 @@ function NotificationRow({ item }: { item: Notification }) {
           unread ? "bg-primary" : "bg-transparent"
         )}
       />
-      <Avatar image={item.actor?.image} name={item.actor?.name} />
+      <ActorAvatar item={item} />
       <button
         className="grid min-w-0 flex-1 gap-0.5 text-left after:absolute after:inset-0"
         onClick={() => {

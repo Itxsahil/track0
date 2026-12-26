@@ -227,7 +227,11 @@ function ViewContent({ view }: { view: SavedView }) {
   const canEdit = view.ownerId === me.id || (view.shared && isAdmin);
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      className={
+        layout === "board" ? "flex h-full flex-col" : "flex min-h-full flex-col"
+      }
+    >
       <PageHeader
         title={
           <span className="flex items-center gap-2">
@@ -241,11 +245,15 @@ function ViewContent({ view }: { view: SavedView }) {
       >
         <IssueFilterBar teamId={team?.id} />
         {team ? (
-          <div className="ring-border ml-2 flex ring-1">
+          <div className="bg-muted ml-2 flex gap-0.5 rounded-lg p-0.5">
             <Button
               aria-label="List view"
               aria-pressed={layout === "list"}
-              className={layout === "list" ? "bg-muted" : undefined}
+              className={
+                layout === "list"
+                  ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
+                  : undefined
+              }
               onClick={() => set("view", null)}
               size="icon-sm"
               variant="ghost"
@@ -255,7 +263,11 @@ function ViewContent({ view }: { view: SavedView }) {
             <Button
               aria-label="Board view"
               aria-pressed={layout === "board"}
-              className={layout === "board" ? "bg-muted" : undefined}
+              className={
+                layout === "board"
+                  ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
+                  : undefined
+              }
               onClick={() => set("view", "board")}
               size="icon-sm"
               variant="ghost"

@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ColorPicker } from "@/components/color-picker";
 import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { TeamProcessSettings } from "@/components/team-process-settings";
@@ -110,10 +111,10 @@ function DeleteConfirm({
     moveLabel = "Move its issue to";
   }
   return (
-    <div className="bg-muted/40 mb-2 flex flex-wrap items-center gap-2 border p-2 text-xs">
+    <div className="bg-muted/40 mb-2 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
       <label htmlFor={`move-${state.id}`}>{moveLabel}</label>
       <select
-        className="border-input bg-background h-7 border px-1 text-xs"
+        className="border-input bg-background h-7 rounded-md border px-1 text-xs"
         id={`move-${state.id}`}
         onChange={(event) => setTarget(event.target.value)}
         value={target}
@@ -184,12 +185,10 @@ function StateItem({
     <li className="border-b">
       <div className="flex items-center gap-3 py-2">
         <StateIcon category={state.category} color={state.color} />
-        <input
-          aria-label={`Color of ${state.name}`}
-          className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default"
+        <ColorPicker
           disabled={!canEdit}
-          onChange={(event) => update.mutate({ color: event.target.value })}
-          type="color"
+          label={`Color of ${state.name}`}
+          onChange={(color) => update.mutate({ color })}
           value={state.color}
         />
         <Input

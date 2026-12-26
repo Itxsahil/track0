@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
-import { comment, importJob } from "@track0/db/schema/tracker";
+import { comment, importJob, issue } from "@track0/db/schema/tracker";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { appRouter } from "../src/routers/index";
 import { adfToMarkdown } from "../src/services/importers/adf";
@@ -67,11 +68,66 @@ function linearNode(
   };
 }
 
-/** Answers Linear's GraphQL query with the given pages, in order. */
-function fakeLinear(pages: Record<string, unknown>[][]) {
+const nodeComments = z
+  .object({ nodes: z.array(z.record(z.string(), z.unknown())) })
+  .optional();
+const fakeRequest = z.object({
+  query: z.string(),
+  variables: z.object({
+    after: z.string().nullish(),
+    issueIds: z.array(z.string()).optional(),
+  }),
+});
+
+interface FakeComment {
+  issueId: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Answers Linear's two queries: pages of issues in order, and the comments
+ * on a page of issues, a few at a time so paging is exercised. Issues are
+ * served without their comments, as the real issues query asks for none.
+ */
+function fakeLinear(
+  pages: Record<string, unknown>[][],
+  options: { commentsPerPage?: number; queries?: string[] } = {}
+) {
   let served = 0;
-  return () => {
-    const nodes = pages[served] ?? [];
+  const perPage = options.commentsPerPage ?? 2;
+  const comments: FakeComment[] = pages.flat().flatMap((node) => {
+    const list = nodeComments.parse(node.comments)?.nodes ?? [];
+    return list.map((entry) => ({ ...entry, issueId: String(node.id) }));
+  });
+  return (_input: string, init?: RequestInit) => {
+    const body = fakeRequest.parse(JSON.parse(String(init?.body)));
+    options.queries?.push(body.query);
+    if (body.query.includes("IssueComments")) {
+      const wanted = comments.filter((entry) =>
+        body.variables.issueIds?.includes(entry.issueId)
+      );
+      const offset = Number(body.variables.after ?? 0);
+      const slice = wanted.slice(offset, offset + perPage);
+      return Promise.resolve(
+        Response.json({
+          data: {
+            comments: {
+              pageInfo: {
+                hasNextPage: offset + perPage < wanted.length,
+                endCursor: String(offset + perPage),
+              },
+              nodes: slice.map(({ issueId, ...entry }) => ({
+                ...entry,
+                issue: { id: issueId },
+              })),
+            },
+          },
+        })
+      );
+    }
+    const nodes = (pages[served] ?? []).map(
+      ({ comments: _comments, ...node }) => node
+    );
     served += 1;
     return Promise.resolve(
       Response.json({
@@ -225,6 +281,71 @@ describe("Linear import", () => {
     ).toHaveLength(3);
   });
 
+  test("asks Linear small queries: one team, no comments inside the issues query", async () => {
+    const context = await setup();
+    const queries: string[] = [];
+    const thread = (count: number) => ({
+      nodes: Array.from({ length: count }, (_, index) => ({
+        body: `Comment ${index + 1}`,
+        createdAt: `2026-01-0${index + 1}T00:00:00Z`,
+        user: null,
+      })),
+    });
+    const job = await createImportJob(db, {
+      workspaceId: context.workspace.id,
+      teamId: context.team.id,
+      actorId: context.owner.id,
+      source: "linear",
+      sourceName: "LIN",
+    });
+    await runImport(db, {
+      workspaceId: context.workspace.id,
+      teamId: context.team.id,
+      actorId: context.owner.id,
+      source: "linear",
+      jobId: job.id,
+      pages: linearIssues({
+        apiKey: "lin_api_test",
+        teamKey: "LIN",
+        fetch: fakeLinear(
+          [
+            [
+              linearNode("a", { comments: thread(5) }),
+              linearNode("b", { comments: thread(1) }),
+            ],
+          ],
+          { commentsPerPage: 2, queries }
+        ),
+      }),
+    });
+    const issuesQuery =
+      queries.find((query) => query.includes("TeamIssues")) ?? "";
+    expect(issuesQuery).toContain("teams(first: 1,");
+    expect(issuesQuery).not.toContain("comments");
+    // Six comments, two a page: three comments queries for the one page.
+    expect(
+      queries.filter((query) => query.includes("IssueComments"))
+    ).toHaveLength(3);
+    const rows = await db
+      .select({ body: comment.body, title: issue.title })
+      .from(comment)
+      .innerJoin(issue, eq(issue.id, comment.issueId))
+      .orderBy(comment.createdAt);
+    // No author in the workspace, so the importer credits "Someone".
+    expect(
+      rows
+        .filter((row) => row.title === "Linear a")
+        .map((row) => row.body.replace("*Someone wrote:*\n\n", ""))
+    ).toEqual([
+      "Comment 1",
+      "Comment 2",
+      "Comment 3",
+      "Comment 4",
+      "Comment 5",
+    ]);
+    expect(rows.filter((row) => row.title === "Linear b")).toHaveLength(1);
+  });
+
   test("running again after a failure still sets parents", async () => {
     const context = await setup();
     const parent = linearNode("1");
@@ -232,6 +353,7 @@ describe("Linear import", () => {
     // The first run copies both, then fails on the next page before it
     // gets to parents.
     let calls = 0;
+    const firstRun = fakeLinear([[parent, child], []]);
     const failing = await createImportJob(db, {
       workspaceId: context.workspace.id,
       teamId: context.team.id,
@@ -248,14 +370,16 @@ describe("Linear import", () => {
       pages: linearIssues({
         apiKey: "lin_api_test",
         teamKey: "LIN",
-        fetch: () => {
+        fetch: (input, init) => {
           calls += 1;
-          if (calls > 1) {
+          // The first page of issues and its comments go through; the
+          // second page fails.
+          if (calls > 2) {
             return Promise.resolve(
               Response.json({ errors: [{ message: "Rate limited" }] })
             );
           }
-          return fakeLinear([[parent, child], []])();
+          return firstRun(input, init);
         },
       }),
     });

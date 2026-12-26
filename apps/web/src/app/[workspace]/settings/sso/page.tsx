@@ -14,6 +14,7 @@ import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { authClient } from "@/lib/auth-client";
 import { getServerUrl } from "@/lib/server-url";
+import { useSignInMethods } from "@/lib/sign-in-methods";
 import { useWorkspace } from "@/lib/workspace";
 
 const PROVIDERS_KEY = ["sso", "providers"] as const;
@@ -49,8 +50,9 @@ function errorMessage(error: { message?: string; statusText?: string }) {
   return error.message || error.statusText || "Something went wrong";
 }
 
-function useConnections(workspaceId: string) {
+function useConnections(workspaceId: string, enabled: boolean) {
   return useQuery({
+    enabled,
     queryKey: [...PROVIDERS_KEY, workspaceId],
     queryFn: async () => {
       const { data, error } = await authClient.sso.providers();
@@ -153,7 +155,7 @@ function DomainVerification({ connection }: { connection: Connection }) {
   });
 
   return (
-    <div className="grid gap-2 border border-amber-500/40 bg-amber-500/5 p-3">
+    <div className="grid gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
       <p className="text-xs">
         Prove that your company owns {connection.domain}: add this TXT record in
         its DNS, then press Verify. Until then nobody can sign in with this
@@ -446,7 +448,9 @@ export default function SsoSettingsPage() {
   const { workspace, me, members } = useWorkspace();
   const role = members.find((entry) => entry.id === me.id)?.role ?? "";
   const canManage = role.startsWith("owner") || role.startsWith("admin");
-  const connections = useConnections(workspace.id);
+  const methods = useSignInMethods();
+  const ssoOff = methods.data?.sso === false;
+  const connections = useConnections(workspace.id, canManage && !ssoOff);
 
   return (
     <div className="flex h-full flex-col">
@@ -464,7 +468,14 @@ export default function SsoSettingsPage() {
             remove them in your identity provider as well as here.
           </p>
 
-          {canManage ? (
+          {ssoOff ? (
+            <p className="text-xs">
+              SSO is turned off on this server. To use it, set AUTH_SSO=true in
+              the server's environment and restart it.
+            </p>
+          ) : null}
+
+          {canManage && !ssoOff ? (
             <>
               {connections.data ? (
                 <ul className="grid border-t">
@@ -485,7 +496,8 @@ export default function SsoSettingsPage() {
               )}
               <AddConnectionForm />
             </>
-          ) : (
+          ) : null}
+          {canManage || ssoOff ? null : (
             <p className="text-xs">
               Only workspace owners and admins can set up single sign-on.
             </p>

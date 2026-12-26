@@ -8,7 +8,11 @@ import {
 } from "@track0/ui/components/dialog";
 import { Command } from "cmdk";
 import {
+  BoxIcon,
+  ChartColumnIcon,
+  ChartGanttIcon,
   CircleUserIcon,
+  InboxIcon,
   MoonIcon,
   PenSquareIcon,
   SearchIcon,
@@ -46,9 +50,9 @@ export function useCurrentIssue(issue: Issue | undefined) {
 }
 
 const itemClass =
-  "data-[selected=true]:bg-accent flex h-9 cursor-default items-center gap-2 px-3 text-sm outline-none";
+  "data-[selected=true]:bg-muted data-[selected=true]:text-foreground mx-1.5 flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-sm outline-none";
 const groupClass =
-  "[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px]";
+  "[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium";
 
 function IssueActions({
   issue,
@@ -177,8 +181,12 @@ function RootCommands({
   onDone: () => void;
 }) {
   const router = useRouter();
-  const { workspace, teams } = useWorkspace();
+  const { workspace, teams, me, members } = useWorkspace();
   const { open: openCreateIssue } = useCreateIssue();
+  const myRole = members.find((entry) => entry.id === me.id)?.role ?? "";
+  // As in the sidebar: projects, the roadmap, insights and workspace
+  // settings are for members, not guests.
+  const isGuest = myRole.startsWith("guest");
   const { resolvedTheme, setTheme } = useTheme();
   const query = useSettled(search.trim());
   const issues = useQuery({
@@ -199,7 +207,7 @@ function RootCommands({
         <Command.Group className={groupClass} heading={currentIssue.identifier}>
           <Command.Item className={itemClass} onSelect={() => onMode("status")}>
             <StateIcon category={currentIssue.stateCategory} /> Change status…
-            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+            <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-mono text-[11px]">
               S
             </kbd>
           </Command.Item>
@@ -208,7 +216,7 @@ function RootCommands({
             onSelect={() => onMode("assignee")}
           >
             <CircleUserIcon className="size-4" /> Assign to…
-            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+            <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-mono text-[11px]">
               A
             </kbd>
           </Command.Item>
@@ -217,7 +225,7 @@ function RootCommands({
             onSelect={() => onMode("priority")}
           >
             <PriorityIcon priority={currentIssue.priority} /> Set priority…
-            <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+            <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-mono text-[11px]">
               P
             </kbd>
           </Command.Item>
@@ -232,7 +240,7 @@ function RootCommands({
           }}
         >
           <PenSquareIcon className="size-4" /> New issue
-          <kbd className="text-muted-foreground ml-auto font-mono text-xs">
+          <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-mono text-[11px]">
             C
           </kbd>
         </Command.Item>
@@ -247,9 +255,31 @@ function RootCommands({
         </Command.Item>
       </Command.Group>
       <Command.Group className={groupClass} heading="Go to">
+        <Command.Item className={itemClass} onSelect={() => go("/inbox")}>
+          <InboxIcon className="size-4" /> Inbox
+        </Command.Item>
         <Command.Item className={itemClass} onSelect={() => go("/my-issues")}>
           <CircleUserIcon className="size-4" /> My issues
         </Command.Item>
+        {isGuest ? null : (
+          <>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/projects")}
+            >
+              <BoxIcon className="size-4" /> Projects
+            </Command.Item>
+            <Command.Item className={itemClass} onSelect={() => go("/roadmap")}>
+              <ChartGanttIcon className="size-4" /> Roadmap
+            </Command.Item>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/insights")}
+            >
+              <ChartColumnIcon className="size-4" /> Insights
+            </Command.Item>
+          </>
+        )}
         {teams.map((team) => (
           <Command.Item
             className={itemClass}
@@ -257,24 +287,28 @@ function RootCommands({
             onSelect={() => go(`/team/${team.key}`)}
             value={`team ${team.name} ${team.key}`}
           >
-            <span className="bg-muted inline-flex h-4 min-w-6 items-center justify-center px-0.5 font-mono text-[9px]">
+            <span className="bg-muted inline-flex h-5 min-w-7 items-center justify-center rounded px-1 text-[10px] font-medium">
               {team.key}
             </span>
             {team.name}
           </Command.Item>
         ))}
-        <Command.Item
-          className={itemClass}
-          onSelect={() => go("/settings/members")}
-        >
-          <UsersIcon className="size-4" /> Members
-        </Command.Item>
-        <Command.Item
-          className={itemClass}
-          onSelect={() => go("/settings/labels")}
-        >
-          <TagIcon className="size-4" /> Labels
-        </Command.Item>
+        {isGuest ? null : (
+          <>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/settings/members")}
+            >
+              <UsersIcon className="size-4" /> Members
+            </Command.Item>
+            <Command.Item
+              className={itemClass}
+              onSelect={() => go("/settings/labels")}
+            >
+              <TagIcon className="size-4" /> Labels
+            </Command.Item>
+          </>
+        )}
       </Command.Group>
       {query ? (
         <Command.Group className={groupClass} heading="Issues">
@@ -288,7 +322,7 @@ function RootCommands({
               value={`${issue.identifier} ${issue.title}`}
             >
               <StateIcon category={issue.stateCategory} />
-              <span className="text-muted-foreground w-16 shrink-0 font-mono text-xs">
+              <span className="text-muted-foreground w-16 shrink-0 text-xs font-medium tabular-nums">
                 {issue.identifier}
               </span>
               <span className="truncate">{issue.title}</span>
@@ -365,7 +399,10 @@ export function CommandMenuProvider({
     <CommandMenuContext value={{ setCurrentIssue }}>
       {children}
       <Dialog onOpenChange={setOpen} open={open}>
-        <DialogContent className="max-w-xl gap-0 p-0" showClose={false}>
+        <DialogContent
+          className="max-w-xl gap-0 overflow-hidden p-0"
+          showClose={false}
+        >
           <DialogTitle className="sr-only">Command menu</DialogTitle>
           <Command
             loop
@@ -379,14 +416,14 @@ export function CommandMenuProvider({
           >
             <Command.Input
               autoFocus
-              className="placeholder:text-muted-foreground h-11 w-full border-b bg-transparent px-3 text-sm outline-none"
+              className="placeholder:text-muted-foreground h-12 w-full border-b bg-transparent px-4 text-sm outline-none"
               onValueChange={setSearch}
               placeholder={
                 mode === "root" ? "Type a command or search issues…" : "Filter…"
               }
               value={search}
             />
-            <Command.List className="max-h-96 overflow-y-auto py-1">
+            <Command.List className="max-h-96 overflow-y-auto py-1.5">
               <Command.Empty className="text-muted-foreground px-3 py-6 text-center text-sm">
                 Nothing found.
               </Command.Empty>

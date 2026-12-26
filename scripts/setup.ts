@@ -8,6 +8,7 @@ import { spawn } from "bun";
 const APPS_WITH_ENV = ["apps/server", "apps/web"];
 const EMPTY_AUTH_SECRET = /^BETTER_AUTH_SECRET=$/mu;
 const DATABASE_URL_VALUE = /^DATABASE_URL=(?<url>.*)$/mu;
+const ZERO_ADMIN_PASSWORD_LINE = /^ZERO_ADMIN_PASSWORD=\S/mu;
 
 async function ensureEnvFile(app: string) {
   const envPath = `${app}/.env`;
@@ -20,6 +21,22 @@ async function ensureEnvFile(app: string) {
 }
 
 await Promise.all(APPS_WITH_ENV.map(ensureEnvFile));
+
+// docker-compose.yml reads .env next to it, and zero-cache needs a
+// password for its inspector and stats.
+const composeEnvPath = ".env";
+const composeEnv = existsSync(composeEnvPath)
+  ? await readFile(composeEnvPath, "utf8")
+  : "";
+if (!ZERO_ADMIN_PASSWORD_LINE.test(composeEnv)) {
+  const password = randomBytes(24).toString("base64url");
+  const separator = composeEnv === "" || composeEnv.endsWith("\n") ? "" : "\n";
+  await writeFile(
+    composeEnvPath,
+    `${composeEnv}${separator}ZERO_ADMIN_PASSWORD=${password}\n`
+  );
+  console.log(`✓ Generated ZERO_ADMIN_PASSWORD in ${composeEnvPath}`);
+}
 
 const serverEnvPath = "apps/server/.env";
 let serverEnv = await readFile(serverEnvPath, "utf8");

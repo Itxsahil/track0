@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { assertCommentVisible, assertIssueVisible } from "../access";
 import { protectedProcedure, requireWorkspaceMember } from "../index";
+import { linkAttachments } from "../services/attachments";
 import {
   createComment,
   deleteComment,
@@ -38,6 +39,12 @@ export const commentsRouter = {
       );
       const authorId = context.session.user.id;
       const created = await createComment(context.db, { ...input, authorId });
+      await linkAttachments(context.db, {
+        actorId: authorId,
+        issueId: created.issueId,
+        markdown: input.body,
+        workspaceId: input.workspaceId,
+      });
       context.publish(input.workspaceId, {
         entity: "comment",
         action: "created",
@@ -60,6 +67,12 @@ export const commentsRouter = {
       );
       const actorId = context.session.user.id;
       const updated = await updateComment(context.db, { ...input, actorId });
+      await linkAttachments(context.db, {
+        actorId,
+        issueId: updated.issueId,
+        markdown: input.body,
+        workspaceId: input.workspaceId,
+      });
       context.publish(input.workspaceId, {
         entity: "comment",
         action: "updated",

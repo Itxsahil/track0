@@ -13,6 +13,9 @@ apps/web/src/routeTree.gen.ts
 local.db
 local.db-*
 
+# zero-cache's local replica (bun run dev:zero)
+.zero
+
 # Environment variables
 .env
 .env*.local

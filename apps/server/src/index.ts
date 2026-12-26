@@ -10,6 +10,12 @@ import {
 } from "@track0/api/public-api";
 import { createRateLimiter, rateLimitHeaders } from "@track0/api/rate-limit";
 import { appRouter } from "@track0/api/routers/index";
+import {
+  apiKeyFromHeaders,
+  authenticateApiKey,
+} from "@track0/api/services/api-keys";
+import { attachmentDownloadUrl } from "@track0/api/services/attachments";
+import { signInMethods } from "@track0/auth";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import type { Server } from "bun";
 import type { MiddlewareHandler } from "hono";
@@ -23,6 +29,8 @@ import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
 import type { ServerEnv } from "./server-env";
 import { auth, db, mailer } from "./services";
+import { storageSettings } from "./storage";
+import { mountZeroRoutes } from "./zero";
 
 /** The client's address: the socket's, or X-Forwarded-For behind a proxy. */
 function clientIp(request: Request, socketIp: string | undefined) {
@@ -82,6 +90,7 @@ function requestOf(c: {
 }
 
 mountGitHubRoutes(app);
+mountZeroRoutes(app);
 
 export const publicApiHandler = createPublicApiHandler();
 
@@ -138,6 +147,7 @@ app.all(MCP_PATH, (c) =>
     db,
     publish,
     github: githubSettings,
+    storage: storageSettings,
     webhooksAllowPrivateUrls,
     request: requestOf(c),
   })
@@ -150,6 +160,7 @@ app.use(`${PUBLIC_API_PREFIX}/*`, async (c, next) => {
       db,
       publish,
       github: githubSettings,
+      storage: storageSettings,
       webhooksAllowPrivateUrls,
       request: requestOf(c),
     },
@@ -178,7 +189,44 @@ app.use("/rpc/*", async (c, next) => {
   await next();
 });
 
+const UUID_PATTERN =
+  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+
+// Images and videos linked from descriptions and comments. track0 checks
+// that the caller (a session or an API key) may see the attachment, then
+// redirects to a short-lived storage URL, so the bytes, range requests
+// included, come straight from the bucket.
+app.get("/api/attachments/:id/:filename", async (c) => {
+  const id = c.req.param("id");
+  if (!UUID_PATTERN.test(id)) {
+    return c.text("Not found", 404);
+  }
+  const key = apiKeyFromHeaders(c.req.raw.headers);
+  const keyIdentity = key ? await authenticateApiKey(db, key) : null;
+  const session = key
+    ? keyIdentity?.session
+    : await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.text("Not found", 404);
+  }
+  const url = await attachmentDownloadUrl(db, storageSettings, {
+    attachmentId: id,
+    userId: session.user.id,
+    keyWorkspaceId: keyIdentity?.apiKey.workspaceId,
+  });
+  if (!url) {
+    return c.text("Not found", 404);
+  }
+  c.header("Cache-Control", "private, max-age=300");
+  return c.redirect(url, 302);
+});
+
 app.get("/", (c) => c.text("OK"));
+
+// The sign-in methods this server offers, for the login page's buttons.
+// Public, like the login page itself.
+const methods = signInMethods(ENV);
+app.get("/api/sign-in-methods", (c) => c.json(methods));
 
 // Notifications, cycle rollover and email digests run on timers inside the
 // server process.
@@ -193,6 +241,7 @@ console.info(
 jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
   mailer,
   appUrl: ENV.CORS_ORIGIN,
+  storage: storageSettings,
   webhooksAllowPrivateUrls,
 });
 
