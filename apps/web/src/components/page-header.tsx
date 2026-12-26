@@ -1,9 +1,11 @@
 "use client";
 
+import { cn } from "@track0/ui/lib/utils";
 import { useLayoutEffect, useRef } from "react";
 
 import { AccountMenu } from "@/components/account-menu";
 import { ModeToggle } from "@/components/mode-toggle";
+import { NavTrigger } from "@/components/nav-trigger";
 
 /**
  * Keeps --page-header-height on the page (the header's parent) equal to
@@ -44,10 +46,28 @@ export function PageHeader({
       className="bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 backdrop-blur md:px-6"
       ref={ref}
     >
-      <h1 className="text-sm font-medium">{title}</h1>
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        {children}
-        <span aria-hidden className="bg-border mx-1 h-5 w-px" />
+      <NavTrigger />
+      <h1 className="min-w-0 flex-1 text-sm font-medium sm:flex-none">
+        {title}
+      </h1>
+      {/* On a phone the page's actions take their own row under the title. */}
+      {children ? (
+        <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
+          {children}
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "ml-auto flex items-center gap-1.5",
+          children ? "sm:ml-0" : ""
+        )}
+      >
+        {children ? (
+          <span
+            aria-hidden
+            className="bg-border mx-1 hidden h-5 w-px sm:block"
+          />
+        ) : null}
         <ModeToggle />
         <AccountMenu />
       </div>

@@ -166,7 +166,7 @@ const KEYS = [
 
 function QueryHelp({ onPick }: { onPick: (query: string) => void }) {
   return (
-    <div className="bg-popover text-popover-foreground ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[30rem] gap-3 rounded-lg p-3 text-xs shadow-md ring-1">
+    <div className="bg-popover text-popover-foreground ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[min(30rem,calc(100vw-2rem))] gap-3 rounded-lg p-3 text-xs shadow-md ring-1">
       <p className="text-muted-foreground">
         Filters next to each other must all match. Use <code>OR</code>,{" "}
         <code>-</code> or <code>NOT</code> to exclude, parentheses to group, and
@@ -315,7 +315,7 @@ function QueryInput() {
 
   return (
     <form
-      className="relative flex items-center"
+      className="relative flex w-full items-center sm:w-auto"
       onSubmit={(event) => {
         event.preventDefault();
         apply(draft);
@@ -326,7 +326,7 @@ function QueryInput() {
         aria-autocomplete="list"
         aria-invalid={error ? true : undefined}
         aria-label="Filter with a query"
-        className="h-8 w-60 pr-7 pl-7 font-mono text-xs transition-[width] focus:w-[26rem]"
+        className="h-8 w-full pr-7 pl-7 font-mono text-xs transition-[width] sm:w-60 sm:focus:w-[26rem]"
         onBlur={() => setFocused(false)}
         onChange={(event) =>
           edit(
@@ -356,7 +356,7 @@ function QueryInput() {
       {suggestions ? (
         <section
           aria-label="Suggestions"
-          className="bg-popover ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[26rem] rounded-lg p-1 text-xs shadow-md ring-1"
+          className="bg-popover ring-border absolute top-full right-0 z-20 mt-1.5 grid w-[min(26rem,calc(100vw-2rem))] rounded-lg p-1 text-xs shadow-md ring-1"
         >
           {suggestions.items.map((item, index) => (
             <button
@@ -388,7 +388,7 @@ function QueryInput() {
       ) : null}
       {error ? (
         <p
-          className="bg-popover text-destructive ring-destructive/40 absolute top-full right-0 z-20 mt-1.5 w-[26rem] rounded-lg p-2 text-xs shadow-md ring-1"
+          className="bg-popover text-destructive ring-destructive/40 absolute top-full right-0 z-20 mt-1.5 w-[min(26rem,calc(100vw-2rem))] rounded-lg p-2 text-xs shadow-md ring-1"
           role="alert"
         >
           {error}
@@ -414,7 +414,7 @@ export function IssueFilterBar({
   );
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:flex-nowrap">
       <QueryInput />
       {showAssignee ? (
         <FilterMenu
