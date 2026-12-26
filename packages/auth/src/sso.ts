@@ -11,6 +11,7 @@ import {
 } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 
+import type { OnMembersChange } from "./audit";
 import { CLIENT_IP_HEADER } from "./audit";
 import { isPublicHost } from "./network";
 
@@ -401,7 +402,10 @@ const SIGN_IN_PATHS = ["/sso/callback", "/sso/saml2/sp/acs", "/callback/"];
  *   email's domain, never to an unverified one.
  * - Provider changes and SSO joins go to the audit log.
  */
-export function ssoPolicy(db: Database): BetterAuthPlugin {
+export function ssoPolicy(
+  db: Database,
+  onMembersChange?: OnMembersChange
+): BetterAuthPlugin {
   const actorOf = async (ctx: AuthContext) => {
     const session =
       ctx.context.session ??
@@ -590,6 +594,12 @@ export function ssoPolicy(db: Database): BetterAuthPlugin {
     if (!row) {
       return;
     }
+    onMembersChange?.({
+      workspaceId: joined.workspaceId,
+      action: "created",
+      id: signedIn.id,
+      actorId: signedIn.id,
+    });
     await recordAudit(db, {
       workspaceId: joined.workspaceId,
       actor: { id: signedIn.id, name: signedIn.name },

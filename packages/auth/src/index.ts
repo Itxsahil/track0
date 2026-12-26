@@ -7,6 +7,7 @@ import { invitationEmail } from "@track0/email";
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 
+import type { OnMembersChange } from "./audit";
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
@@ -34,12 +35,13 @@ export function createAuth(
   env: AuthConfig,
   database: Database,
   mailer: Mailer,
-  desktopOrigins: readonly string[] = []
+  desktopOrigins: readonly string[] = [],
+  onMembersChange?: OnMembersChange
 ) {
   const methods = signInMethods(env);
   return betterAuth({
     // Member, invitation and workspace changes go to the audit log.
-    hooks: auditHooks(database),
+    hooks: auditHooks(database, onMembersChange),
     databaseHooks: {
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
@@ -128,7 +130,7 @@ export function createAuth(
       }),
       // Must come after sso(): workspace-only connections, one workspace
       // per domain, sign-in by email, and the audit log.
-      ssoPolicy(database),
+      ssoPolicy(database, onMembersChange),
     ],
   });
 }

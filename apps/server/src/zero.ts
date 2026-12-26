@@ -9,11 +9,11 @@ import {
   zeroTokenKey,
 } from "@track0/api/zero-token";
 import type { Hono } from "hono";
-
+import { db } from "./db";
 import { ENV } from "./env.server";
 import { publish } from "./realtime";
 import type { ServerEnv } from "./server-env";
-import { auth, db } from "./services";
+import { auth } from "./services";
 
 const BEARER = /^Bearer\s+(?<token>\S+)$/iu;
 const key = zeroTokenKey(ENV.BETTER_AUTH_SECRET);
