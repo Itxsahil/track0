@@ -36,6 +36,9 @@ import {
 } from "./helpers";
 
 beforeAll(migrateFresh);
+
+/** digest-<user id>-<hash of the notifications it covers> */
+const DIGEST_KEY = /^digest-[\w-]+-[0-9a-f]{32}$/u;
 beforeEach(truncateAll);
 
 const MINUTE = 60 * 1000;
@@ -337,6 +340,10 @@ describe("notifications", () => {
     expect(mailer.sent[0]?.text).toContain("ENG-1 Fix <login>");
     expect(mailer.sent[0]?.text).toContain("Alice assigned you");
     expect(mailer.sent[0]?.html).not.toContain("Fix <login>");
+    // Providers get the kind of email, and a key that's the same for a
+    // retry of the same digest.
+    expect(mailer.sent[0]?.category).toBe("digest");
+    expect(mailer.sent[0]?.idempotencyKey).toMatch(DIGEST_KEY);
 
     // Already emailed: nothing new to send.
     expect(
@@ -380,7 +387,7 @@ describe("notifications", () => {
       await sendNotificationDigests(db, { mailer, appUrl, now: later })
     ).toBe(0);
 
-    // Without SMTP nothing is attempted at all.
+    // Without an email provider nothing is attempted at all.
     expect(
       await sendNotificationDigests(db, {
         mailer: createMailer({}),

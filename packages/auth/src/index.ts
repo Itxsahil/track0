@@ -93,7 +93,7 @@ export function createAuth(
         }) => {
           const link = new URL(`/invite/${id}`, env.CORS_ORIGIN).toString();
           if (!mailer.enabled) {
-            // Without SMTP the link goes to the server log, so a fresh
+            // Without an email provider the link goes to the server log, so a fresh
             // self-hosted instance can still invite people.
             console.info(`[invite] ${email} → ${workspace.name}: ${link}`);
             return;
