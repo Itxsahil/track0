@@ -49,7 +49,7 @@ describe("email templates", () => {
     expect(message.html).toContain("https://track0.example/acme/issue/ENG-1");
   });
 
-  test("without SMTP_URL the mailer only logs", async () => {
+  test("without a provider the mailer only logs", async () => {
     const mailer = createMailer({});
     expect(mailer.enabled).toBe(false);
     await mailer.send({

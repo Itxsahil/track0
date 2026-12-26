@@ -138,14 +138,29 @@ Behind a reverse proxy, every request seems to come from the proxy. Set `TRUST_P
 
 ### Email
 
-track0 sends invitation emails and notification digests through any SMTP server: your own, or a provider's SMTP relay. Set these in `apps/server/.env`:
+track0 sends invitation emails and notification digests through **Resend** or **any SMTP server** (your own, or a provider's SMTP relay). Set one in `apps/server/.env`:
 
 ```bash
+# Resend: an API key from resend.com/api-keys, and a sender on a domain you verified there
+RESEND_API_KEY=re_...
+EMAIL_FROM="track0 <no-reply@example.com>"
+
+# or SMTP
 SMTP_URL=smtps://user:password@smtp.example.com:465
 EMAIL_FROM="track0 <no-reply@example.com>"
 ```
 
-Without `SMTP_URL`, invitation links are printed in the server log instead, and digests are skipped.
+track0 uses whichever is set (Resend first if both are). `EMAIL_PROVIDER=smtp`, `resend` or `log` picks one explicitly; `log` prints emails instead of sending them. Without a provider, invitation links are printed in the server log and digests are skipped. The server log says which provider it uses when it starts.
+
+Check the setup with a real email:
+
+```bash
+cd apps/server && bun run email:test you@example.com
+```
+
+Emails carry a category (`invitation`, `digest`), which shows as a tag in Resend. A digest also carries an idempotency key, so if track0 retries one after a send that went through, Resend drops the copy.
+
+**Adding a provider.** Each provider is one file in `packages/email/src/providers/` that says when its settings are present and how to send one email; the rest of track0 only sees the `Mailer` interface. To add one (an email API of your own, say), write the file, list it in `providers/index.ts`, and add its settings to `EmailConfig` and `apps/server/.env.schema`. `resend.ts` is a good template for any HTTP API.
 
 ### Images and videos
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Database } from "@track0/db";
 import { member, organization, user } from "@track0/db/schema/auth";
 import {
@@ -618,6 +619,17 @@ async function sendDigestTo(
         items,
         inboxUrl: new URL(`/${firstSlug}/inbox`, options.appUrl).toString(),
         settingsNote: `You get this ${setting.emailDigest} when you have unread notifications. Change it from your track0 inbox.`,
+        // A retry of the same digest (say, the send worked but saving
+        // failed) has the same key, so the provider can drop the copy.
+        idempotencyKey: `digest-${userId}-${createHash("sha256")
+          .update(
+            rows
+              .map((row) => row.id)
+              .sort()
+              .join(",")
+          )
+          .digest("hex")
+          .slice(0, 32)}`,
       })
     );
     await tx
@@ -639,7 +651,8 @@ async function sendDigestTo(
 
 /**
  * Emails each person a digest of unread notifications they haven't seen,
- * at most once per their digest interval. Does nothing without SMTP.
+ * at most once per their digest interval. Does nothing without an email
+ * provider.
  */
 export async function sendNotificationDigests(
   db: Database,
