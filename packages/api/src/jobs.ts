@@ -2,6 +2,7 @@ import type { Database } from "@track0/db";
 import type { Mailer } from "@track0/email";
 
 import type { Publish } from "./realtime";
+import { cleanUpAttachments } from "./services/attachments";
 import type { AutomationTouch } from "./services/automations";
 import {
   processAutomationEvents,
@@ -20,6 +21,7 @@ import {
   queueWebhookDeliveries,
   sendDueWebhookDeliveries,
 } from "./services/webhooks";
+import type { StorageSettings } from "./storage";
 
 function publishRollover(publish: Publish, results: RolloverResult[]) {
   for (const result of results) {
@@ -66,6 +68,8 @@ export interface JobOptions {
   /** The web app's URL, for links in emails and webhook payloads. */
   appUrl: string;
   mailer: Mailer;
+  /** Where attachments live; without it, attachment cleanup is skipped. */
+  storage?: StorageSettings;
   /** Lets webhooks reach private and local addresses (for development). */
   webhooksAllowPrivateUrls?: boolean;
 }
@@ -126,6 +130,7 @@ export async function runScheduledJobs(
 }
 
 const SCHEDULED_INTERVAL_MS = 60_000;
+const ATTACHMENT_CLEANUP_INTERVAL_MS = 60 * 60_000;
 const NOTIFICATION_INTERVAL_MS = 3000;
 const WEBHOOK_INTERVAL_MS = 2000;
 
@@ -168,6 +173,14 @@ export function startScheduledJobs(
       runScheduledJobs(db, publish, options)
     ),
     every("webhooks", WEBHOOK_INTERVAL_MS, () => runWebhookJob(db, options)),
+    every("attachment cleanup", ATTACHMENT_CLEANUP_INTERVAL_MS, async () => {
+      const result = await cleanUpAttachments(db, options.storage);
+      if (result.deleted > 0 || result.failed > 0) {
+        console.log(
+          `[jobs] attachment cleanup: ${result.deleted} removed, ${result.failed} to retry`
+        );
+      }
+    }),
     every("automations", NOTIFICATION_INTERVAL_MS, () =>
       runAutomationJob(db, publish)
     ),

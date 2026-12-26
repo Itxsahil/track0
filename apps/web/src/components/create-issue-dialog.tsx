@@ -15,7 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
-import { Textarea } from "@track0/ui/components/textarea";
+import { CornerDownRightIcon } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import {
   StatePicker,
 } from "@/components/issue-pickers";
 import { ProjectPicker } from "@/components/project-pickers";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { isTypingTarget } from "@/lib/keyboard";
 import { useProjects } from "@/lib/projects";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
@@ -36,7 +37,8 @@ import { client, orpc } from "@/utils/orpc";
 export interface CreateIssueDefaults {
   assigneeId?: string | null;
   cycleId?: string | null;
-  parentId?: string;
+  /** Set when adding a sub-issue: shown in the dialog and linked on create. */
+  parent?: { id: string; identifier: string; title: string };
   projectId?: string | null;
   stateId?: string;
   teamId?: string;
@@ -54,6 +56,24 @@ export function useCreateIssue(): CreateIssueContextValue {
     throw new Error("useCreateIssue must be used inside CreateIssueProvider");
   }
   return value;
+}
+
+/** "Sub-issue of ENG-12 Title", under the dialog's heading. */
+function ParentLine({
+  parent,
+}: {
+  parent: NonNullable<CreateIssueDefaults["parent"]>;
+}) {
+  return (
+    <p className="text-muted-foreground -mt-2 flex min-w-0 items-center gap-1.5 text-xs">
+      <CornerDownRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="shrink-0">Sub-issue of</span>
+      <span className="text-foreground shrink-0 font-mono">
+        {parent.identifier}
+      </span>
+      <span className="truncate">{parent.title}</span>
+    </p>
+  );
 }
 
 function CreateIssueForm({
@@ -88,9 +108,13 @@ function CreateIssueForm({
   // With triage on, issues filed without a status (and all of a guest's)
   // wait in the team's queue.
   const myRole = members.find((member) => member.id === me.id)?.role ?? "";
-  const toTriage = Boolean(
-    team?.triageEnabled && (!chosenStateId || myRole.startsWith("guest"))
-  );
+  const isGuest = myRole.startsWith("guest");
+  const toTriage = Boolean(team?.triageEnabled && (!chosenStateId || isGuest));
+  // Members of a team with triage on can send the issue there by choice.
+  const triageChoice =
+    team?.triageEnabled && !isGuest
+      ? { selected: toTriage, onSelect: () => setChosenStateId(undefined) }
+      : undefined;
   // Until a state is picked, show where the server will put the issue.
   const state =
     states.data?.find((entry) => entry.id === chosenStateId) ??
@@ -107,7 +131,7 @@ function CreateIssueForm({
         priority,
         assigneeId,
         stateId: chosenStateId,
-        parentId: defaults.parentId,
+        parentId: defaults.parent?.id,
         cycleId,
         projectId,
       });
@@ -160,7 +184,7 @@ function CreateIssueForm({
 
   return (
     <form
-      className="grid gap-3"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -198,25 +222,30 @@ function CreateIssueForm({
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <DialogTitle>New issue</DialogTitle>
+        <DialogTitle>
+          {defaults.parent ? "New sub-issue" : "New issue"}
+        </DialogTitle>
       </div>
+      {defaults.parent ? <ParentLine parent={defaults.parent} /> : null}
 
       <input
         aria-label="Issue title"
         autoFocus
-        className="placeholder:text-muted-foreground bg-transparent text-base font-medium outline-none"
+        className="placeholder:text-muted-foreground bg-transparent text-lg font-semibold tracking-tight outline-none"
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={submitOnModEnter}
         placeholder="Issue title"
         value={title}
       />
-      <Textarea
-        aria-label="Description"
-        className="min-h-24 resize-y"
-        onChange={(event) => setDescription(event.target.value)}
-        onKeyDown={submitOnModEnter}
-        placeholder="Add a description… (Markdown)"
-        value={description}
+      <RichTextEditor
+        ariaLabel="Description"
+        // A long description or tall images scroll inside the editor, so
+        // the dialog stays on screen with Create in view.
+        contentClassName="max-h-[min(22rem,40dvh)] overflow-y-auto"
+        onChange={setDescription}
+        onSubmit={submit}
+        placeholder="Add a description…"
+        value=""
       />
 
       <div className="flex flex-wrap items-center gap-1">
@@ -228,6 +257,7 @@ function CreateIssueForm({
             stateId={state.id}
             stateName={toTriage ? "Triage" : state.name}
             teamId={teamId}
+            triage={triageChoice}
           />
         ) : null}
         <PriorityPicker
@@ -260,8 +290,8 @@ function CreateIssueForm({
         />
       </div>
 
-      <DialogFooter>
-        <span className="text-muted-foreground mr-auto text-[11px]">
+      <DialogFooter className="bg-muted/50 -mx-6 -mb-6 rounded-b-xl border-t px-6 py-3">
+        <span className="text-muted-foreground mr-auto text-xs">
           ⌘/Ctrl + Enter to create
         </span>
         <Button disabled={!canSubmit} type="submit">
@@ -272,17 +302,31 @@ function CreateIssueForm({
   );
 }
 
+/**
+ * The team the current page belongs to: a team page's own team, or the
+ * team of the issue an issue page shows.
+ */
+function pageTeamKey(params: { identifier?: string; teamKey?: string }) {
+  if (params.teamKey) {
+    return params.teamKey;
+  }
+  // An identifier such as ENG-142; team keys never contain a dash.
+  const [key, number] = (params.identifier ?? "").split("-");
+  return number ? key?.toUpperCase() : undefined;
+}
+
 export function CreateIssueProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const { teams } = useWorkspace();
-  const params = useParams<{ teamKey?: string }>();
+  const params = useParams<{ identifier?: string; teamKey?: string }>();
   const [defaults, setDefaults] = useState<CreateIssueDefaults | null>(null);
 
-  // On a team page, new issues default to that team.
-  const pageTeamId = teams.find((team) => team.key === params.teamKey)?.id;
+  // On a team page or one of its issues, new issues default to that team.
+  const teamKey = pageTeamKey(params);
+  const pageTeamId = teams.find((team) => team.key === teamKey)?.id;
   const open = (next: CreateIssueDefaults = {}) =>
     setDefaults({ teamId: pageTeamId, ...next });
 
@@ -312,7 +356,7 @@ export function CreateIssueProvider({
         }}
         open={defaults !== null}
       >
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-2xl">
           {defaults ? (
             <CreateIssueForm
               defaults={defaults}

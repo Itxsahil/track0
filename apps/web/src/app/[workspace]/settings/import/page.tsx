@@ -225,7 +225,7 @@ function ImportHistory() {
   return (
     <section className="grid gap-2">
       <h2 className="text-sm font-medium">Recent imports</h2>
-      <ul className="ring-foreground/10 divide-y ring-1">
+      <ul className="ring-foreground/10 divide-y rounded-lg ring-1">
         {jobs.data.map((job) => {
           const team = teams.find((entry) => entry.id === job.teamId);
           return (
@@ -277,7 +277,7 @@ export default function ImportPage() {
           sub-issues and comments. Running an import again only adds what's new.
           Workspace owners and admins can import.
         </p>
-        <div className="ring-border flex w-fit ring-1">
+        <div className="ring-border flex w-fit rounded-lg ring-1">
           {(["linear", "jira"] as const).map((entry) => (
             <Button
               aria-pressed={source === entry}

@@ -7,6 +7,7 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DatePicker } from "@/components/date-picker";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -75,12 +76,11 @@ function FieldEditor({
       );
     case "date":
       return (
-        <Input
-          aria-label={field.name}
-          className="h-7"
-          onChange={(event) => onSave(event.target.value || null)}
-          type="date"
-          value={typeof value === "string" ? value : ""}
+        <DatePicker
+          label={field.name}
+          onChange={onSave}
+          placeholder="Empty"
+          value={typeof value === "string" ? value : null}
         />
       );
     case "select": {
@@ -93,7 +93,7 @@ function FieldEditor({
           />
           <select
             aria-label={field.name}
-            className="border-input bg-background h-7 w-full border px-1 text-xs"
+            className="border-input bg-background h-7 w-full rounded-md border px-1 text-xs"
             onChange={(event) => onSave(event.target.value || null)}
             value={typeof value === "string" ? value : ""}
           >

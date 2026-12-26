@@ -10,19 +10,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@track0/ui/components/dialog";
-import { Input } from "@track0/ui/components/input";
 import { Textarea } from "@track0/ui/components/textarea";
 import { DiamondIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-
+import { AccountMenu } from "@/components/account-menu";
 import { useCreateIssue } from "@/components/create-issue-dialog";
+import { DatePicker } from "@/components/date-picker";
 import { CategoryIssueList } from "@/components/issue-list";
 import { AssigneePicker } from "@/components/issue-pickers";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
+import { ModeToggle } from "@/components/mode-toggle";
 import { ProgressBar } from "@/components/progress-bar";
 import { ProjectStatusPicker, TeamsPicker } from "@/components/project-pickers";
 import { formatDay } from "@/lib/projects";
@@ -65,7 +66,7 @@ function EditableName({ project }: { project: ProjectDetail }) {
   return (
     <input
       aria-label="Project name"
-      className="w-full bg-transparent text-xl font-semibold outline-none"
+      className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none"
       onBlur={save}
       onChange={(event) => setName(event.target.value)}
       onKeyDown={(event) => {
@@ -195,14 +196,11 @@ function MilestoneRow({ milestone }: { milestone: Milestone }) {
           value={name}
         />
       </span>
-      <Input
-        aria-label="Milestone target date"
-        className="h-7"
-        onChange={(event) =>
-          update.mutate({ targetDate: event.target.value || null })
-        }
-        type="date"
-        value={milestone.targetDate ?? ""}
+      <DatePicker
+        label="Milestone target date"
+        onChange={(targetDate) => update.mutate({ targetDate })}
+        placeholder="No target"
+        value={milestone.targetDate}
       />
       <ProgressBar counts={milestone} />
       <Button
@@ -237,7 +235,7 @@ function Milestones({ project }: { project: ProjectDetail }) {
   return (
     <section className="grid gap-2">
       <h2 className="text-sm font-medium">Milestones</h2>
-      <div className="-mx-4 border-t">
+      <div className="-mx-4 border-t md:-mx-6">
         {project.milestones.map((milestone) => (
           <MilestoneRow
             // Remount on rename elsewhere so the input shows the new name.
@@ -292,7 +290,7 @@ function ProjectIssues({ project }: { project: ProjectDetail }) {
           <PlusIcon /> New issue
         </Button>
       </div>
-      <div className="-mx-4 border-t">
+      <div className="-mx-4 border-t md:-mx-6">
         {issues.data ? <CategoryIssueList issues={issues.data} /> : <Loader />}
       </div>
     </section>
@@ -353,7 +351,7 @@ function Property({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[5rem_1fr] items-center gap-2 text-xs">
+    <div className="grid min-h-8 grid-cols-[6rem_1fr] items-center gap-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
@@ -363,7 +361,7 @@ function Property({
 function Properties({ project }: { project: ProjectDetail }) {
   const update = useUpdateProject(project.id);
   return (
-    <aside className="grid content-start gap-3 border-l p-4">
+    <aside className="bg-muted/30 grid content-start gap-2 border-l p-4 md:p-5">
       <Property label="Status">
         <ProjectStatusPicker
           onChange={(status) => update.mutate({ status })}
@@ -386,25 +384,19 @@ function Properties({ project }: { project: ProjectDetail }) {
         />
       </Property>
       <Property label="Start date">
-        <Input
-          aria-label="Start date"
-          className="h-7"
-          onChange={(event) =>
-            update.mutate({ startDate: event.target.value || null })
-          }
-          type="date"
-          value={project.startDate ?? ""}
+        <DatePicker
+          label="Start date"
+          onChange={(startDate) => update.mutate({ startDate })}
+          placeholder="No start date"
+          value={project.startDate}
         />
       </Property>
       <Property label="Target date">
-        <Input
-          aria-label="Target date"
-          className="h-7"
-          onChange={(event) =>
-            update.mutate({ targetDate: event.target.value || null })
-          }
-          type="date"
-          value={project.targetDate ?? ""}
+        <DatePicker
+          label="Target date"
+          onChange={(targetDate) => update.mutate({ targetDate })}
+          placeholder="No target date"
+          value={project.targetDate}
         />
       </Property>
       <Property label="Progress">
@@ -434,33 +426,39 @@ export default function ProjectPage() {
     );
   }
   return (
-    <div className="grid min-h-full grid-cols-[1fr_17rem]">
-      <div className="min-w-0">
-        <header className="bg-background sticky top-0 z-10 flex h-11 items-center gap-1 border-b px-4 text-xs">
-          <Link
-            className="text-muted-foreground hover:text-foreground"
-            href={{ pathname: `/${workspace.slug}/projects` }}
-          >
-            Projects
-          </Link>
-          <span className="text-muted-foreground">›</span>
-          <span className="truncate">{data.name}</span>
+    <div className="flex min-h-full flex-col">
+      <header className="bg-background sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1.5 border-b px-4 text-sm md:px-6">
+        <Link
+          className="text-muted-foreground hover:text-foreground"
+          href={{ pathname: `/${workspace.slug}/projects` }}
+        >
+          Projects
+        </Link>
+        <span className="text-muted-foreground">›</span>
+        <span className="truncate font-medium">{data.name}</span>
+        <div className="ml-auto flex items-center gap-1">
           {data.targetDate ? (
-            <span className="text-muted-foreground ml-auto">
+            <span className="text-muted-foreground mr-2 text-xs">
               Target {formatDay(data.targetDate)}
             </span>
           ) : null}
-        </header>
-        <div className="mx-auto grid max-w-3xl gap-6 px-4 py-6">
-          <div className="grid gap-2">
-            <EditableName key={data.name} project={data} />
-            <Description key={data.description ?? ""} project={data} />
-          </div>
-          <Milestones project={data} />
-          <ProjectIssues project={data} />
+          <ModeToggle />
+          <AccountMenu />
         </div>
+      </header>
+      <div className="grid flex-1 grid-cols-[1fr_18rem]">
+        <div className="min-w-0">
+          <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
+            <div className="grid gap-2">
+              <EditableName key={data.name} project={data} />
+              <Description key={data.description ?? ""} project={data} />
+            </div>
+            <Milestones project={data} />
+            <ProjectIssues project={data} />
+          </div>
+        </div>
+        <Properties project={data} />
       </div>
-      <Properties project={data} />
     </div>
   );
 }

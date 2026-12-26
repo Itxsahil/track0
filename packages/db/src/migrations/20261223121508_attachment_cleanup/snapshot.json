@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bfae3855-ff3b-4106-bced-6859c2050338",
+  "prevIds": ["316f10ca-24c7-4e7a-83df-eceb2bfe0d62"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment",
+        "unreferenced_since"
+      ],
+      "writes": [
+        "s|col|public.attachment.unreferenced_since",
+        "n|col|public.attachment.unreferenced_since",
+        "e|col|public.attachment.unreferenced_since"
+      ],
+      "reads": ["n|tbl|public.attachment", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment",
+        "name": "unreferenced_since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

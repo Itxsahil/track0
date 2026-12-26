@@ -133,7 +133,7 @@ function CycleDetail() {
   const started = cycle.status !== "upcoming";
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       <PageHeader
         title={
           <span className="flex items-center gap-1">

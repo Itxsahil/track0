@@ -133,14 +133,25 @@ function Scale({
       className="text-muted-foreground relative h-full text-[11px]"
       style={{ width: range.days * ppd }}
     >
-      {top.map((day) => (
-        <span
-          className="absolute top-1.5 border-l pl-1.5 font-medium whitespace-nowrap"
+      {top.map((day, index) => (
+        // A block as wide as the month (or quarter), with its label stuck
+        // just right of the frozen project column while the block is on
+        // screen, so the current month stays named after scrolling.
+        <div
+          className="absolute top-0 h-full border-l"
           key={day}
-          style={{ left: x(day) }}
+          style={{
+            left: x(day),
+            width: x(top[index + 1] ?? range.start + range.days) - x(day),
+          }}
         >
-          {zoom === "quarters" ? quarterLabel(day) : monthYearLabel(day)}
-        </span>
+          <span
+            className="sticky top-1.5 mt-1.5 inline-block pl-1.5 font-medium whitespace-nowrap"
+            style={{ left: LEFT }}
+          >
+            {zoom === "quarters" ? quarterLabel(day) : monthYearLabel(day)}
+          </span>
+        </div>
       ))}
       {zoom === "weeks"
         ? weeks.map((day) => (
@@ -548,9 +559,11 @@ function ProjectRow({
     );
   };
   return (
-    <div className="hover:bg-muted/30 flex border-b" style={{ height: ROW }}>
+    // Borders on the cells, not the row: the frozen cell then covers its own
+    // border, so grid lines can't show through it when scrolled sideways.
+    <div className="hover:bg-muted/30 flex" style={{ height: ROW }}>
       <div
-        className="bg-background sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r px-4 text-sm"
+        className="bg-background sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-b px-4 text-sm"
         style={{ width: LEFT }}
       >
         <ProjectStatusIcon status={project.status} />
@@ -567,7 +580,10 @@ function ProjectRow({
           <Avatar className="size-5 text-[9px]" name={lead.name} />
         ) : null}
       </div>
-      <div className="relative shrink-0" style={{ width: range.days * ppd }}>
+      <div
+        className="relative shrink-0 border-b"
+        style={{ width: range.days * ppd }}
+      >
         {span ? (
           <Bar
             onCommit={commit}
@@ -732,7 +748,7 @@ export default function RoadmapPage() {
         {groups.map((group) => (
           <section key={group.status}>
             <h2
-              className="bg-muted/50 text-muted-foreground sticky left-0 z-20 flex h-7 items-center gap-2 border-b px-4 text-xs font-medium"
+              className="text-muted-foreground sticky left-0 z-20 flex h-7 items-center gap-2 border-b bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] px-4 text-xs font-medium"
               style={{ width: LEFT }}
             >
               <ProjectStatusIcon className="size-3.5" status={group.status} />

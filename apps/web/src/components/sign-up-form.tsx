@@ -6,13 +6,22 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import type { SignInMethods } from "@/lib/sign-in-methods";
 
 import Loader from "./loader";
+import { OrDivider } from "./sign-in-form";
+import SocialSignIn from "./social-sign-in";
 
 export default function SignUpForm({
+  methods,
+  next,
   onSwitchToSignIn,
   onSignedIn,
 }: {
+  /** The sign-in methods the server has on. */
+  methods: SignInMethods;
+  /** Where Google and GitHub sign-ups come back to. */
+  next: string;
   onSwitchToSignIn: () => void;
   /** Where to go once signed in. */
   onSignedIn: () => void;
@@ -59,6 +68,9 @@ export default function SignUpForm({
   return (
     <div className="mx-auto mt-10 w-full max-w-md p-6">
       <h1 className="mb-6 text-center text-3xl font-bold">Create Account</h1>
+
+      <SocialSignIn methods={methods} next={next} />
+      {methods.google || methods.github ? <OrDivider /> : null}
 
       {/* method="post": if this is submitted before JavaScript loads, the
           browser's default GET would put the password in the URL. */}

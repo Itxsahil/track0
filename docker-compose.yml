@@ -10,6 +10,9 @@ services:
         - server_env
       args:
         NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+        # zero-cache's address as the browser sees it. Leave empty to turn
+        # sync off; pages then load from the API.
+        NEXT_PUBLIC_ZERO_URL: ${ZERO_PUBLIC_URL-http://localhost:4848}
     init: true
     ports:
       - "3001:3001"
@@ -88,9 +91,48 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Zero's sync server. It replicates issues from Postgres and keeps the
+  # copy in each browser up to date, so lists and boards open at once. It
+  # asks the server which rows each person may see (/zero/query).
+  zero-cache:
+    image: rocicorp/zero:1.13.0
+    init: true
+    ports:
+      - "4848:4848"
+    environment:
+      ZERO_UPSTREAM_DB: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/track0
+      ZERO_REPLICA_FILE: /data/replica.db
+      ZERO_APP_ID: track0
+      ZERO_APP_PUBLICATIONS: track0_zero
+      ZERO_QUERY_URL: http://server:3000/zero/query
+      ZERO_MUTATE_URL: http://server:3000/zero/mutate
+      # Guards zero-cache's inspector and stats. `bun run setup` puts one
+      # in .env next to this file.
+      ZERO_ADMIN_PASSWORD: ${ZERO_ADMIN_PASSWORD:?Set ZERO_ADMIN_PASSWORD in .env (bun run setup makes one)}
+    volumes:
+      - track0_zero_data:/data
+    # Let open connections drain before it stops.
+    stop_grace_period: 2m
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:4848/keepalive" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # The first start copies the database, which can take a while.
+      start_period: 5m
+    depends_on:
+      # The migrations create the publication zero-cache reads.
+      migrate:
+        condition: service_completed_successfully
+      server:
+        condition: service_started
+    restart: unless-stopped
+
   postgres:
     image: postgres:18
     container_name: track0-postgres
+    # Zero reads changes through logical replication.
+    command: [ "postgres", "-c", "wal_level=logical" ]
     environment:
       POSTGRES_DB: track0
       POSTGRES_USER: postgres
@@ -108,6 +150,7 @@ services:
 
 volumes:
   track0_postgres_data:
+  track0_zero_data:
 
 # BuildKit makes these available only while install/build commands run.
 secrets:

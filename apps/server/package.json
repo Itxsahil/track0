@@ -10,7 +10,8 @@
     "dev": "bun run --hot src/index.ts",
     "email:test": "bun run src/send-test-email.ts",
     "env:generate": "varlock codegen",
-    "start": "bun run dist/index.mjs"
+    "start": "bun run dist/index.mjs",
+    "storage:check": "bun src/check-storage.ts"
   },
   "dependencies": {
     "@orpc/openapi": "catalog:",
