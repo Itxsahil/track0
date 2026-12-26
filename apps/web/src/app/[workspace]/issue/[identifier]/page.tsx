@@ -554,8 +554,8 @@ function IssueContent({
       {/* The properties sit beside the content, or under it on narrow screens. */}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
-          <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
-            <div className="grid gap-2">
+          <div className="mx-auto grid max-w-3xl grid-cols-1 gap-8 px-4 py-6 md:px-6 md:py-8">
+            <div className="grid grid-cols-1 gap-2">
               <Parent issue={data} />
               {/* key: start fresh when another tab changes the title. */}
               <EditableTitle issue={data} key={data.title} />
