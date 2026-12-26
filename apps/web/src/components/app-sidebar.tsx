@@ -49,6 +49,7 @@ import { useEffect, useState } from "react";
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
+import { useSignInMethods } from "@/lib/sign-in-methods";
 import type { Team } from "@/lib/types";
 import { useViews } from "@/lib/views";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
@@ -359,6 +360,7 @@ export function AppSidebar() {
   // Guests see their teams' issues; projects and settings are for members.
   const isGuest = myRole.startsWith("guest");
   const isAdmin = myRole.startsWith("owner") || myRole.startsWith("admin");
+  const ssoOn = useSignInMethods().data?.sso !== false;
   const unread = useQuery(
     orpc.notifications.unreadCount.queryOptions({
       input: { workspaceId: workspace.id },
@@ -490,7 +492,7 @@ export function AppSidebar() {
                 Automations
               </NavLink>
             ) : null}
-            {isAdmin ? (
+            {isAdmin && ssoOn ? (
               <NavLink href={`${base}/settings/sso`} icon={<ShieldCheckIcon />}>
                 SSO
               </NavLink>

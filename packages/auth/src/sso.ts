@@ -1,3 +1,4 @@
+import type { GenericEndpointContext } from "@better-auth/core";
 import type { SSOOptions } from "@better-auth/sso";
 import type { Database } from "@track0/db";
 import { recordAudit } from "@track0/db/audit";
@@ -158,6 +159,40 @@ export const ssoResolveUser: NonNullable<SSOOptions["resolveUser"]> = async (
     ? { action: "link", userId: existing.id, profile: "preserve" }
     : { action: "continue" };
 };
+
+/**
+ * Marks the email of someone signed in through SSO as verified. SSO only
+ * signs in emails on a domain the workspace proved it owns (see
+ * ssoResolveUser), so the identity provider speaks for them. Without
+ * this, a later Google or GitHub sign-in under the same email couldn't
+ * join this user, since Better Auth links only to verified emails.
+ *
+ * A database hook on new accounts. It uses Better Auth's own adapter, so
+ * it runs in the same transaction as the sign-in that created the user.
+ */
+export function trustSsoEmail() {
+  return async (
+    created: { providerId: string; userId: string },
+    ctx: GenericEndpointContext | null
+  ) => {
+    const adapter = ctx?.context.adapter;
+    if (!adapter) {
+      return;
+    }
+    const connection = await adapter.findOne<{ id: string }>({
+      model: "ssoProvider",
+      where: [{ field: "providerId", value: created.providerId }],
+    });
+    if (!connection) {
+      return;
+    }
+    await adapter.update({
+      model: "user",
+      where: [{ field: "id", value: created.userId }],
+      update: { emailVerified: true },
+    });
+  };
+}
 
 const DISCOVERY_TIMEOUT_MS = 10_000;
 const MAX_DISCOVERY_BYTES = 256 * 1024;

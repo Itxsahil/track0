@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { call } from "@orpc/server";
-import { createAuth } from "@track0/auth";
+import { createAuth, signInMethods } from "@track0/auth";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import { account, member, ssoProvider, user } from "@track0/db/schema/auth";
 import { createMemoryMailer } from "@track0/email";
@@ -100,11 +100,20 @@ const WEB = "http://localhost:3001";
 const IDP_ENTITY = "https://idp.example.test/metadata";
 const IDP_SSO_URL = "https://idp.example.test/sso";
 
+const BASE_CONFIG = {
+  BETTER_AUTH_SECRET: "an-sso-test-secret-that-is-long-enough-to-use",
+  BETTER_AUTH_URL: SERVER,
+  CORS_ORIGIN: WEB,
+};
 const auth = createAuth(
   {
-    BETTER_AUTH_SECRET: "an-sso-test-secret-that-is-long-enough-to-use",
-    BETTER_AUTH_URL: SERVER,
-    CORS_ORIGIN: WEB,
+    ...BASE_CONFIG,
+    AUTH_GOOGLE: true,
+    GOOGLE_CLIENT_ID: "google-test-client",
+    GOOGLE_CLIENT_SECRET: "google-test-secret",
+    AUTH_GITHUB: true,
+    GITHUB_CLIENT_ID: "github-test-client",
+    GITHUB_CLIENT_SECRET: "github-test-secret",
   },
   db,
   createMemoryMailer()
@@ -786,5 +795,345 @@ describe("OpenID Connect connections", () => {
     } finally {
       discovery.restore();
     }
+  });
+});
+
+/** Who Google or GitHub says is signing in, in the fake below. */
+interface SocialProfile {
+  email: string;
+  id: string;
+  verified: boolean;
+}
+
+const unsignedJwt = (payload: object) =>
+  [{ alg: "none", typ: "JWT" }, payload, "signature"]
+    .map((part) =>
+      Buffer.from(
+        typeof part === "string" ? part : JSON.stringify(part)
+      ).toString("base64url")
+    )
+    .join(".");
+
+/**
+ * Stands in for Google's and GitHub's token and profile endpoints, which
+ * Better Auth calls once the provider sends the browser back. Everything
+ * else goes to the real fetch.
+ */
+function serveSocial(profile: SocialProfile) {
+  const realFetch = globalThis.fetch;
+  const fake = (input: Request | string | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const answers: Record<string, unknown> = {
+      "https://github.com/login/oauth/access_token": {
+        access_token: "gho_test",
+        token_type: "bearer",
+        scope: "read:user,user:email",
+      },
+      "https://api.github.com/user": {
+        id: Number(profile.id),
+        login: `user${profile.id}`,
+        name: "Grace Hopper",
+        email: profile.email,
+        avatar_url: "",
+      },
+      "https://api.github.com/user/emails": [
+        { email: profile.email, primary: true, verified: profile.verified },
+      ],
+      "https://oauth2.googleapis.com/token": {
+        access_token: "ya29.test",
+        expires_in: 3600,
+        token_type: "Bearer",
+        id_token: unsignedJwt({
+          iss: "https://accounts.google.com",
+          aud: "google-test-client",
+          sub: profile.id,
+          email: profile.email,
+          email_verified: profile.verified,
+          name: "Grace Hopper",
+          iat: Math.floor(Date.now() / 1000),
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        }),
+      },
+    };
+    const answer = answers[url.split("?")[0] ?? ""];
+    return answer === undefined
+      ? realFetch(input, init)
+      : Promise.resolve(Response.json(answer));
+  };
+  globalThis.fetch = Object.assign(fake, { preconnect: realFetch.preconnect });
+  return () => {
+    globalThis.fetch = realFetch;
+  };
+}
+
+/**
+ * Signs in with Google or GitHub the way the login page does: start, let
+ * the provider "approve", and follow the browser back to track0's
+ * callback. Returns where track0 sends the browser, and the user it
+ * signed in, if any.
+ */
+async function signInWith(
+  provider: "github" | "google",
+  profile: SocialProfile
+) {
+  const restore = serveSocial(profile);
+  try {
+    const started = await auth.handler(
+      new Request(`${SERVER}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: WEB },
+        body: JSON.stringify({
+          provider,
+          callbackURL: `${WEB}/done`,
+          errorCallbackURL: `${WEB}/login?method=social`,
+        }),
+      })
+    );
+    expect(started.status).toBe(200);
+    const { url } = z.object({ url: z.string() }).parse(await started.json());
+    const state = new URL(url).searchParams.get("state") ?? "";
+    const back = await auth.handler(
+      new Request(
+        `${SERVER}/api/auth/callback/${provider}?code=test-code&state=${encodeURIComponent(state)}`,
+        { headers: { cookie: cookieOf(started) }, redirect: "manual" }
+      )
+    );
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie: cookieOf(back) }),
+    });
+    return {
+      location: back.headers.get("location") ?? "",
+      userId: session?.user.id ?? null,
+    };
+  } finally {
+    restore();
+  }
+}
+
+const usersWithEmail = (email: string) =>
+  db.select({ id: user.id }).from(user).where(eq(user.email, email));
+
+const providersOf = async (userId: string) =>
+  (
+    await db
+      .select({ providerId: account.providerId })
+      .from(account)
+      .where(eq(account.userId, userId))
+  )
+    .map((row) => row.providerId)
+    .sort();
+
+let lastSocialId = 1000;
+const socialId = () => {
+  lastSocialId += 1;
+  return String(lastSocialId);
+};
+
+describe("one person is one user, whichever way they sign in", () => {
+  test("GitHub, then Google, then SSO sign in to the same user", async () => {
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const email = `grace@${domain}`;
+
+    const github = await signInWith("github", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    expect(github.location).toBe(`${WEB}/done`);
+    expect(github.userId).not.toBeNull();
+
+    const google = await signInWith("google", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    expect(google.userId).toBe(github.userId);
+
+    const sso = await signInThroughIdp({
+      email,
+      answerAs: email,
+      providerId,
+    });
+    expect(sso.status).toBe(302);
+    const ssoSession = await auth.api.getSession({
+      headers: new Headers({ cookie: cookieOf(sso) }),
+    });
+    expect(ssoSession?.user.id ?? null).toBe(github.userId);
+
+    expect(await usersWithEmail(email)).toHaveLength(1);
+    expect(await providersOf(github.userId ?? "")).toEqual(
+      ["github", "google", providerId].sort()
+    );
+  });
+
+  test("someone who signed up through SSO can add Google and GitHub", async () => {
+    const { ada, domain, providerId, registered } = await connectedWorkspace();
+    await verifyDomain(
+      ada,
+      providerId,
+      domain,
+      registered.domainVerificationToken ?? ""
+    );
+    const email = `linus@${domain}`;
+    const sso = await signInThroughIdp({ email, answerAs: email, providerId });
+    const ssoUser = await auth.api.getSession({
+      headers: new Headers({ cookie: cookieOf(sso) }),
+    });
+    expect(ssoUser?.user.emailVerified).toBe(true);
+
+    const google = await signInWith("google", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    const github = await signInWith("github", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    expect(google.userId).toBe(ssoUser?.user.id ?? "");
+    expect(github.userId).toBe(ssoUser?.user.id ?? "");
+    expect(await usersWithEmail(email)).toHaveLength(1);
+  });
+
+  test("signing in again the same way doesn't add anything", async () => {
+    const email = `margaret-${crypto.randomUUID()}@example.com`;
+    const profile = { id: socialId(), email, verified: true };
+    const first = await signInWith("github", profile);
+    const again = await signInWith("github", profile);
+    expect(again.userId).toBe(first.userId);
+    expect(await providersOf(first.userId ?? "")).toEqual(["github"]);
+  });
+
+  test("a password sign-up can't be claimed by signing in with Google", async () => {
+    // The password account's email isn't verified, so whoever made it may
+    // not own the address: Google signs in nobody rather than joining it.
+    const someone = await signUp("Someone");
+    const google = await signInWith("google", {
+      id: socialId(),
+      email: someone.email,
+      verified: true,
+    });
+    expect(google.userId).toBeNull();
+    expect(google.location).toContain("error=account_not_linked");
+    expect(await usersWithEmail(someone.email)).toHaveLength(1);
+    expect(await providersOf(someone.id)).toEqual(["credential"]);
+  });
+
+  test("an email GitHub hasn't verified doesn't join an existing user", async () => {
+    const email = `alan-${crypto.randomUUID()}@example.com`;
+    const google = await signInWith("google", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    const github = await signInWith("github", {
+      id: socialId(),
+      email,
+      verified: false,
+    });
+    expect(github.userId).toBeNull();
+    expect(github.location).toContain("error=account_not_linked");
+    expect(await providersOf(google.userId ?? "")).toEqual(["google"]);
+  });
+});
+
+describe("sign-in methods", () => {
+  const PRODUCTION_WITH_GOOGLE = {
+    ...BASE_CONFIG,
+    NODE_ENV: "production",
+    AUTH_GOOGLE: true,
+    GOOGLE_CLIENT_ID: "google-test-client",
+    GOOGLE_CLIENT_SECRET: "google-test-secret",
+  };
+
+  test("email and password works in development only", () => {
+    expect(signInMethods({})).toEqual({
+      emailPassword: true,
+      github: false,
+      google: false,
+      sso: true,
+    });
+    expect(signInMethods({ NODE_ENV: "development" }).emailPassword).toBe(true);
+    expect(signInMethods(PRODUCTION_WITH_GOOGLE)).toEqual({
+      emailPassword: false,
+      github: false,
+      google: true,
+      sso: true,
+    });
+  });
+
+  test("a method that's on without its keys, or no way in, stops the server", () => {
+    expect(() => signInMethods({ AUTH_GOOGLE: true })).toThrow(
+      "GOOGLE_CLIENT_ID"
+    );
+    expect(() =>
+      signInMethods({ AUTH_GITHUB: true, GITHUB_CLIENT_ID: "only-the-id" })
+    ).toThrow("GITHUB_CLIENT_SECRET");
+    // In production, SSO alone can't sign up the first person.
+    expect(() => signInMethods({ NODE_ENV: "production" })).toThrow(
+      "AUTH_GOOGLE or AUTH_GITHUB"
+    );
+  });
+
+  test("in production, email sign-up and sign-in are refused, not only hidden", async () => {
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    // An account made in development can't sign in with its password once
+    // the server runs in production.
+    await auth.api.signUpEmail({
+      body: { name: "Ada", email, password: "password1234" },
+    });
+    const production = createAuth(
+      { ...PRODUCTION_WITH_GOOGLE, AUTH_SSO: false },
+      db,
+      createMemoryMailer()
+    );
+    expect(
+      await statusOf(
+        production.api.signInEmail({
+          body: { email, password: "password1234" },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(
+      await statusOf(
+        production.api.signUpEmail({
+          body: {
+            name: "Eve",
+            email: `eve-${crypto.randomUUID()}@example.com`,
+            password: "password1234",
+          },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(
+      await statusOf(
+        production.api.signInSSO({
+          body: { email: "eve@example.com", callbackURL: `${WEB}/done` },
+        })
+      )
+    ).toBe("NOT_FOUND");
+    const github = await production.handler(
+      new Request(`${SERVER}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: WEB },
+        body: JSON.stringify({ provider: "github", callbackURL: `${WEB}/x` }),
+      })
+    );
+    expect(github.status).toBeGreaterThanOrEqual(400);
+    const google = await production.handler(
+      new Request(`${SERVER}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: WEB },
+        body: JSON.stringify({ provider: "google", callbackURL: `${WEB}/x` }),
+      })
+    );
+    expect(google.status).toBe(200);
   });
 });

@@ -75,7 +75,21 @@ How it fits together:
 
 ### Sign-in
 
-Email and password sign-in always works, so a self-hosted instance needs no outside services. To add Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/server/.env`. Use `http://localhost:3000/api/auth/callback/google` as the redirect URI in development.
+In production, people sign up and sign in with **Google, GitHub or SSO**. Email and password works only in development (`NODE_ENV` other than `production`, which is what `bun run dev` and `bun run start` use), for test accounts. So nobody can make an account on a real instance with an address they only typed in, such as a throwaway one. A method that's off is refused by the server, not only hidden.
+
+| Setting       | Default | What it turns on                                                            |
+| ------------- | ------- | --------------------------------------------------------------------------- |
+| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
+| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
+| `AUTH_SSO`    | `true`  | Workspace SSO, set up in Settings → SSO (below)                             |
+
+- **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
+- **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.
+- **Docker Compose runs in production,** so turn on Google or GitHub, with its keys, before `docker compose up`.
+
+The server won't start if a method is on without its keys, or in production with neither Google nor GitHub on: SSO is set up inside a workspace, so it can't sign up the first person on a new server. Invitations work through Google, GitHub or SSO: an invited person signs in under the invited email, then accepts.
+
+**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. That happens only when the email is verified on both sides: by Google or GitHub (an address GitHub hasn't verified doesn't count), and on the existing user, by an earlier Google, GitHub or SSO sign-in. SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. In development, a password account's email isn't verified, so Google or GitHub won't join it.
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
