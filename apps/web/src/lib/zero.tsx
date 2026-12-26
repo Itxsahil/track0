@@ -68,8 +68,13 @@ export function useZeroToken(userId: string | undefined) {
     queryKey: ["zero-token", userId],
     queryFn: fetchZeroToken,
     enabled: Boolean(ZERO_URL && userId),
-    // Without sync the app still works, so don't retry or toast.
+    // Without sync the app still works, so don't retry or toast. After a
+    // failure sync stays off until the page is loaded again: turning it on
+    // later would remount the page and lose anything being typed.
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: ({ state }) => state.data !== undefined,
+    refetchOnReconnect: ({ state }) => state.data !== undefined,
     meta: { silent: true },
     staleTime: ({ state }) =>
       state.data
@@ -138,10 +143,15 @@ export function SyncProvider({
   );
 }
 
-/** True while the token is still loading, so the layout can wait for it. */
+/**
+ * True until the first try for a token ends, so the layout can wait for it.
+ * Only the first: a query without data is "pending" again on every later
+ * try, and waiting then would unmount the page, whose remount asks for a
+ * token again, without end.
+ */
 export function useSyncPending(userId: string | undefined) {
   const token = useZeroToken(userId);
-  return Boolean(ZERO_URL && userId) && token.isPending;
+  return Boolean(ZERO_URL && userId) && !token.isFetched;
 }
 
 /**
