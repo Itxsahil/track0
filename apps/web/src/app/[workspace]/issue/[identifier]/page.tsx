@@ -36,6 +36,7 @@ import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
 import { ModeToggle } from "@/components/mode-toggle";
 import { MilestonePicker, ProjectPicker } from "@/components/project-pickers";
+import { Property } from "@/components/property";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { SlaBadge } from "@/components/sla-badge";
 import { useTeamCycles } from "@/lib/cycles";
@@ -46,7 +47,7 @@ import {
 } from "@/lib/issue-mutations";
 import { bySortOrder } from "@/lib/issue-order";
 import { useProject } from "@/lib/projects";
-import type { Issue } from "@/lib/types";
+import type { Issue, IssueDetail } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -255,21 +256,6 @@ function ParentLink({ issue }: { issue: Issue }) {
   );
 }
 
-function Property({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="grid min-h-8 grid-cols-[6rem_1fr] items-center gap-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
 /** The milestone row, shown when the issue's project has milestones. */
 function MilestoneProperty({ issue }: { issue: Issue }) {
   const update = useUpdateIssue();
@@ -345,7 +331,7 @@ function SubscribeButton({ issue }: { issue: Issue }) {
   );
 }
 
-function Properties({ issue }: { issue: Issue }) {
+function Properties({ issue }: { issue: IssueDetail }) {
   const update = useUpdateIssue();
   const setLabels = useSetIssueLabels();
   const archive = useArchiveIssue();
@@ -446,7 +432,7 @@ function Properties({ issue }: { issue: Issue }) {
 
 export default function IssuePage() {
   const { identifier } = useParams<{ identifier: string }>();
-  const { workspace, teams } = useWorkspace();
+  const { workspace, teams, fieldsReady } = useWorkspace();
   const issue = useQuery(
     orpc.issues.get.queryOptions({
       input: { workspaceId: workspace.id, identifier },
@@ -466,6 +452,10 @@ export default function IssuePage() {
     ) : (
       <Loader />
     );
+  }
+  // Both load at the same time; waiting keeps the sidebar from growing late.
+  if (!fieldsReady) {
+    return <Loader />;
   }
   const team = teams.find((entry) => entry.id === data.teamId);
 

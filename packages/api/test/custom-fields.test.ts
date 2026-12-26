@@ -129,6 +129,16 @@ describe("custom fields", () => {
     expect(byField.get(sentry.id)).toBe("https://sentry.io/issues/42");
     expect(byField.get(severity.id)).toBe(high?.id);
 
+    // The issue page gets the same values with the issue itself.
+    const page = await call(
+      appRouter.issues.get,
+      { workspaceId: workspace.id, identifier: issue.identifier },
+      asOwner
+    );
+    expect(
+      new Map(page.fieldValues.map((row) => [row.fieldId, row.value]))
+    ).toEqual(byField);
+
     const badValues = [
       [points.id, "lots"],
       [deadline.id, "2027-02-30"],
