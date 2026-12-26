@@ -325,20 +325,23 @@ function UploadProgress({ uploads }: { uploads: Upload[] }) {
   return (
     <div
       aria-live="polite"
-      className="grid gap-1 border-t px-2.5 py-1.5 text-xs"
+      className="grid grid-cols-1 gap-1 border-t px-2.5 py-1.5 text-xs"
     >
       {uploads.map((entry) => (
         <div className="flex items-center gap-2" key={entry.id}>
-          <span className="text-muted-foreground min-w-0 flex-1 truncate">
+          <span
+            className="text-muted-foreground min-w-0 flex-1 truncate"
+            title={entry.name}
+          >
             Uploading {entry.name}…
           </span>
-          <span className="bg-muted h-1 w-24 overflow-hidden rounded-full">
+          <span className="bg-muted h-1 w-24 shrink-0 overflow-hidden rounded-full">
             <span
               className="bg-primary block h-full rounded-full transition-[width]"
               style={{ width: `${Math.round(entry.progress * 100)}%` }}
             />
           </span>
-          <span className="w-8 text-right tabular-nums">
+          <span className="w-8 shrink-0 text-right tabular-nums">
             {Math.round(entry.progress * 100)}%
           </span>
         </div>
