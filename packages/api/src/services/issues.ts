@@ -4,6 +4,7 @@ import type { SlaHours } from "@track0/db/schema/tracker";
 import {
   issue,
   issueEvent,
+  issueFieldValue,
   issueLabel,
   issueRelation,
   label,
@@ -466,6 +467,20 @@ export function listIssues(db: Database, input: ListIssuesInput) {
   );
 }
 
+/** Custom field values, for the issue page to show with everything else. */
+const issueDetailFields = {
+  ...issueFields,
+  fieldValues: sql<{ fieldId: string; value: string | number | boolean }[]>`(
+    select coalesce(
+      jsonb_agg(jsonb_build_object(
+        'fieldId', ${issueFieldValue.fieldId}, 'value', ${issueFieldValue.value}
+      )),
+      '[]'::jsonb
+    )
+    from ${issueFieldValue} where ${issueFieldValue.issueId} = ${issue.id}
+  )`,
+};
+
 /** Looks up an issue by its identifier, such as ENG-142. */
 export async function getIssueByIdentifier(
   db: Database,
@@ -477,7 +492,11 @@ export async function getIssueByIdentifier(
     throw badRequest(`"${identifier}" isn't an issue identifier like ENG-142`);
   }
   const { key = "", number = "" } = match.groups;
-  const [row] = await selectIssues(db)
+  const [row] = await db
+    .select(issueDetailFields)
+    .from(issue)
+    .innerJoin(team, eq(team.id, issue.teamId))
+    .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
     .where(
       and(
         eq(issue.workspaceId, workspaceId),

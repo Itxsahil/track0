@@ -1,26 +1,104 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Checkbox } from "@track0/ui/components/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@track0/ui/components/dropdown-menu";
 import { Input } from "@track0/ui/components/input";
+import { cn } from "@track0/ui/lib/utils";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { DatePicker } from "@/components/date-picker";
+import { triggerButton } from "@/components/issue-pickers";
+import { Property } from "@/components/property";
+import type { CustomField, IssueDetail } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
 type Value = string | number | boolean | null;
 
-interface Field {
-  id: string;
-  name: string;
-  options: { color: string; id: string; name: string }[];
-  type: "text" | "number" | "select" | "date" | "checkbox" | "url";
+const NONE = "__none__";
+
+/** An option's color, or an empty ring when nothing is chosen. */
+function OptionDot({ color }: { color?: string }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-4 shrink-0 items-center justify-center"
+    >
+      <span
+        className={cn(
+          "size-2.5 rounded-full",
+          !color && "border-muted-foreground/60 border border-dashed"
+        )}
+        style={{ backgroundColor: color }}
+      />
+    </span>
+  );
 }
 
-/** A text box that saves when it loses focus or on Enter. */
+function OptionPicker({
+  field,
+  value,
+  onChange,
+}: {
+  field: CustomField;
+  value: Value;
+  onChange: (optionId: string | null) => void;
+}) {
+  const chosen = field.options.find((option) => option.id === value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={triggerButton(
+          "full",
+          `${field.name}: ${chosen?.name ?? "None"}`
+        )}
+      >
+        <OptionDot color={chosen?.color} />
+        <span className={cn("truncate", !chosen && "text-muted-foreground")}>
+          {chosen?.name ?? "None"}
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 max-w-72 min-w-44">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{field.name}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(next) =>
+              onChange(next === NONE ? null : String(next))
+            }
+            value={chosen?.id ?? NONE}
+          >
+            <DropdownMenuRadioItem value={NONE}>
+              <OptionDot />
+              None
+            </DropdownMenuRadioItem>
+            {field.options.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id}>
+                <OptionDot color={option.color} />
+                <span className="truncate">{option.name}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Reads as plain text until it's pointed at or focused. Saves when it
+ * loses focus or on Enter.
+ */
 function SavingInput({
   label,
   type,
@@ -28,7 +106,7 @@ function SavingInput({
   onSave,
 }: {
   label: string;
-  onSave: (next: string) => void;
+  onSave: (next: string | null) => void;
   type: "text" | "number" | "url";
   value: string;
 }) {
@@ -36,11 +114,12 @@ function SavingInput({
   return (
     <Input
       aria-label={label}
-      className="h-7"
+      className="hover:bg-muted focus-visible:bg-background h-8 truncate border-transparent font-medium shadow-none placeholder:font-normal dark:bg-transparent"
       inputMode={type === "number" ? "decimal" : undefined}
       onBlur={() => {
-        if (draft.trim() !== value) {
-          onSave(draft.trim());
+        const next = draft.trim();
+        if (next !== value) {
+          onSave(next || null);
         }
       }}
       onChange={(event) => setDraft(event.target.value)}
@@ -59,146 +138,121 @@ function SavingInput({
 function FieldEditor({
   field,
   value,
+  saving,
   onSave,
 }: {
-  field: Field;
+  field: CustomField;
   onSave: (next: Value) => void;
+  /** The value on its way to the server, if there is one. */
+  saving?: Value;
   value: Value;
 }) {
+  // Choices show at once. Typed text waits, so a refused value stays in
+  // the box to be corrected.
+  const shown = saving === undefined ? value : saving;
   switch (field.type) {
     case "checkbox":
       return (
-        <Checkbox
-          aria-label={field.name}
-          checked={value === true}
-          onCheckedChange={(checked) => onSave(checked)}
-        />
+        <span className="flex h-8 items-center px-2.5">
+          <Checkbox
+            aria-label={field.name}
+            checked={shown === true}
+            onCheckedChange={(checked) => onSave(checked)}
+          />
+        </span>
       );
     case "date":
       return (
         <DatePicker
           label={field.name}
           onChange={onSave}
-          placeholder="Empty"
-          value={typeof value === "string" ? value : null}
+          placeholder="No date"
+          value={typeof shown === "string" ? shown : null}
         />
       );
-    case "select": {
-      const chosen = field.options.find((option) => option.id === value);
-      return (
-        <span className="flex items-center gap-1.5">
-          <span
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: chosen?.color ?? "transparent" }}
-          />
-          <select
-            aria-label={field.name}
-            className="border-input bg-background h-7 w-full rounded-md border px-1 text-xs"
-            onChange={(event) => onSave(event.target.value || null)}
-            value={typeof value === "string" ? value : ""}
-          >
-            <option value="">None</option>
-            {field.options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </span>
-      );
-    }
-    case "url":
+    case "select":
+      return <OptionPicker field={field} onChange={onSave} value={shown} />;
+    default: {
+      const text = value === null ? "" : String(value);
       return (
         <span className="flex items-center gap-1">
           <SavingInput
-            key={String(value)}
+            key={text}
             label={field.name}
-            onSave={(next) => onSave(next || null)}
-            type="url"
-            value={typeof value === "string" ? value : ""}
+            onSave={onSave}
+            type={field.type}
+            value={text}
           />
-          {typeof value === "string" ? (
+          {field.type === "url" && text ? (
             <a
               aria-label={`Open ${field.name}`}
-              className="text-muted-foreground hover:text-foreground"
-              href={value}
+              className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 flex size-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-3"
+              href={text}
               rel="noopener noreferrer"
               target="_blank"
             >
-              <ExternalLinkIcon className="size-3.5" />
+              <ExternalLinkIcon className="size-4" />
             </a>
           ) : null}
         </span>
       );
-    default:
-      return (
-        <SavingInput
-          key={String(value)}
-          label={field.name}
-          onSave={(next) => onSave(next || null)}
-          type={field.type === "number" ? "number" : "text"}
-          value={value === null ? "" : String(value)}
-        />
-      );
+    }
   }
 }
 
-/** The issue's custom fields, as rows of the properties sidebar. */
-export function CustomFieldProperties({
-  issue,
+function FieldProperty({
+  issueId,
+  field,
+  value,
 }: {
-  issue: { id: string; teamId: string };
+  field: CustomField;
+  issueId: string;
+  value: Value;
 }) {
   const { workspace } = useWorkspace();
   const queryClient = useQueryClient();
-  const fields = useQuery(
-    orpc.fields.list.queryOptions({
-      input: { workspaceId: workspace.id, teamId: issue.teamId },
-    })
-  );
-  const values = useQuery(
-    orpc.fields.values.queryOptions({
-      input: { workspaceId: workspace.id, issueId: issue.id },
-    })
-  );
   const set = useMutation({
-    mutationFn: (change: { fieldId: string; value: Value }) =>
+    mutationFn: (next: Value) =>
       client.fields.setValue({
         workspaceId: workspace.id,
-        issueId: issue.id,
-        ...change,
+        issueId,
+        fieldId: field.id,
+        value: next,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
-      queryClient.invalidateQueries({ queryKey: orpc.issues.key() });
+      queryClient.invalidateQueries({ queryKey: orpc.issues.list.key() });
+      queryClient.invalidateQueries({ queryKey: orpc.issues.activity.key() });
+      // Waited for, so the old value doesn't flash back in between.
+      return queryClient.invalidateQueries({ queryKey: orpc.issues.get.key() });
     },
     onError: (error) => toast.error(error.message),
   });
-  if (!(fields.data && values.data) || fields.data.length === 0) {
-    return null;
-  }
-  const valueByField = new Map(
-    values.data.map((row) => [row.fieldId, row.value])
-  );
   return (
-    <>
-      {fields.data.map((field) => (
-        <div
-          className="grid grid-cols-[5rem_1fr] items-center gap-2 text-xs"
-          key={field.id}
-        >
-          <span className="text-muted-foreground truncate" title={field.name}>
-            {field.name}
-          </span>
-          <div className="min-w-0">
-            <FieldEditor
-              field={field}
-              onSave={(value) => set.mutate({ fieldId: field.id, value })}
-              value={valueByField.get(field.id) ?? null}
-            />
-          </div>
-        </div>
-      ))}
-    </>
+    <Property label={field.name}>
+      <FieldEditor
+        field={field}
+        onSave={(next) => set.mutate(next)}
+        saving={set.isPending ? set.variables : undefined}
+        value={value}
+      />
+    </Property>
   );
+}
+
+/** The issue's custom fields, as rows of the properties sidebar. */
+export function CustomFieldProperties({ issue }: { issue: IssueDetail }) {
+  const { fields } = useWorkspace();
+  const values = new Map(
+    issue.fieldValues.map((row) => [row.fieldId, row.value])
+  );
+  return fields
+    .filter((field) => !field.teamId || field.teamId === issue.teamId)
+    .map((field) => (
+      <FieldProperty
+        field={field}
+        issueId={issue.id}
+        key={`${issue.id}:${field.id}`}
+        value={values.get(field.id) ?? null}
+      />
+    ));
 }
