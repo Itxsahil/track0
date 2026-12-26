@@ -7,7 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { useRealtime } from "@/lib/realtime";
 import { SyncPreload } from "@/lib/synced-issues";
 import { useLeaveLostTeams } from "@/lib/team-access";
-import type { Label, Member, Team } from "@/lib/types";
+import type { CustomField, Label, Member, Team } from "@/lib/types";
 import { orpc } from "@/utils/orpc";
 
 import { useSyncEnabled } from "./zero";
@@ -19,6 +19,10 @@ export interface WorkspaceInfo {
 }
 
 interface WorkspaceContextValue {
+  /** Custom fields of every team the user sees. */
+  fields: CustomField[];
+  /** False while the fields first load; a failure doesn't hold pages up. */
+  fieldsReady: boolean;
   labels: Label[];
   me: { id: string; name: string };
   members: Member[];
@@ -30,7 +34,7 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-/** Data every page in a workspace needs: teams, members and labels. */
+/** Data every page in a workspace needs: teams, members, labels and fields. */
 export function WorkspaceProvider({
   workspace,
   me,
@@ -44,6 +48,8 @@ export function WorkspaceProvider({
   const teams = useQuery(orpc.teams.list.queryOptions({ input }));
   const members = useQuery(orpc.workspaces.members.queryOptions({ input }));
   const labels = useQuery(orpc.labels.list.queryOptions({ input }));
+  // Loaded up front so an issue's fields appear along with the issue.
+  const fields = useQuery(orpc.fields.list.queryOptions({ input }));
   useRealtime(workspace.id);
   useLeaveLostTeams(workspace, teams.data);
   const synced = useSyncEnabled();
@@ -56,6 +62,8 @@ export function WorkspaceProvider({
         teams: teams.data ?? [],
         members: members.data ?? [],
         labels: labels.data ?? [],
+        fields: fields.data ?? [],
+        fieldsReady: fields.isFetched || fields.failureCount > 0,
         ready: teams.isSuccess,
       }}
     >

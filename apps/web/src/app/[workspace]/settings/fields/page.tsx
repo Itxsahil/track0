@@ -2,388 +2,243 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
-import { Input } from "@track0/ui/components/input";
-import { Label } from "@track0/ui/components/label";
-import { PlusIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
-import type { FormEvent } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@track0/ui/components/dropdown-menu";
+import { Skeleton } from "@track0/ui/components/skeleton";
+import {
+  MoreHorizontalIcon,
+  PencilIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ColorPicker } from "@/components/color-picker";
-import Loader from "@/components/loader";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import type { FieldStart } from "@/components/field-dialog";
+import { FIELD_TYPES, FieldDialog } from "@/components/field-dialog";
 import { PageHeader } from "@/components/page-header";
+import { canManageMembers } from "@/lib/member-permissions";
+import type { CustomField } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
-const TYPES = [
-  { value: "select", label: "Select" },
-  { value: "text", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "date", label: "Date" },
-  { value: "checkbox", label: "Checkbox" },
-  { value: "url", label: "Link" },
-] as const;
-type FieldType = (typeof TYPES)[number]["value"];
-
-const OPTION_COLORS = [
-  "#ef4444",
-  "#f59e0b",
-  "#22c55e",
-  "#0ea5e9",
-  "#8b5cf6",
-  "#95a2b3",
+/** Common fields, offered while there are none. */
+const SUGGESTIONS: FieldStart[] = [
+  {
+    name: "Severity",
+    type: "select",
+    options: ["Critical", "Major", "Minor"],
+  },
+  { name: "Customer", type: "text" },
+  { name: "Story points", type: "number" },
 ];
-
-interface OptionDraft {
-  color: string;
-  id?: string;
-  name: string;
-}
-
-function useIsAdmin() {
-  const { me, members } = useWorkspace();
-  const role = members.find((entry) => entry.id === me.id)?.role ?? "";
-  return role.startsWith("owner") || role.startsWith("admin");
-}
-
-/** Rows of option name and color, with add and remove. */
-function OptionsEditor({
-  options,
-  onChange,
-}: {
-  onChange: (next: OptionDraft[]) => void;
-  options: OptionDraft[];
-}) {
-  return (
-    <div className="grid gap-1.5">
-      {options.map((option, index) => (
-        <div className="flex items-center gap-2" key={option.id ?? index}>
-          <ColorPicker
-            label={`Color of option ${index + 1}`}
-            onChange={(color) =>
-              onChange(
-                options.map((entry, at) =>
-                  at === index ? { ...entry, color } : entry
-                )
-              )
-            }
-            value={option.color}
-          />
-          <Input
-            aria-label={`Option ${index + 1}`}
-            className="h-8 max-w-56"
-            maxLength={40}
-            onChange={(event) =>
-              onChange(
-                options.map((entry, at) =>
-                  at === index ? { ...entry, name: event.target.value } : entry
-                )
-              )
-            }
-            placeholder="Option name"
-            value={option.name}
-          />
-          <Button
-            aria-label={`Remove option ${option.name || index + 1}`}
-            disabled={options.length === 1}
-            onClick={() => onChange(options.filter((_, at) => at !== index))}
-            size="icon-xs"
-            variant="ghost"
-          >
-            <XIcon />
-          </Button>
-        </div>
-      ))}
-      <Button
-        className="justify-self-start"
-        onClick={() =>
-          onChange([
-            ...options,
-            {
-              name: "",
-              color:
-                OPTION_COLORS[options.length % OPTION_COLORS.length] ??
-                "#95a2b3",
-            },
-          ])
-        }
-        size="xs"
-        type="button"
-        variant="ghost"
-      >
-        <PlusIcon />
-        Add option
-      </Button>
-    </div>
-  );
-}
-
-function CreateFieldForm() {
-  const { workspace, teams } = useWorkspace();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [type, setType] = useState<FieldType>("select");
-  const [teamId, setTeamId] = useState("");
-  const [options, setOptions] = useState<OptionDraft[]>([
-    { name: "", color: OPTION_COLORS[0] ?? "#ef4444" },
-  ]);
-  const create = useMutation({
-    mutationFn: () =>
-      client.fields.create({
-        workspaceId: workspace.id,
-        name: name.trim(),
-        type,
-        teamId: teamId || null,
-        options:
-          type === "select"
-            ? options.filter((option) => option.name.trim())
-            : undefined,
-      }),
-    onSuccess: () => {
-      toast.success(`Added ${name.trim()}`);
-      setName("");
-      setOptions([{ name: "", color: OPTION_COLORS[0] ?? "#ef4444" }]);
-      queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
-    },
-    onError: (error) => toast.error(error.message),
-  });
-  const ready =
-    name.trim() &&
-    (type !== "select" || options.some((option) => option.name.trim()));
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (ready) {
-      create.mutate();
-    }
-  };
-
-  return (
-    <form className="grid gap-2" onSubmit={onSubmit}>
-      <Label htmlFor="field-name">New field</Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          className="max-w-56"
-          id="field-name"
-          maxLength={40}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Name, such as Severity"
-          value={name}
-        />
-        <select
-          aria-label="Type"
-          className="border-input bg-background h-8 rounded-md border px-2 text-xs"
-          onChange={(event) => {
-            const next = TYPES.find(
-              (entry) => entry.value === event.target.value
-            );
-            if (next) {
-              setType(next.value);
-            }
-          }}
-          value={type}
-        >
-          {TYPES.map((entry) => (
-            <option key={entry.value} value={entry.value}>
-              {entry.label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Teams"
-          className="border-input bg-background h-8 rounded-md border px-2 text-xs"
-          onChange={(event) => setTeamId(event.target.value)}
-          value={teamId}
-        >
-          <option value="">All teams</option>
-          {teams.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name} only
-            </option>
-          ))}
-        </select>
-      </div>
-      {type === "select" ? (
-        <OptionsEditor onChange={setOptions} options={options} />
-      ) : null}
-      <Button
-        className="justify-self-start"
-        disabled={!ready || create.isPending}
-        type="submit"
-      >
-        Add field
-      </Button>
-    </form>
-  );
-}
-
-interface FieldRow {
-  id: string;
-  name: string;
-  options: OptionDraft[];
-  teamId: string | null;
-  type: FieldType;
-}
 
 function FieldItem({
   field,
   canManage,
 }: {
+  field: CustomField;
   canManage: boolean;
-  field: FieldRow;
 }) {
   const { workspace, teams } = useWorkspace();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [options, setOptions] = useState<OptionDraft[]>(field.options);
   const [confirming, setConfirming] = useState(false);
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
-  const save = useMutation({
-    mutationFn: () =>
-      client.fields.update({
-        workspaceId: workspace.id,
-        fieldId: field.id,
-        options: options.filter((option) => option.name.trim()),
-      }),
-    onSuccess: () => {
-      setEditing(false);
-      refresh();
-    },
-    onError: (error) => toast.error(error.message),
-  });
   const remove = useMutation({
     mutationFn: () =>
       client.fields.delete({ workspaceId: workspace.id, fieldId: field.id }),
     onSuccess: () => {
       toast.success(`Deleted ${field.name}`);
-      refresh();
+      return queryClient.invalidateQueries({ queryKey: orpc.fields.key() });
     },
     onError: (error) => toast.error(error.message),
   });
+  const { icon: Icon, label } = FIELD_TYPES[field.type];
   const scope = field.teamId
-    ? `${teams.find((entry) => entry.id === field.teamId)?.name ?? "A team"} only`
-    : "All teams";
-  const typeLabel = TYPES.find((entry) => entry.value === field.type)?.label;
+    ? `${teams.find((entry) => entry.id === field.teamId)?.name ?? "One team"} only`
+    : "Every team";
 
   return (
-    <li className="grid gap-2 border-b py-3">
-      <div className="flex items-center gap-3">
-        <SlidersHorizontalIcon className="text-muted-foreground size-4" />
-        <div className="grid min-w-0 flex-1 gap-1">
-          <span className="text-sm font-medium">{field.name}</span>
-          <span className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
-            {typeLabel} · {scope}
-            {field.type === "select"
-              ? field.options.map((option) => (
-                  <span
-                    className="border-input flex items-center gap-1 rounded-md border px-1.5"
-                    key={option.id ?? option.name}
-                  >
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ backgroundColor: option.color }}
-                    />
-                    {option.name}
-                  </span>
-                ))
-              : null}
-          </span>
+    <li className="flex items-start gap-3 px-4 py-3">
+      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Icon aria-hidden className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{field.name}</div>
+        <div className="text-muted-foreground text-xs">
+          {label} · {scope}
         </div>
-        {canManage ? (
-          <>
-            {field.type === "select" ? (
-              <Button
-                onClick={() => setEditing(!editing)}
-                size="xs"
-                variant="outline"
+        {field.type === "select" ? (
+          <ul
+            aria-label={`Options of ${field.name}`}
+            className="mt-2 flex flex-wrap gap-1.5"
+          >
+            {field.options.map((option) => (
+              <li
+                className="flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs"
+                key={option.id}
               >
-                {editing ? "Close" : "Edit options"}
-              </Button>
-            ) : null}
-            <Button
-              aria-label={
-                confirming
-                  ? `Click again to delete ${field.name} and its values`
-                  : `Delete ${field.name}`
-              }
-              disabled={remove.isPending}
-              onBlur={() => setConfirming(false)}
-              onClick={() => {
-                if (confirming) {
-                  remove.mutate();
-                  return;
-                }
-                setConfirming(true);
-              }}
-              size="xs"
-              variant={confirming ? "destructive" : "ghost"}
-            >
-              {confirming ? "Delete with values?" : "Delete"}
-            </Button>
-          </>
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: option.color }}
+                />
+                <span className="truncate">{option.name}</span>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
-      {editing ? (
-        <div className="grid gap-2 pl-7">
-          <OptionsEditor onChange={setOptions} options={options} />
-          <p className="text-muted-foreground text-xs">
-            Renaming an option keeps it on issues. Removing one clears it from
-            the issues that had it.
-          </p>
-          <Button
-            className="justify-self-start"
-            disabled={save.isPending}
-            onClick={() => save.mutate()}
-            size="xs"
+      {canManage ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                aria-label={`More actions for ${field.name}`}
+                disabled={remove.isPending}
+                size="icon-sm"
+                variant="ghost"
+              />
+            }
           >
-            Save options
-          </Button>
-        </div>
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuItem onClick={() => setEditing(true)}>
+              <PencilIcon />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setConfirming(true)}
+              variant="destructive"
+            >
+              <Trash2Icon />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
+      <FieldDialog field={field} onOpenChange={setEditing} open={editing} />
+      <ConfirmDialog
+        action="Delete field"
+        description="This also deletes its value on every issue. It can't be undone."
+        onConfirm={() => remove.mutate()}
+        onOpenChange={setConfirming}
+        open={confirming}
+        title={`Delete ${field.name}?`}
+      />
     </li>
   );
 }
 
+function NoFields({
+  canManage,
+  onStart,
+}: {
+  canManage: boolean;
+  onStart: (start: FieldStart) => void;
+}) {
+  return (
+    <div className="grid justify-items-center gap-4 rounded-lg border border-dashed px-6 py-12 text-center">
+      <span className="bg-muted flex size-10 items-center justify-center rounded-lg">
+        <SlidersHorizontalIcon aria-hidden className="size-5" />
+      </span>
+      <div className="grid gap-1">
+        <h2 className="text-sm font-medium">No custom fields yet</h2>
+        <p className="text-muted-foreground max-w-sm text-sm text-balance">
+          {canManage
+            ? "Track what matters to your team. Start with a common one, or make your own."
+            : "Workspace owners and admins can add them."}
+        </p>
+      </div>
+      {canManage ? (
+        <div className="flex flex-wrap justify-center gap-2">
+          {SUGGESTIONS.map((suggestion) => {
+            const { icon: Icon } = FIELD_TYPES[suggestion.type];
+            return (
+              <Button
+                key={suggestion.name}
+                onClick={() => onStart(suggestion)}
+                size="sm"
+                variant="outline"
+              >
+                <Icon />
+                {suggestion.name}
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function CustomFieldsPage() {
-  const { workspace } = useWorkspace();
-  const canManage = useIsAdmin();
+  const { workspace, me, members } = useWorkspace();
+  const canManage = canManageMembers(
+    members.find((entry) => entry.id === me.id)?.role ?? ""
+  );
+  const [creating, setCreating] = useState(false);
+  const [start, setStart] = useState<FieldStart>();
+  const create = (from?: FieldStart) => {
+    setStart(from);
+    setCreating(true);
+  };
   const fields = useQuery(
     orpc.fields.list.queryOptions({ input: { workspaceId: workspace.id } })
   );
+
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader title="Custom fields" />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid w-full max-w-3xl gap-6 p-6">
-          <p className="text-muted-foreground text-xs">
-            Add your own fields to issues, such as Severity, Customer or Story
-            points. A field can apply to every team or to one. Each issue shows
-            its fields in the sidebar, and changes appear in its history and in
-            webhooks.
-          </p>
-          {canManage ? (
-            <CreateFieldForm />
-          ) : (
-            <p className="text-xs">
-              Only workspace owners and admins can add fields.
-            </p>
-          )}
-          {fields.data ? (
-            <ul className="grid border-t">
-              {fields.data.length === 0 ? (
-                <li className="text-muted-foreground py-4 text-xs">
-                  No custom fields yet.
-                </li>
-              ) : null}
-              {fields.data.map((field) => (
-                <FieldItem canManage={canManage} field={field} key={field.id} />
-              ))}
-            </ul>
-          ) : (
-            <Loader />
-          )}
-        </div>
+    <div>
+      <PageHeader title="Custom fields">
+        {canManage ? (
+          <Button onClick={() => create()} size="sm">
+            <PlusIcon />
+            New field
+          </Button>
+        ) : null}
+      </PageHeader>
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6 p-4 md:p-6">
+        <p className="text-muted-foreground text-sm">
+          Extra details on your issues. They show in each issue's sidebar and
+          history, and in webhooks.
+          {canManage || members.length === 0
+            ? ""
+            : " Only owners and admins can change them."}
+        </p>
+        {fields.data?.length === 0 ? (
+          <NoFields canManage={canManage} onStart={create} />
+        ) : null}
+        {fields.data && fields.data.length > 0 ? (
+          <ul className="bg-card divide-y rounded-lg border">
+            {fields.data.map((field) => (
+              <FieldItem canManage={canManage} field={field} key={field.id} />
+            ))}
+          </ul>
+        ) : null}
+        {fields.data || fields.isError ? null : (
+          <Skeleton className="h-32 rounded-lg" />
+        )}
+        {fields.isError && !fields.data ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm">
+            <span>Couldn't load the fields. {fields.error.message}</span>
+            <Button
+              onClick={() => fields.refetch()}
+              size="sm"
+              variant="outline"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : null}
       </div>
+      <FieldDialog onOpenChange={setCreating} open={creating} start={start} />
     </div>
   );
 }
