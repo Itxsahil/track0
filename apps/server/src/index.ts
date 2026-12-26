@@ -23,12 +23,13 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { createContext } from "./context";
+import { db } from "./db";
 import { ENV } from "./env.server";
 import { githubSettings, mountGitHubRoutes } from "./github";
 import type { SocketData } from "./realtime";
 import { publish, upgradeToWebSocket, websocket } from "./realtime";
 import type { ServerEnv } from "./server-env";
-import { auth, db, mailer } from "./services";
+import { auth, mailer } from "./services";
 import { storageSettings } from "./storage";
 import { mountZeroRoutes } from "./zero";
 
@@ -248,7 +249,7 @@ jobsHolder.stopTrack0Jobs = startScheduledJobs(db, publish, {
 export default {
   fetch(request: Request, server: Server<SocketData>) {
     if (new URL(request.url).pathname === "/ws") {
-      return upgradeToWebSocket(request, server);
+      return upgradeToWebSocket(request, server, auth);
     }
     return app.fetch(request, {
       ip: clientIp(request, server.requestIP(request)?.address),

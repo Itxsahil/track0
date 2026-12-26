@@ -1,9 +1,10 @@
 import type { Context as ApiContext } from "@track0/api/context";
 import type { Context as HonoContext } from "hono";
+import { db } from "./db";
 import { ENV } from "./env.server";
 import { githubSettings } from "./github";
 import { publish } from "./realtime";
-import { auth, db } from "./services";
+import { auth } from "./services";
 import { storageSettings } from "./storage";
 
 export interface CreateContextOptions {

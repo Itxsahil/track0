@@ -6,10 +6,11 @@ import {
 } from "@track0/api/services/github";
 import { recordAudit } from "@track0/db/audit";
 import type { Hono } from "hono";
+import { db } from "./db";
 import { ENV } from "./env.server";
 import { publish } from "./realtime";
 import type { ServerEnv } from "./server-env";
-import { auth, db } from "./services";
+import { auth } from "./services";
 
 /** The GitHub App settings, or undefined when the server has none. */
 export const githubSettings =

@@ -73,6 +73,9 @@ export function useRealtime(workspaceId: string) {
         case "member":
           queryClient.invalidateQueries({ queryKey: orpc.workspaces.key() });
           queryClient.invalidateQueries({ queryKey: orpc.agents.key() });
+          queryClient.invalidateQueries({ queryKey: ["invitations"] });
+          // A new role can change which teams its person sees.
+          queryClient.invalidateQueries({ queryKey: orpc.teams.key() });
           break;
         case "notification":
           queryClient.invalidateQueries({

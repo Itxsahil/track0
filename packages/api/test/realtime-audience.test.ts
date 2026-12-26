@@ -19,6 +19,7 @@ import {
   createWorkspace,
   db,
   migrateFresh,
+  recordingPublish,
   truncateAll,
 } from "./helpers";
 
@@ -111,6 +112,46 @@ describe("who receives which realtime events", () => {
     expect(await receivers(world, event("team", world.sec.id))).toEqual([
       "owner",
     ]);
+  });
+
+  test("people who lose sight of a team are told", async () => {
+    const world = await setup();
+    const { W, owner, people, eng, ops } = world;
+    const { events, publish } = recordingPublish();
+    const asOwner = { context: contextFor(owner, publish) };
+    /** Everyone reached by what was published since the last call. */
+    const told = async () => {
+      const reached = await Promise.all(
+        events.splice(0).map((entry) => receivers(world, entry.event))
+      );
+      return [...new Set(reached.flat())].sort();
+    };
+
+    await call(
+      appRouter.teams.removeMember,
+      { ...W, teamId: ops.id, userId: people.guest.id },
+      asOwner
+    );
+    people.guest.access = await loadTeamAccess(
+      db,
+      W.workspaceId,
+      people.guest.id,
+      "guest"
+    );
+    expect(await told()).toContain("guest");
+
+    await call(
+      appRouter.teams.setPrivate,
+      { ...W, teamId: eng.id, private: true },
+      asOwner
+    );
+    people.member.access = await loadTeamAccess(
+      db,
+      W.workspaceId,
+      people.member.id,
+      "member"
+    );
+    expect(await told()).toContain("member");
   });
 
   test("labels, private views, projects and inboxes", async () => {

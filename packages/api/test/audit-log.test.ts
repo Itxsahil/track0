@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createAuth } from "@track0/auth";
+import type { MembersChange } from "@track0/auth/audit";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import { createMemoryMailer } from "@track0/email";
 import { z } from "zod";
@@ -180,6 +181,7 @@ describe("audit log", () => {
 });
 
 describe("audit log for members, through Better Auth", () => {
+  const changes: MembersChange[] = [];
   const auth = createAuth(
     {
       BETTER_AUTH_SECRET: "an-audit-test-secret-that-is-long-enough",
@@ -187,7 +189,9 @@ describe("audit log for members, through Better Auth", () => {
       CORS_ORIGIN: "http://localhost:3001",
     },
     db,
-    createMemoryMailer()
+    createMemoryMailer(),
+    [],
+    (change) => changes.push(change)
   );
 
   async function signUp(name: string) {
@@ -246,6 +250,16 @@ describe("audit log for members, through Better Auth", () => {
       headers: ada.headers,
       body: { memberIdOrEmail: bob.email, organizationId: workspace.id },
     });
+
+    // Each one is passed on too, so the server can update open tabs. An
+    // invitation is announced without its id, which opens the invite link.
+    const by = { workspaceId: workspace.id, actorId: ada.id };
+    expect(changes).toEqual([
+      { ...by, action: "updated", id: workspace.id },
+      { ...by, action: "created", id: bob.id, actorId: bob.id },
+      { ...by, action: "updated", id: bob.id },
+      { ...by, action: "deleted", id: bob.id },
+    ]);
 
     const owner = await createUser("Reader");
     await addMember(workspace.id, owner.id, "owner");
