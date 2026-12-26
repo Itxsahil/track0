@@ -33,6 +33,41 @@ export function useSyncedTeamIssues(workspaceId: string, teamId: string) {
   return rows.length === 0 && result.type === "unknown" ? undefined : issues;
 }
 
+/** Your assigned issues from Zero; undefined until the first sync answers. */
+export function useSyncedMyIssues(workspaceId: string) {
+  const [rows, result] = useQuery(queries.issues.mine({ workspaceId }));
+  const issues = useMemo(() => toIssues(rows), [rows]);
+  return rows.length === 0 && result.type === "unknown" ? undefined : issues;
+}
+
+/** An issue's sub-issues from Zero. */
+export function useSyncedSubIssues(workspaceId: string, issueId: string) {
+  const [rows] = useQuery(queries.issues.children({ workspaceId, issueId }));
+  return useMemo(() => toIssues(rows), [rows]);
+}
+
+/**
+ * One issue from Zero, by its team and number. Undefined while it isn't in
+ * the browser, and always for archived issues, which don't sync.
+ */
+export function useSyncedIssue(
+  workspaceId: string,
+  teamId: string,
+  number: number
+): Issue | undefined {
+  const [row] = useQuery(
+    queries.issues.byNumber({ workspaceId, teamId, number })
+  );
+  return useMemo(() => (row ? toIssues([row])[0] : undefined), [row]);
+}
+
+/** One issue from Zero by id, and whether the server has answered yet. */
+export function useSyncedIssueById(workspaceId: string, issueId: string) {
+  const [row, result] = useQuery(queries.issues.byId({ workspaceId, issueId }));
+  const issue = useMemo(() => (row ? toIssues([row])[0] : undefined), [row]);
+  return { issue, settled: result.type !== "unknown" };
+}
+
 /** A team's workflow states from Zero, in board order. */
 export function useSyncedTeamStates(
   workspaceId: string,

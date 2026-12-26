@@ -9,6 +9,7 @@ export const zql = createBuilder(schema);
 
 const workspaceArgs = z.object({ workspaceId: z.string().min(1) });
 const teamArgs = workspaceArgs.extend({ teamId: z.uuid() });
+const issueArgs = workspaceArgs.extend({ issueId: z.uuid() });
 
 /**
  * Issues someone may see in a workspace, with what a list row or board
@@ -64,6 +65,34 @@ export const queries = defineQueries({
     /** One team's issues, for its list and board. */
     team: defineQuery(teamArgs, ({ args, ctx }) =>
       visibleIssues(args.workspaceId, ctx.userId).where("teamId", args.teamId)
+    ),
+    /** The issue a page like ENG-142 shows. */
+    byNumber: defineQuery(
+      teamArgs.extend({ number: z.int().positive() }),
+      ({ args, ctx }) =>
+        visibleIssues(args.workspaceId, ctx.userId)
+          .where("teamId", args.teamId)
+          .where("number", args.number)
+          .one()
+    ),
+    byId: defineQuery(issueArgs, ({ args, ctx }) =>
+      visibleIssues(args.workspaceId, ctx.userId)
+        .where("id", args.issueId)
+        .one()
+    ),
+    /** An issue's sub-issues, in board order. */
+    children: defineQuery(issueArgs, ({ args, ctx }) =>
+      visibleIssues(args.workspaceId, ctx.userId).where(
+        "parentId",
+        args.issueId
+      )
+    ),
+    /** What the person asking is assigned, across teams. */
+    mine: defineQuery(workspaceArgs, ({ args, ctx }) =>
+      visibleIssues(args.workspaceId, ctx.userId).where(
+        "assigneeId",
+        ctx.userId
+      )
     ),
   },
   teams: {

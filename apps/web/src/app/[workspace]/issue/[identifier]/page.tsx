@@ -47,8 +47,14 @@ import {
 } from "@/lib/issue-mutations";
 import { bySortOrder } from "@/lib/issue-order";
 import { useProject } from "@/lib/projects";
-import type { Issue, IssueDetail } from "@/lib/types";
+import {
+  useSyncedIssue,
+  useSyncedIssueById,
+  useSyncedSubIssues,
+} from "@/lib/synced-issues";
+import type { Issue, IssueDetail, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
+import { useSyncEnabled } from "@/lib/zero";
 import { client, orpc } from "@/utils/orpc";
 
 function EditableTitle({ issue }: { issue: Issue }) {
@@ -181,15 +187,37 @@ function subIssueDefaults(issue: Issue): CreateIssueDefaults {
   };
 }
 
-function SubIssues({ issue }: { issue: Issue }) {
+function SubIssueRows({ issues }: { issues: Issue[] }) {
+  if (issues.length === 0) {
+    return null;
+  }
+  return (
+    <div className="-mx-4 border-t md:-mx-6">
+      {issues.map((child) => (
+        <IssueRow issue={child} key={child.id} />
+      ))}
+    </div>
+  );
+}
+
+function ApiSubIssues({ issue }: { issue: Issue }) {
   const { workspace } = useWorkspace();
-  const { open } = useCreateIssue();
   const children = useQuery(
     orpc.issues.list.queryOptions({
       input: { workspaceId: workspace.id, parentId: issue.id },
     })
   );
-  const rows = [...(children.data ?? [])].sort(bySortOrder);
+  return <SubIssueRows issues={[...(children.data ?? [])].sort(bySortOrder)} />;
+}
+
+function SyncedSubIssues({ issue }: { issue: Issue }) {
+  const { workspace } = useWorkspace();
+  return <SubIssueRows issues={useSyncedSubIssues(workspace.id, issue.id)} />;
+}
+
+function SubIssues({ issue }: { issue: Issue }) {
+  const { open } = useCreateIssue();
+  const synced = useSyncEnabled();
   return (
     <section className="grid gap-2">
       <div className="flex items-center gap-2">
@@ -208,39 +236,28 @@ function SubIssues({ issue }: { issue: Issue }) {
           <PlusIcon /> Add sub-issue
         </Button>
       </div>
-      {rows.length > 0 && (
-        <div className="-mx-4 border-t md:-mx-6">
-          {rows.map((child) => (
-            <IssueRow issue={child} key={child.id} />
-          ))}
-        </div>
+      {synced ? (
+        <SyncedSubIssues issue={issue} />
+      ) : (
+        <ApiSubIssues issue={issue} />
       )}
     </section>
   );
 }
 
-function ParentLink({ issue }: { issue: Issue }) {
+function ParentLink({ issue, parent }: { issue: Issue; parent: Issue }) {
   const { workspace } = useWorkspace();
   const update = useUpdateIssue();
-  const parent = useQuery({
-    ...orpc.issues.getById.queryOptions({
-      input: { workspaceId: workspace.id, issueId: issue.parentId ?? "" },
-    }),
-    enabled: Boolean(issue.parentId),
-  });
-  if (!(issue.parentId && parent.data)) {
-    return null;
-  }
   return (
     <div className="text-muted-foreground flex items-center gap-1 text-xs">
       Sub-issue of
       <Link
         className="text-foreground hover:underline"
         href={{
-          pathname: `/${workspace.slug}/issue/${parent.data.identifier}`,
+          pathname: `/${workspace.slug}/issue/${parent.identifier}`,
         }}
       >
-        {parent.data.identifier} {parent.data.title}
+        {parent.identifier} {parent.title}
       </Link>
       <Button
         aria-label="Remove parent issue"
@@ -253,6 +270,41 @@ function ParentLink({ issue }: { issue: Issue }) {
         <XIcon />
       </Button>
     </div>
+  );
+}
+
+function ApiParent({ issue, parentId }: { issue: Issue; parentId: string }) {
+  const { workspace } = useWorkspace();
+  const parent = useQuery(
+    orpc.issues.getById.queryOptions({
+      input: { workspaceId: workspace.id, issueId: parentId },
+    })
+  );
+  return parent.data ? <ParentLink issue={issue} parent={parent.data} /> : null;
+}
+
+function SyncedParent({ issue, parentId }: { issue: Issue; parentId: string }) {
+  const { workspace } = useWorkspace();
+  const parent = useSyncedIssueById(workspace.id, parentId);
+  if (parent.issue) {
+    return <ParentLink issue={issue} parent={parent.issue} />;
+  }
+  // An archived parent doesn't sync, but the API still has it.
+  return parent.settled ? (
+    <ApiParent issue={issue} parentId={parentId} />
+  ) : null;
+}
+
+/** "Sub-issue of ENG-1 …", for issues that have a parent. */
+function Parent({ issue }: { issue: Issue }) {
+  const synced = useSyncEnabled();
+  if (!issue.parentId) {
+    return null;
+  }
+  return synced ? (
+    <SyncedParent issue={issue} parentId={issue.parentId} />
+  ) : (
+    <ApiParent issue={issue} parentId={issue.parentId} />
   );
 }
 
@@ -331,7 +383,13 @@ function SubscribeButton({ issue }: { issue: Issue }) {
   );
 }
 
-function Properties({ issue }: { issue: IssueDetail }) {
+function Properties({
+  issue,
+  fieldValues,
+}: {
+  issue: Issue;
+  fieldValues: IssueDetail["fieldValues"] | undefined;
+}) {
   const update = useUpdateIssue();
   const setLabels = useSetIssueLabels();
   const archive = useArchiveIssue();
@@ -410,7 +468,7 @@ function Properties({ issue }: { issue: IssueDetail }) {
           <SlaBadge issue={issue} showFinished />
         </Property>
       ) : null}
-      <CustomFieldProperties issue={issue} />
+      <CustomFieldProperties fieldValues={fieldValues} issue={issue} />
       <div className="grid justify-items-start gap-1 border-t pt-3">
         <SubscribeButton issue={issue} />
         <Button
@@ -430,8 +488,17 @@ function Properties({ issue }: { issue: IssueDetail }) {
   );
 }
 
-export default function IssuePage() {
-  const { identifier } = useParams<{ identifier: string }>();
+/**
+ * The issue page. `synced` is Zero's copy, shown at once; the API adds the
+ * custom field values, and the whole issue when there's no such copy.
+ */
+function IssueContent({
+  identifier,
+  synced,
+}: {
+  identifier: string;
+  synced?: Issue;
+}) {
   const { workspace, teams, fieldsReady } = useWorkspace();
   const issue = useQuery(
     orpc.issues.get.queryOptions({
@@ -442,7 +509,7 @@ export default function IssuePage() {
   // beats the copy loaded earlier. Other failures keep showing that copy.
   const gone =
     issue.error instanceof ORPCError && issue.error.code === "NOT_FOUND";
-  const data = gone ? undefined : issue.data;
+  const data = gone ? undefined : (synced ?? issue.data);
   // Lets S / A / P change this issue from anywhere on the page.
   useCurrentIssue(data);
 
@@ -486,7 +553,7 @@ export default function IssuePage() {
         <div className="min-w-0">
           <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
             <div className="grid gap-2">
-              <ParentLink issue={data} />
+              <Parent issue={data} />
               {/* key: start fresh when another tab changes the title. */}
               <EditableTitle issue={data} key={data.title} />
               <Description issue={data} key={data.description ?? ""} />
@@ -497,8 +564,38 @@ export default function IssuePage() {
             <IssueActivityFeed issue={data} />
           </div>
         </div>
-        <Properties issue={data} />
+        <Properties fieldValues={issue.data?.fieldValues} issue={data} />
       </div>
     </div>
   );
+}
+
+function SyncedIssueContent({
+  identifier,
+  team,
+  number,
+}: {
+  identifier: string;
+  team: Team;
+  number: number;
+}) {
+  const { workspace } = useWorkspace();
+  const synced = useSyncedIssue(workspace.id, team.id, number);
+  return <IssueContent identifier={identifier} synced={synced} />;
+}
+
+export default function IssuePage() {
+  const { identifier } = useParams<{ identifier: string }>();
+  const { teams } = useWorkspace();
+  const syncEnabled = useSyncEnabled();
+  // "ENG-142" is number 142 in team ENG.
+  const [key = "", digits = ""] = identifier.split("-");
+  const number = Number(digits);
+  const team = teams.find((entry) => entry.key === key.toUpperCase());
+  if (syncEnabled && team && Number.isInteger(number) && number > 0) {
+    return (
+      <SyncedIssueContent identifier={identifier} number={number} team={team} />
+    );
+  }
+  return <IssueContent identifier={identifier} />;
 }
