@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import {
@@ -451,10 +452,14 @@ export default function IssuePage() {
       input: { workspaceId: workspace.id, identifier },
     })
   );
+  // A refetch that says "not found" (deleted, or no longer yours to see)
+  // beats the copy loaded earlier. Other failures keep showing that copy.
+  const gone =
+    issue.error instanceof ORPCError && issue.error.code === "NOT_FOUND";
+  const data = gone ? undefined : issue.data;
   // Lets S / A / P change this issue from anywhere on the page.
-  useCurrentIssue(issue.data);
+  useCurrentIssue(data);
 
-  const { data } = issue;
   if (!data) {
     return issue.isError ? (
       <p className="p-8 text-sm">Issue {identifier} wasn't found.</p>
