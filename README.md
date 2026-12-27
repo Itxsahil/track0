@@ -89,7 +89,7 @@ In production, people sign up and sign in with **Google, GitHub or SSO**. Email 
 
 The server won't start if a method is on without its keys, or in production with neither Google nor GitHub on: SSO is set up inside a workspace, so it can't sign up the first person on a new server. Invitations work through Google, GitHub or SSO: an invited person signs in under the invited email, then accepts.
 
-**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. That happens only when the email is verified on both sides: by Google or GitHub (an address GitHub hasn't verified doesn't count), and on the existing user, by an earlier Google, GitHub or SSO sign-in. SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. In development, a password account's email isn't verified, so Google or GitHub won't join it.
+**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. A password account never proved its email, so the first Google or GitHub sign-in under that email takes it over: the workspaces and issues stay, but the password stops working and its other sessions end.
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 

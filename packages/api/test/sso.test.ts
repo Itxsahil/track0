@@ -1011,19 +1011,40 @@ describe("one person is one user, whichever way they sign in", () => {
     expect(await providersOf(first.userId ?? "")).toEqual(["github"]);
   });
 
-  test("a password sign-up can't be claimed by signing in with Google", async () => {
-    // The password account's email isn't verified, so whoever made it may
-    // not own the address: Google signs in nobody rather than joining it.
+  test("signing in with Google takes over a password sign-up", async () => {
+    // Whoever made the password account may not own the address. Google says
+    // who does, so they get the account and the password's access ends.
     const someone = await signUp("Someone");
     const google = await signInWith("google", {
       id: socialId(),
       email: someone.email,
       verified: true,
     });
-    expect(google.userId).toBeNull();
-    expect(google.location).toContain("error=account_not_linked");
+    expect(google.userId).toBe(someone.id);
+    expect(google.location).toBe(`${WEB}/done`);
     expect(await usersWithEmail(someone.email)).toHaveLength(1);
+    expect(await providersOf(someone.id)).toEqual(["google"]);
+    expect(await auth.api.getSession({ headers: someone.headers })).toBeNull();
+    const password = await auth.api.signInEmail({
+      body: { email: someone.email, password: "password1234" },
+      asResponse: true,
+    });
+    expect(password.status).toBe(401);
+  });
+
+  test("an email GitHub hasn't verified can't take over a password sign-up", async () => {
+    const someone = await signUp("Someone");
+    const github = await signInWith("github", {
+      id: socialId(),
+      email: someone.email,
+      verified: false,
+    });
+    expect(github.userId).toBeNull();
+    expect(github.location).toContain("error=account_not_linked");
     expect(await providersOf(someone.id)).toEqual(["credential"]);
+    expect(
+      await auth.api.getSession({ headers: someone.headers })
+    ).not.toBeNull();
   });
 
   test("an email GitHub hasn't verified doesn't join an existing user", async () => {
