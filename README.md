@@ -75,21 +75,23 @@ How it fits together:
 
 ### Sign-in
 
-In production, people sign up and sign in with **Google, GitHub or SSO**. Email and password works only in development (`NODE_ENV` other than `production`, which is what `bun run dev` and `bun run start` use), for test accounts. So nobody can make an account on a real instance with an address they only typed in, such as a throwaway one. A method that's off is refused by the server, not only hidden.
+There's one screen for signing in and signing up: **a code sent by email, Google, GitHub or SSO**. The first sign-in makes the account. There are no passwords, and every way in proves who owns the email. A method that's off is refused by the server, not only hidden.
 
 | Setting       | Default | What it turns on                                                            |
 | ------------- | ------- | --------------------------------------------------------------------------- |
+| `AUTH_EMAIL` | `true` | "Continue with email", which sends a 6-digit code; needs [email](#email) set up in production |
 | `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
 | `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
 | `AUTH_SSO`    | `true`  | Workspace SSO, set up in Settings → SSO (below)                             |
 
+- **Email in development:** `bun run dev` and `bun run start` also print each code in the server's log, so test accounts work without real addresses. The API still takes a password there (`NODE_ENV` other than `production`), for tests.
 - **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
 - **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.
-- **Docker Compose runs in production,** so turn on Google or GitHub, with its keys, before `docker compose up`.
+- **Docker Compose runs in production,** so set up email, Google or GitHub before `docker compose up`.
 
-The server won't start if a method is on without its keys, or in production with neither Google nor GitHub on: SSO is set up inside a workspace, so it can't sign up the first person on a new server. Invitations work through Google, GitHub or SSO: an invited person signs in under the invited email, then accepts.
+The server won't start if a method is on without its keys, or in production with none of email, Google and GitHub on: SSO is set up inside a workspace, so it can't sign up the first person on a new server. Invitations work through all of them: an invited person signs in under the invited email, then accepts.
 
-**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. A password account never proved its email, so the first Google or GitHub sign-in under that email takes it over: the workspaces and issues stay, but the password stops working and its other sessions end.
+**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. A password account never proved its email, so the first email code, Google or GitHub sign-in under that email takes it over: the workspaces and issues stay, but the password stops working and its other sessions end.
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
@@ -101,7 +103,7 @@ SSO is free for every workspace. An owner or admin sets it up in Settings → SS
 2. **Set up track0 in your identity provider** with the values the page shows: for SAML the ACS URL (`<BETTER_AUTH_URL>/api/auth/sso/saml2/sp/acs/<id>`) and the entity ID / metadata URL; for OpenID Connect the redirect URI (`<BETTER_AUTH_URL>/api/auth/sso/callback/<id>`). SAML must send the email as the NameID or an `email` attribute, sign the assertions, and include validity times (Okta, Entra ID and Google Workspace do all three by default).
 3. **Verify the domain** by adding the TXT record the page shows (`_track0-sso-<id>.acme.com`) and pressing Verify. Until then the connection can't be used.
 
-After that, "Sign in with SSO" on the login page takes anyone with an `@acme.com` email to your identity provider. People signing in for the first time get an account and join the workspace as members (if an invitation is waiting for them, they accept it instead); people who already have a password account keep it and can use either. A few rules keep this safe:
+After that, "Use single sign-on (SSO)" on the login page takes anyone with an `@acme.com` email to your identity provider. People signing in for the first time get an account and join the workspace as members (if an invitation is waiting for them, they accept it instead); people who already have a password account keep it and can use either. A few rules keep this safe:
 
 - A domain verified by one workspace can't be added or verified by another.
 - Only emails inside the connection's verified domains are accepted, so an identity provider can't sign in or create accounts for other companies' addresses.

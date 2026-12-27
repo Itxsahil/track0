@@ -1,21 +1,105 @@
 "use client";
 
+import { Button } from "@track0/ui/components/button";
+import { Input } from "@track0/ui/components/input";
+import { Label } from "@track0/ui/components/label";
 import { useSearchParams } from "next/navigation";
+import type { FormEvent } from "react";
 import { Suspense, useState } from "react";
 
+import EmailCodeForm, { sendCode } from "@/components/email-code-form";
 import Loader from "@/components/loader";
-import SignInForm from "@/components/sign-in-form";
-import SignUpForm from "@/components/sign-up-form";
-import { socialErrorMessage } from "@/components/social-sign-in";
+import SocialSignIn, { socialErrorMessage } from "@/components/social-sign-in";
 import SsoSignInForm, { ssoErrorMessage } from "@/components/sso-sign-in-form";
 import { safeNextPath } from "@/lib/redirect";
+import type { SignInMethods } from "@/lib/sign-in-methods";
 import { useSignInMethods } from "@/lib/sign-in-methods";
 
 function ErrorNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mx-auto mt-6 max-w-md px-6 text-center text-xs text-red-500">
+    <p className="text-destructive mb-5 text-center text-sm" role="alert">
       {children}
     </p>
+  );
+}
+
+/**
+ * Every way in, on one screen. There's no separate sign-up: the first
+ * sign-in with an email makes the account, whichever way it's done.
+ */
+function SignInOptions({
+  methods,
+  next,
+  email,
+  onEmailChange,
+  onCodeSent,
+  onSso,
+}: {
+  methods: SignInMethods;
+  next: string;
+  email: string;
+  onEmailChange: (email: string) => void;
+  onCodeSent: () => void;
+  onSso: () => void;
+}) {
+  const [sending, setSending] = useState(false);
+  const hasSocial = methods.google || methods.github;
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSending(true);
+    const sent = await sendCode(email.trim());
+    setSending(false);
+    if (sent) {
+      onCodeSent();
+    }
+  };
+
+  return (
+    <>
+      <h1 className="mb-6 text-center text-xl font-semibold">
+        Continue to track0
+      </h1>
+      <SocialSignIn methods={methods} next={next} />
+      {hasSocial && methods.emailCode ? (
+        <div className="text-muted-foreground my-4 flex items-center gap-3 text-xs">
+          <span className="bg-border h-px flex-1" />
+          or
+          <span className="bg-border h-px flex-1" />
+        </div>
+      ) : null}
+      {methods.emailCode ? (
+        <form className="grid gap-2" method="post" onSubmit={onSubmit}>
+          <Label className="sr-only" htmlFor="email">
+            Email
+          </Label>
+          <Input
+            autoComplete="email"
+            className="h-10"
+            id="email"
+            onChange={(event) => onEmailChange(event.target.value)}
+            placeholder="Your email address"
+            required
+            type="email"
+            value={email}
+          />
+          <Button className="h-10 w-full" disabled={sending} type="submit">
+            {sending ? "Sending a code..." : "Continue with email"}
+          </Button>
+        </form>
+      ) : null}
+      {methods.sso ? (
+        <div className="mt-4 text-center">
+          <Button
+            className="text-muted-foreground"
+            onClick={onSso}
+            variant="link"
+          >
+            Use single sign-on (SSO)
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -25,14 +109,10 @@ function LoginForms() {
   // A sign-in that failed comes back here with ?error=. Google and GitHub
   // add ?method=social; anything else came back from SSO.
   const error = params.get("error");
-  const socialError = params.get("method") === "social" ? error : null;
-  const ssoError = socialError ? null : error;
-  const [mode, setMode] = useState<"password" | "signup" | "sso">(
-    ssoError ? "sso" : "password"
-  );
+  const isSocial = params.get("method") === "social";
+  const [step, setStep] = useState<"options" | "code" | "sso">("options");
+  const [email, setEmail] = useState("");
   const next = safeNextPath(params.get("next"));
-  // A full page load, so every cached query starts from the new session.
-  const onSignedIn = () => window.location.assign(next);
 
   if (methods.isPending) {
     return <Loader />;
@@ -44,37 +124,36 @@ function LoginForms() {
       </ErrorNote>
     );
   }
-  const on = methods.data;
+  const goBack = () => setStep("options");
 
-  if (mode === "sso" && on.sso) {
-    return (
-      <>
-        {ssoError ? <ErrorNote>{ssoErrorMessage(ssoError)}</ErrorNote> : null}
-        <SsoSignInForm next={next} onBack={() => setMode("password")} />
-      </>
-    );
+  if (step === "sso") {
+    return <SsoSignInForm next={next} onBack={goBack} />;
   }
-  if (mode === "signup" && on.emailPassword) {
+  if (step === "code") {
     return (
-      <SignUpForm
-        methods={on}
-        next={next}
-        onSignedIn={onSignedIn}
-        onSwitchToSignIn={() => setMode("password")}
+      <EmailCodeForm
+        codeInLog={methods.data.emailPassword}
+        email={email.trim()}
+        onBack={goBack}
+        // A full page load, so every cached query starts from the new session.
+        onSignedIn={() => window.location.assign(next)}
       />
     );
   }
   return (
     <>
-      {socialError ? (
-        <ErrorNote>{socialErrorMessage(socialError)}</ErrorNote>
+      {error ? (
+        <ErrorNote>
+          {isSocial ? socialErrorMessage(error) : ssoErrorMessage(error)}
+        </ErrorNote>
       ) : null}
-      <SignInForm
-        methods={on}
+      <SignInOptions
+        email={email}
+        methods={methods.data}
         next={next}
-        onSignedIn={onSignedIn}
-        onSwitchToSignUp={() => setMode("signup")}
-        onSwitchToSso={() => setMode("sso")}
+        onCodeSent={() => setStep("code")}
+        onEmailChange={setEmail}
+        onSso={() => setStep("sso")}
       />
     </>
   );
@@ -83,10 +162,12 @@ function LoginForms() {
 export default function LoginPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center p-4">
-      <p className="mb-2 font-mono text-sm font-semibold">track0</p>
-      <Suspense>
-        <LoginForms />
-      </Suspense>
+      <p className="mb-8 font-mono text-sm font-semibold">track0</p>
+      <div className="w-full max-w-xs">
+        <Suspense>
+          <LoginForms />
+        </Suspense>
+      </div>
     </main>
   );
 }

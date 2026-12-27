@@ -226,7 +226,7 @@ app.get("/", (c) => c.text("OK"));
 
 // The sign-in methods this server offers, for the login page's buttons.
 // Public, like the login page itself.
-const methods = signInMethods(ENV);
+const methods = signInMethods(ENV, mailer.enabled);
 app.get("/api/sign-in-methods", (c) => c.json(methods));
 
 // Notifications, cycle rollover and email digests run on timers inside the
