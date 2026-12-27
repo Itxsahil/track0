@@ -172,7 +172,7 @@ function CycleDetail() {
           </Button>
         )}
       </PageHeader>
-      <div className="grid grid-cols-[1fr_17rem] items-center gap-6 border-b px-4 py-3 text-xs">
+      <div className="grid grid-cols-1 items-center gap-3 border-b px-4 py-3 text-xs sm:grid-cols-[1fr_17rem] sm:gap-6">
         <div className="grid gap-0.5">
           <span>{cycleDates(cycle)}</span>
           <span className="text-muted-foreground">{statusText(cycle)}</span>

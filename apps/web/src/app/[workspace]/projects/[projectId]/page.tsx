@@ -24,6 +24,7 @@ import { AssigneePicker } from "@/components/issue-pickers";
 import Loader from "@/components/loader";
 import { Markdown } from "@/components/markdown";
 import { ModeToggle } from "@/components/mode-toggle";
+import { NavTrigger } from "@/components/nav-trigger";
 import { ProgressBar } from "@/components/progress-bar";
 import { ProjectStatusPicker, TeamsPicker } from "@/components/project-pickers";
 import { formatDay } from "@/lib/projects";
@@ -173,7 +174,7 @@ function MilestoneRow({ milestone }: { milestone: Milestone }) {
     onError: (error) => toast.error(error.message),
   });
   return (
-    <div className="grid grid-cols-[1fr_9rem_10rem_auto] items-center gap-3 border-b px-4 py-2 text-sm">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b px-4 py-2 text-sm md:grid-cols-[1fr_9rem_10rem_auto]">
       <span className="flex min-w-0 items-center gap-2">
         <DiamondIcon className="text-muted-foreground size-3.5 shrink-0" />
         <input
@@ -361,7 +362,7 @@ function Property({
 function Properties({ project }: { project: ProjectDetail }) {
   const update = useUpdateProject(project.id);
   return (
-    <aside className="bg-muted/30 grid content-start gap-2 border-l p-4 md:p-5">
+    <aside className="bg-muted/30 grid content-start gap-2 border-t p-4 md:p-5 lg:border-t-0 lg:border-l">
       <Property label="Status">
         <ProjectStatusPicker
           onChange={(status) => update.mutate({ status })}
@@ -428,6 +429,7 @@ export default function ProjectPage() {
   return (
     <div className="flex min-h-full flex-col">
       <header className="bg-background sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1.5 border-b px-4 text-sm md:px-6">
+        <NavTrigger />
         <Link
           className="text-muted-foreground hover:text-foreground"
           href={{ pathname: `/${workspace.slug}/projects` }}
@@ -446,7 +448,8 @@ export default function ProjectPage() {
           <AccountMenu />
         </div>
       </header>
-      <div className="grid flex-1 grid-cols-[1fr_18rem]">
+      {/* The properties sit beside the content, or under it on narrow screens. */}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
           <div className="mx-auto grid max-w-3xl gap-8 px-4 py-6 md:px-6 md:py-8">
             <div className="grid gap-2">

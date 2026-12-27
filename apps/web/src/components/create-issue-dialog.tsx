@@ -291,7 +291,7 @@ function CreateIssueForm({
       </div>
 
       <DialogFooter className="bg-muted/50 -mx-6 -mb-6 rounded-b-xl border-t px-6 py-3">
-        <span className="text-muted-foreground mr-auto text-xs">
+        <span className="text-muted-foreground mr-auto hidden text-xs sm:inline">
           ⌘/Ctrl + Enter to create
         </span>
         <Button disabled={!canSubmit} type="submit">

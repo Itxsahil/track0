@@ -70,8 +70,9 @@ export default function WorkspaceLayout({
             {/* Sidebar on the window frame, the page in an inset panel (as in c0). */}
             <div className="bg-frame flex h-svh overflow-clip">
               <AppSidebar />
-              <div className="flex min-w-0 flex-1 flex-col py-2 pr-2">
-                <main className="bg-background border-border min-h-0 flex-1 overflow-auto rounded-xl border shadow-xs">
+              {/* On a phone the page fills the screen, without the frame. */}
+              <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+                <main className="bg-background border-border min-h-0 flex-1 overflow-auto md:rounded-xl md:border md:shadow-xs">
                   {children}
                 </main>
               </div>
