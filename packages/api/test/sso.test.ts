@@ -1065,6 +1065,92 @@ describe("one person is one user, whichever way they sign in", () => {
   });
 });
 
+describe("email codes", () => {
+  const inbox = createMemoryMailer();
+  const production = createAuth(
+    { ...BASE_CONFIG, NODE_ENV: "production" },
+    db,
+    inbox
+  );
+
+  const post = (path: string, body: Record<string, string>) =>
+    production.handler(
+      new Request(`${SERVER}/api/auth${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: WEB },
+        body: JSON.stringify(body),
+      })
+    );
+
+  /** Asks for a code and reads it from the email. */
+  async function codeFor(email: string) {
+    const sent = await production.api.sendVerificationOTP({
+      body: { email, type: "sign-in" },
+    });
+    expect(sent.success).toBe(true);
+    const message = inbox.sent.at(-1);
+    expect(message?.to).toBe(email);
+    return message?.subject.split(" ")[0] ?? "";
+  }
+
+  test("a new email makes an account, and the next code signs in to it", async () => {
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    const first = await production.api.signInEmailOTP({
+      body: { email, otp: await codeFor(email) },
+    });
+    expect(first.user.emailVerified).toBe(true);
+    expect(first.user.name).toBe(email.split("@")[0] ?? "");
+    const again = await production.api.signInEmailOTP({
+      body: { email, otp: await codeFor(email) },
+    });
+    expect(again.user.id).toBe(first.user.id);
+    expect(await usersWithEmail(email)).toHaveLength(1);
+  });
+
+  test("a code signs in to a password account and ends its old access", async () => {
+    const someone = await signUp("Someone");
+    const signedIn = await production.api.signInEmailOTP({
+      body: { email: someone.email, otp: await codeFor(someone.email) },
+    });
+    expect(signedIn.user.id).toBe(someone.id);
+    expect(await providersOf(someone.id)).toEqual([]);
+    expect(await auth.api.getSession({ headers: someone.headers })).toBeNull();
+  });
+
+  test("a wrong or used code is refused", async () => {
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    const otp = await codeFor(email);
+    const wrong = otp === "000000" ? "111111" : "000000";
+    const signIn = (code: string) =>
+      statusOf(production.api.signInEmailOTP({ body: { email, otp: code } }));
+    expect(await signIn(wrong)).toBe("BAD_REQUEST");
+    expect(await usersWithEmail(email)).toHaveLength(0);
+    await production.api.signInEmailOTP({ body: { email, otp } });
+    expect(await signIn(otp)).toBe("BAD_REQUEST");
+  });
+
+  test("codes only sign in, and not at all when they're off", async () => {
+    const email = "ada@example.com";
+    const count = inbox.sent.length;
+    const reset = await post("/email-otp/request-password-reset", { email });
+    expect(reset.status).toBe(404);
+    const verify = await post("/email-otp/send-verification-otp", {
+      email,
+      type: "forget-password",
+    });
+    expect(verify.status).toBe(400);
+    expect(inbox.sent).toHaveLength(count);
+
+    const off = createAuth({ ...BASE_CONFIG, AUTH_EMAIL: false }, db, inbox);
+    expect(
+      await statusOf(
+        off.api.sendVerificationOTP({ body: { email, type: "sign-in" } })
+      )
+    ).toBe("NOT_FOUND");
+    expect(inbox.sent).toHaveLength(count);
+  });
+});
+
 describe("sign-in methods", () => {
   const PRODUCTION_WITH_GOOGLE = {
     ...BASE_CONFIG,
@@ -1076,6 +1162,7 @@ describe("sign-in methods", () => {
 
   test("email and password works in development only", () => {
     expect(signInMethods({})).toEqual({
+      emailCode: true,
       emailPassword: true,
       github: false,
       google: false,
@@ -1083,11 +1170,25 @@ describe("sign-in methods", () => {
     });
     expect(signInMethods({ NODE_ENV: "development" }).emailPassword).toBe(true);
     expect(signInMethods(PRODUCTION_WITH_GOOGLE)).toEqual({
+      emailCode: false,
       emailPassword: false,
       github: false,
       google: true,
       sso: true,
     });
+  });
+
+  test("email codes need a way to send them in production", () => {
+    const production = { NODE_ENV: "production" };
+    expect(signInMethods(production, true).emailCode).toBe(true);
+    expect(signInMethods(PRODUCTION_WITH_GOOGLE, true).emailCode).toBe(true);
+    expect(
+      signInMethods({ ...PRODUCTION_WITH_GOOGLE, AUTH_EMAIL: false }, true)
+        .emailCode
+    ).toBe(false);
+    expect(() =>
+      signInMethods({ ...production, AUTH_EMAIL: false }, true)
+    ).toThrow("AUTH_GOOGLE or AUTH_GITHUB");
   });
 
   test("a method that's on without its keys, or no way in, stops the server", () => {

@@ -9,6 +9,7 @@ import { organization } from "better-auth/plugins/organization";
 
 import type { OnMembersChange } from "./audit";
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
+import { emailCode, emailCodeGuard, nameFromEmail } from "./email-code";
 import { dropUnprovenAccess } from "./linking";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
@@ -39,11 +40,21 @@ export function createAuth(
   desktopOrigins: readonly string[] = [],
   onMembersChange?: OnMembersChange
 ) {
-  const methods = signInMethods(env);
+  const methods = signInMethods(env, mailer.enabled);
   return betterAuth({
     // Member, invitation and workspace changes go to the audit log.
     hooks: auditHooks(database, onMembersChange),
     databaseHooks: {
+      // An email code says nothing about who someone is, so they have a name
+      // to show even if they leave before telling us theirs.
+      user: {
+        create: {
+          before: (created) =>
+            Promise.resolve({
+              data: { name: created.name || nameFromEmail(created.email) },
+            }),
+        },
+      },
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
       // Google and GitHub vouch for theirs, which ends any access from
@@ -117,6 +128,9 @@ export function createAuth(
       // Refuses SSO's routes when this server has switched SSO off. First,
       // so it runs before the SSO plugins' own checks.
       methodGuard(methods),
+      // Signing in with a code sent by email, and only that.
+      emailCodeGuard(methods),
+      emailCode(mailer, env.NODE_ENV !== "production"),
       // Single sign-on (SAML and OIDC), free for every workspace. Owners
       // and admins connect their identity provider in Settings → SSO and
       // prove they own the email domain with a DNS record.

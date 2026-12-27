@@ -102,7 +102,7 @@ export default function SocialSignIn({
     <div className="grid gap-2">
       {providers.map((provider) => (
         <Button
-          className="w-full gap-2"
+          className="h-10 w-full gap-2"
           disabled={pending !== null}
           key={provider}
           onClick={() => start(provider)}

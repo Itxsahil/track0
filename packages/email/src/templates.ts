@@ -42,6 +42,21 @@ export function invitationEmail(input: {
   return { to: input.to, subject: title, text, html, category: "invitation" };
 }
 
+/** The code that signs someone in, first in the subject for notifications. */
+export function signInCodeEmail(input: { code: string; to: string }) {
+  const subject = `${input.code} is your track0 sign-in code`;
+  const note =
+    "The code works for 10 minutes. If you didn't try to sign in, you can ignore this email.";
+  const text = [`Your track0 sign-in code: ${input.code}`, "", note].join("\n");
+  const html = layout(
+    "Sign in to track0",
+    `<p style="margin:0;font-size:14px;line-height:1.5">Enter this code on the sign-in page:</p>
+      <p style="margin:24px 0;font-family:ui-monospace,monospace;font-size:28px;font-weight:600;letter-spacing:6px">${escapeHtml(input.code)}</p>
+      <p style="margin:0;font-size:12px;color:#71717a">${escapeHtml(note)}</p>`
+  );
+  return { to: input.to, subject, text, html, category: "sign-in" };
+}
+
 export interface DigestItem {
   /** ENG-142 */
   identifier: string;
