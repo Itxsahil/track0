@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
+import { Sheet, SheetContent, SheetTitle } from "@track0/ui/components/sheet";
 import { cn } from "@track0/ui/lib/utils";
 import {
   BotIcon,
@@ -42,11 +43,12 @@ import {
   TagIcon,
   UsersIcon,
   WebhookIcon,
+  XIcon,
   ZapIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
@@ -55,6 +57,7 @@ import { useSidebarLayout } from "@/lib/sidebar-layout";
 import { SIDEBAR_KEY_STEP, SIDEBAR_WIDTH } from "@/lib/sidebar-width";
 import { useSignInMethods } from "@/lib/sign-in-methods";
 import type { Team } from "@/lib/types";
+import { OPEN_NAV_EVENT, useMediaQuery, VIEWPORT } from "@/lib/viewport";
 import { useViews } from "@/lib/views";
 import { useMyWorkspaces, useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
@@ -472,8 +475,23 @@ export function AppSidebar() {
   // pages, and shut otherwise.
   const teamExpanded = (team: Team) =>
     expandedTeams[team.id] ?? activeTeam?.id === team.id;
-  const { layout, toggle, setWidth } = useSidebarLayout();
+  const desktop = useMediaQuery(VIEWPORT.desktop);
+  const tablet = useMediaQuery(VIEWPORT.tablet);
+  // Below desktop width the full sidebar is a drawer over the page. It's
+  // open for the page it was opened on, so going to another page shuts it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = !desktop && drawerPath === pathname;
+  const openDrawer = useCallback(() => setDrawerPath(pathname), [pathname]);
+  const closeDrawer = useCallback(() => setDrawerPath(null), []);
+  const { layout, toggle, setWidth } = useSidebarLayout(
+    desktop ? undefined : openDrawer
+  );
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    document.addEventListener(OPEN_NAV_EVENT, openDrawer);
+    return () => document.removeEventListener(OPEN_NAV_EVENT, openDrawer);
+  }, [openDrawer]);
 
   // While dragging, the whole page shows the resize cursor and text isn't
   // selected as the pointer passes over it.
@@ -514,98 +532,68 @@ export function AppSidebar() {
           },
         ]),
   ];
-  const openSearch = () =>
+  const openSearch = () => {
+    closeDrawer();
     document.dispatchEvent(new CustomEvent("track0:command-menu"));
+  };
 
-  if (layout.collapsed) {
-    // A strip of icons: the main pages stay one click away, and teams,
-    // views and settings are in the full sidebar or Ctrl K.
-    return (
-      <aside
-        className="text-foreground flex shrink-0 flex-col items-center gap-1 px-2 pt-2.5 pb-3"
-        style={{ width: SIDEBAR_WIDTH.collapsed }}
-      >
-        <Button
-          aria-label="Expand sidebar ([)"
-          onClick={toggle}
-          size="icon-sm"
-          title="Expand sidebar ([)"
-          variant="ghost"
-        >
-          <PanelLeftOpenIcon />
-        </Button>
-        <Button
-          aria-label="New issue (C)"
-          onClick={() => openCreateIssue()}
-          size="icon-sm"
-          title="New issue (C)"
-          variant="ghost"
-        >
-          <PenSquareIcon />
-        </Button>
-        <Button
-          aria-label="Search (⌘K)"
-          onClick={openSearch}
-          size="icon-sm"
-          title="Search (⌘K)"
-          variant="ghost"
-        >
-          <SearchIcon />
-        </Button>
-        <nav aria-label="You" className="mt-3 grid gap-0.5">
-          {youLinks.map((link) => (
-            <NavLink
-              badge={link.badge}
-              compact
-              href={link.href}
-              icon={link.icon}
-              key={link.href}
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-    );
-  }
+  const openCreate = () => {
+    closeDrawer();
+    openCreateIssue();
+  };
 
-  return (
+  // A strip of icons: the main pages stay one click away, and teams,
+  // views and settings are in the full sidebar or Ctrl K.
+  const strip = (onExpand: () => void) => (
     <aside
-      className={cn(
-        "text-foreground relative flex shrink-0 flex-col",
-        dragging ? "" : "transition-[width] duration-150"
-      )}
-      style={{ width: layout.width }}
+      className="text-foreground flex shrink-0 flex-col items-center gap-1 px-2 pt-2.5 pb-3"
+      style={{ width: SIDEBAR_WIDTH.collapsed }}
     >
-      <ResizeHandle
-        onDragging={setDragging}
-        onResize={setWidth}
-        width={layout.width}
-      />
-      <div className="flex items-center gap-1 px-2 pt-2.5 pb-1">
-        <div className="min-w-0 flex-1">
-          <WorkspaceMenu />
-        </div>
-        <Button
-          aria-label="New issue (C)"
-          onClick={() => openCreateIssue()}
-          size="icon-sm"
-          title="New issue (C)"
-          variant="ghost"
-        >
-          <PenSquareIcon />
-        </Button>
-        <Button
-          aria-label="Collapse sidebar ([)"
-          onClick={toggle}
-          size="icon-sm"
-          title="Collapse sidebar ([)"
-          variant="ghost"
-        >
-          <PanelLeftCloseIcon />
-        </Button>
-      </div>
+      <Button
+        aria-label="Expand sidebar ([)"
+        onClick={onExpand}
+        size="icon-sm"
+        title="Expand sidebar ([)"
+        variant="ghost"
+      >
+        <PanelLeftOpenIcon />
+      </Button>
+      <Button
+        aria-label="New issue (C)"
+        onClick={openCreate}
+        size="icon-sm"
+        title="New issue (C)"
+        variant="ghost"
+      >
+        <PenSquareIcon />
+      </Button>
+      <Button
+        aria-label="Search (⌘K)"
+        onClick={openSearch}
+        size="icon-sm"
+        title="Search (⌘K)"
+        variant="ghost"
+      >
+        <SearchIcon />
+      </Button>
+      <nav aria-label="You" className="mt-3 grid gap-0.5">
+        {youLinks.map((link) => (
+          <NavLink
+            badge={link.badge}
+            compact
+            href={link.href}
+            icon={link.icon}
+            key={link.href}
+          >
+            {link.label}
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
+  );
 
+  const body = (
+    <>
       <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-3 [&::-webkit-scrollbar]:hidden">
         <button
           className="border-border/70 bg-background/60 text-muted-foreground hover:bg-background hover:text-foreground flex h-8 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors"
@@ -706,6 +694,101 @@ export function AppSidebar() {
       <div className="flex flex-col gap-1 px-2 pt-2 pb-3">
         <CycleCard team={activeTeam ?? teams[0]} />
       </div>
+    </>
+  );
+
+  if (!desktop) {
+    return (
+      <>
+        {tablet ? strip(openDrawer) : null}
+        <Sheet
+          onOpenChange={(open) => (open ? openDrawer() : closeDrawer())}
+          open={drawerOpen}
+        >
+          <SheetContent
+            // A link to the page you're already on doesn't change the
+            // path, so any link shuts the drawer itself.
+            onClick={(event) => {
+              if (
+                event.target instanceof Element &&
+                event.target.closest("a[href]")
+              ) {
+                closeDrawer();
+              }
+            }}
+          >
+            <SheetTitle>Navigation</SheetTitle>
+            <div className="flex items-center gap-1 px-2 pt-2.5 pb-1">
+              <div className="min-w-0 flex-1">
+                <WorkspaceMenu />
+              </div>
+              <Button
+                aria-label="New issue (C)"
+                onClick={openCreate}
+                size="icon-sm"
+                title="New issue (C)"
+                variant="ghost"
+              >
+                <PenSquareIcon />
+              </Button>
+              <Button
+                aria-label="Close navigation"
+                onClick={closeDrawer}
+                size="icon-sm"
+                title="Close navigation"
+                variant="ghost"
+              >
+                <XIcon />
+              </Button>
+            </div>
+            {body}
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  }
+
+  if (layout.collapsed) {
+    return strip(toggle);
+  }
+
+  return (
+    <aside
+      className={cn(
+        "text-foreground relative flex shrink-0 flex-col",
+        dragging ? "" : "transition-[width] duration-150"
+      )}
+      style={{ width: layout.width }}
+    >
+      <ResizeHandle
+        onDragging={setDragging}
+        onResize={setWidth}
+        width={layout.width}
+      />
+      <div className="flex items-center gap-1 px-2 pt-2.5 pb-1">
+        <div className="min-w-0 flex-1">
+          <WorkspaceMenu />
+        </div>
+        <Button
+          aria-label="New issue (C)"
+          onClick={openCreate}
+          size="icon-sm"
+          title="New issue (C)"
+          variant="ghost"
+        >
+          <PenSquareIcon />
+        </Button>
+        <Button
+          aria-label="Collapse sidebar ([)"
+          onClick={toggle}
+          size="icon-sm"
+          title="Collapse sidebar ([)"
+          variant="ghost"
+        >
+          <PanelLeftCloseIcon />
+        </Button>
+      </div>
+      {body}
     </aside>
   );
 }

@@ -27,23 +27,23 @@ function ProjectRow({ project }: { project: Project }) {
     .map((team) => team.key);
   return (
     <Link
-      className="hover:bg-muted/50 grid grid-cols-[1fr_7rem_6rem_7rem_11rem] items-center gap-4 border-b px-4 py-3 text-sm"
+      className="hover:bg-muted/50 grid grid-cols-[1fr_6rem] items-center gap-4 border-b px-4 py-3 text-sm md:grid-cols-[1fr_7rem_6rem_7rem_11rem]"
       href={{ pathname: `/${workspace.slug}/projects/${project.id}` }}
     >
       <span className="flex min-w-0 items-center gap-2">
         <ProjectStatusIcon status={project.status} />
         <span className="truncate font-medium">{project.name}</span>
       </span>
-      <span className="text-muted-foreground truncate font-mono text-[11px]">
+      <span className="text-muted-foreground hidden truncate font-mono text-[11px] md:inline">
         {keys.join(" ")}
       </span>
-      <span className="flex items-center gap-1.5 text-xs">
+      <span className="hidden items-center gap-1.5 text-xs md:flex">
         {lead ? <Avatar image={lead.image} name={lead.name} /> : null}
         <span className="text-muted-foreground truncate">
           {lead ? lead.name.split(" ")[0] : "No lead"}
         </span>
       </span>
-      <span className="text-muted-foreground text-xs">
+      <span className="text-muted-foreground hidden text-xs md:inline">
         {project.targetDate
           ? formatDay(project.targetDate)
           : projectStatusLabel(project.status)}

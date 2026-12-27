@@ -34,7 +34,7 @@ function statusNote(cycle: Cycle): string {
 function CycleRow({ cycle, href }: { cycle: Cycle; href: string }) {
   return (
     <Link
-      className="hover:bg-muted/50 grid grid-cols-[1fr_9rem_12rem] items-center gap-4 border-b px-4 py-3 text-sm"
+      className="hover:bg-muted/50 grid grid-cols-[1fr_7rem] items-center gap-4 border-b px-4 py-3 text-sm sm:grid-cols-[1fr_9rem_12rem]"
       href={{ pathname: href }}
     >
       <span className="grid min-w-0 gap-0.5">
@@ -43,7 +43,9 @@ function CycleRow({ cycle, href }: { cycle: Cycle; href: string }) {
           {cycleDates(cycle)}
         </span>
       </span>
-      <span className="text-muted-foreground text-xs">{statusNote(cycle)}</span>
+      <span className="text-muted-foreground hidden text-xs sm:inline">
+        {statusNote(cycle)}
+      </span>
       <ProgressBar counts={cycle} />
     </Link>
   );

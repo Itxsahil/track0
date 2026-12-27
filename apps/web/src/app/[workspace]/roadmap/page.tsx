@@ -54,7 +54,11 @@ interface Span {
   start: number;
 }
 
-const LEFT = 300;
+/**
+ * The frozen project column's width: a CSS variable set on the timeline,
+ * narrower on a phone so the bars still have room.
+ */
+const LEFT = "var(--roadmap-left)";
 const ROW = 40;
 const BAR = 20;
 const HEADER = 48;
@@ -464,8 +468,8 @@ function useSchedule() {
 function TableView({ data }: { data: Timeline }) {
   const { workspace } = useWorkspace();
   return (
-    <div className="mx-auto max-w-5xl p-6">
-      <table className="w-full text-sm">
+    <div className="mx-auto max-w-5xl overflow-x-auto p-4 md:p-6">
+      <table className="w-full min-w-[36rem] text-sm">
         <thead className="text-muted-foreground text-xs">
           <tr className="border-b">
             <th className="py-2 text-left font-medium" scope="col">
@@ -616,7 +620,7 @@ function ProjectRow({
           >
             <span
               className="sticky inline-block px-3"
-              style={{ left: LEFT + 8 }}
+              style={{ left: `calc(${LEFT} + 8px)` }}
             >
               Not scheduled. Click a day to place it.
             </span>
@@ -729,8 +733,11 @@ export default function RoadmapPage() {
   } else {
     body = (
       <div
-        className="relative"
-        style={{ width: LEFT + range.days * ppd, minHeight: height }}
+        className="relative [--roadmap-left:10rem] md:[--roadmap-left:300px]"
+        style={{
+          width: `calc(${LEFT} + ${range.days * ppd}px)`,
+          minHeight: height,
+        }}
       >
         <div
           className="bg-background sticky top-0 z-30 flex border-b"
