@@ -9,6 +9,7 @@ import { organization } from "better-auth/plugins/organization";
 
 import type { OnMembersChange } from "./audit";
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
+import { dropUnprovenAccess } from "./linking";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
 import { ac, roles } from "./roles";
@@ -45,7 +46,11 @@ export function createAuth(
     databaseHooks: {
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
-      account: { create: { after: trustSsoEmail() } },
+      // Google and GitHub vouch for theirs, which ends any access from
+      // before the email was proven (see dropUnprovenAccess).
+      account: {
+        create: { before: dropUnprovenAccess(), after: trustSsoEmail() },
+      },
     },
     database: drizzleAdapter(database, {
       provider: "pg",
@@ -61,12 +66,11 @@ export function createAuth(
     account: {
       // One person is one user. Signing in with Google, GitHub or SSO under
       // an email that already has a user signs in to that user, adding the
-      // new way in. Better Auth only links when both sides have verified
-      // the email: the provider (Google and GitHub say so) and the user
-      // (set by an earlier Google, GitHub or SSO sign-in). An email-and-
-      // password sign-up isn't verified, so it can't be claimed by
-      // registering someone else's address first.
-      accountLinking: { enabled: true, requireLocalEmailVerified: true },
+      // new way in. The provider must have verified the email. The user
+      // needn't have: a password sign-up never proved its address, so
+      // whoever does gets the account and the password stops working (see
+      // dropUnprovenAccess). It's only safe together with that hook.
+      accountLinking: { enabled: true, requireLocalEmailVerified: false },
     },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
