@@ -103,6 +103,13 @@ describe("MCP server", () => {
     expect(response.headers.get("www-authenticate")).toContain("Bearer");
   });
 
+  test("refuses a stream it would never send anything on", async () => {
+    const response = await serve(ENDPOINT, {
+      headers: { accept: "text/event-stream" },
+    });
+    expect(response.status).toBe(405);
+  });
+
   test("lists its tools and says who the key acts as", async () => {
     const { secret } = await setup();
     const client = await connect(secret);
