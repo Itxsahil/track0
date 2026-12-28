@@ -14,7 +14,9 @@ const NAMES: Record<Provider, string> = { github: "GitHub", google: "Google" };
 /** Why a Google or GitHub sign-in came back without a session. */
 export function socialErrorMessage(code: string) {
   if (code === "account_not_linked") {
-    return "That email isn't verified with the provider you chose. Verify it there, then try again.";
+    // The provider hasn't verified the email, or the account was made
+    // before every way in proved it (an old password account).
+    return "We couldn't add that sign-in to your account yet. Continue with email once to confirm your address, then try again. (GitHub also needs the email verified on GitHub.)";
   }
   if (code === "email_not_found") {
     return "GitHub didn't share an email address. Make one public or primary in your GitHub settings, then try again.";
