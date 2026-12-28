@@ -14,7 +14,14 @@ import { call } from "@orpc/server";
 import { createAuth, signInMethods } from "@track0/auth";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import { isThrowawayEmail } from "@track0/auth/throwaway-email";
-import { account, member, ssoProvider, user } from "@track0/db/schema/auth";
+import {
+  account,
+  member,
+  session as sessionTable,
+  ssoProvider,
+  user,
+} from "@track0/db/schema/auth";
+import { workspaceSecurity } from "@track0/db/schema/tracker";
 import { createMemoryMailer } from "@track0/email";
 import { spawnSync } from "bun";
 import { and, eq } from "drizzle-orm";
@@ -1214,6 +1221,59 @@ describe("email codes", () => {
       )
     ).toBe("NOT_FOUND");
     expect(inbox.sent).toHaveLength(count);
+  });
+});
+
+describe("workspace sign-in rules", () => {
+  const methodsOf = async (userId: string) =>
+    (
+      await db
+        .select({ method: sessionTable.signInMethod })
+        .from(sessionTable)
+        .where(eq(sessionTable.userId, userId))
+    ).map((row) => row.method);
+
+  test("each session records how it signed in", async () => {
+    const someone = await signUp("Someone");
+    expect(await methodsOf(someone.id)).toEqual(["password"]);
+    const google = await signInWith("google", {
+      id: socialId(),
+      email: someone.email,
+      verified: true,
+    });
+    expect(google.userId).toBe(someone.id);
+    // Google's sign-in ended the password's session (see dropUnprovenAccess).
+    expect(await methodsOf(someone.id)).toEqual(["google"]);
+  });
+
+  test("Better Auth's workspace routes follow them too", async () => {
+    const owner = await signUp("Owner");
+    const workspace = await workspaceOf(owner);
+    const organizationId = workspace?.id ?? "";
+    const full = () =>
+      statusOf(
+        auth.api.getFullOrganization({
+          headers: owner.headers,
+          query: { organizationId },
+        })
+      );
+    expect(await full()).toBe("ok");
+    await db
+      .insert(workspaceSecurity)
+      .values({ workspaceId: organizationId, allowedMethods: ["google"] });
+    expect(await full()).toBe("FORBIDDEN");
+    expect(
+      await statusOf(
+        auth.api.createInvitation({
+          headers: owner.headers,
+          body: { email: "x@example.com", role: "member", organizationId },
+        })
+      )
+    ).toBe("FORBIDDEN");
+    // Listing workspaces and leaving still work, so they can sign in again.
+    expect(
+      await statusOf(auth.api.listOrganizations({ headers: owner.headers }))
+    ).toBe("ok");
   });
 });
 

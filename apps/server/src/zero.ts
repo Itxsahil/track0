@@ -19,8 +19,8 @@ const BEARER = /^Bearer\s+(?<token>\S+)$/iu;
 const key = zeroTokenKey(ENV.BETTER_AUTH_SECRET);
 const dbProvider = createZeroDbProvider(db);
 
-/** The user a zero-cache request is for, from the token it passes on. */
-function userFromRequest(request: Request) {
+/** Who a zero-cache request is for, from the token it passes on. */
+function holderFromRequest(request: Request) {
   const token = BEARER.exec(request.headers.get("authorization") ?? "")?.groups
     ?.token;
   return token ? verifyZeroToken(key, token) : null;
@@ -38,25 +38,30 @@ export function mountZeroRoutes(app: Hono<ServerEnv>) {
       return c.json({ code: "UNAUTHORIZED", message: "Sign in first" }, 401);
     }
     c.header("Cache-Control", "no-store");
-    return c.json(createZeroToken(key, session.user.id));
+    return c.json(
+      createZeroToken(key, {
+        userId: session.user.id,
+        signInMethod: session.session.signInMethod,
+      })
+    );
   });
 
   app.post("/zero/query", async (c) => {
-    const userId = userFromRequest(c.req.raw);
-    if (!userId) {
+    const holder = holderFromRequest(c.req.raw);
+    if (!holder) {
       // zero-cache tells the browser to fetch a fresh token and reconnect.
       return c.json({ code: "UNAUTHORIZED", message: "Invalid token" }, 401);
     }
-    return c.json(await handleZeroQuery(c.req.raw, userId));
+    return c.json(await handleZeroQuery(c.req.raw, holder, db));
   });
 
   app.post("/zero/mutate", async (c) => {
-    const userId = userFromRequest(c.req.raw);
-    if (!userId) {
+    const holder = holderFromRequest(c.req.raw);
+    if (!holder) {
       return c.json({ code: "UNAUTHORIZED", message: "Invalid token" }, 401);
     }
     return c.json(
-      await handleZeroMutate(c.req.raw, userId, dbProvider, publish)
+      await handleZeroMutate(c.req.raw, holder, dbProvider, publish)
     );
   });
 }

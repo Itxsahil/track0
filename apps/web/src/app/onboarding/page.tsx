@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
@@ -8,7 +9,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
-import { client } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 const NON_SLUG_CHARACTERS = /[^a-z0-9]+/gu;
 const EDGE_DASHES = /^-+|-+$/gu;
@@ -32,6 +33,56 @@ function toTeamKey(name: string) {
       ? words.map((word) => word[0]).join("")
       : (words[0] ?? "").slice(0, 3);
   return key.replace(NON_KEY_CHARACTERS, "").slice(0, 7);
+}
+
+/**
+ * Workspaces that approved this person's email domain (Settings →
+ * Security), which they can join without an invitation.
+ */
+function JoinableWorkspaces({ enabled }: { enabled: boolean }) {
+  const joinable = useQuery({
+    ...orpc.workspaces.joinable.queryOptions(),
+    enabled,
+  });
+  const join = useMutation({
+    mutationFn: (workspaceId: string) =>
+      client.workspaces.join({ workspaceId }),
+    // A full page load, so the new workspace's data starts fresh.
+    onSuccess: (joined) => window.location.assign(`/${joined.slug}`),
+    onError: (error) => toast.error(error.message),
+  });
+  if (!joinable.data?.length) {
+    return null;
+  }
+  return (
+    <section className="bg-card ring-foreground/10 grid w-full max-w-sm gap-3 rounded-xl p-6 ring-1">
+      <div>
+        <h2 className="text-base font-medium">Join your team</h2>
+        <p className="text-muted-foreground text-xs">
+          These workspaces let anyone with your email's domain join.
+        </p>
+      </div>
+      <ul className="grid gap-2">
+        {joinable.data.map((workspace) => (
+          <li className="flex items-center gap-3" key={workspace.id}>
+            <span className="bg-brand flex size-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-white">
+              {workspace.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">
+              {workspace.name}
+            </span>
+            <Button
+              disabled={join.isPending}
+              onClick={() => join.mutate(workspace.id)}
+              size="sm"
+            >
+              Join
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 export default function OnboardingPage() {
@@ -84,7 +135,8 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
+      <JoinableWorkspaces enabled={Boolean(session.data)} />
       <form
         className="bg-card ring-foreground/10 grid w-full max-w-sm gap-5 rounded-xl p-6 ring-1"
         onSubmit={submit}

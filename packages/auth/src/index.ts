@@ -15,6 +15,7 @@ import { dropUnprovenAccess } from "./linking";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
 import { ac, roles } from "./roles";
+import { signInMethodOf, workspaceSignInGuard } from "./sign-in-method";
 import {
   SSO_TOKEN_PREFIX,
   ssoGetRole,
@@ -63,6 +64,19 @@ export function createAuth(
           },
         },
       },
+      // Each session records how it signed in, so a workspace can allow
+      // only some ways in (Settings → Security).
+      session: {
+        create: {
+          before: (created, ctx) =>
+            Promise.resolve({
+              data: {
+                ...created,
+                signInMethod: signInMethodOf(ctx?.path, ctx?.params),
+              },
+            }),
+        },
+      },
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
       // Google and GitHub vouch for theirs, which ends any access from
@@ -90,6 +104,13 @@ export function createAuth(
       // whoever does gets the account and the password stops working (see
       // dropUnprovenAccess). It's only safe together with that hook.
       accountLinking: { enabled: true, requireLocalEmailVerified: false },
+    },
+    session: {
+      // Read by the API, sync and Better Auth's workspace routes; never
+      // set by the browser (see the session hook above).
+      additionalFields: {
+        signInMethod: { type: "string", required: false, input: false },
+      },
     },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
@@ -136,6 +157,9 @@ export function createAuth(
       // Refuses SSO's routes when this server has switched SSO off. First,
       // so it runs before the SSO plugins' own checks.
       methodGuard(methods),
+      // Members, invitations and roles follow the workspace's allowed
+      // sign-in methods, as the API does.
+      workspaceSignInGuard(database),
       // Signing in with a code sent by email, and only that.
       emailCodeGuard(methods),
       emailCode(mailer, {
