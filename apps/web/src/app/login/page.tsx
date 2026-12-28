@@ -5,9 +5,14 @@ import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
 import { useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
-import EmailCodeForm, { sendCode } from "@/components/email-code-form";
+import EmailCodeForm, {
+  EmailLinkSignIn,
+  readSignInLink,
+  sendCode,
+  takeNextAfterLink,
+} from "@/components/email-code-form";
 import Loader from "@/components/loader";
 import SocialSignIn, { socialErrorMessage } from "@/components/social-sign-in";
 import SsoSignInForm, { ssoErrorMessage } from "@/components/sso-sign-in-form";
@@ -48,7 +53,7 @@ function SignInOptions({
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    const sent = await sendCode(email.trim());
+    const sent = await sendCode(email.trim(), next);
     setSending(false);
     if (sent) {
       onCodeSent();
@@ -113,6 +118,12 @@ function LoginForms() {
   const [step, setStep] = useState<"options" | "code" | "sso">("options");
   const [email, setEmail] = useState("");
   const next = safeNextPath(params.get("next"));
+  // Opened from the link in a code email (read after the first render,
+  // since the part after "#" exists only in the browser).
+  const [link, setLink] = useState<{ code: string; email: string } | null>(
+    null
+  );
+  useEffect(() => setLink(readSignInLink()), []);
 
   if (methods.isPending) {
     return <Loader />;
@@ -126,6 +137,20 @@ function LoginForms() {
   }
   const goBack = () => setStep("options");
 
+  if (link) {
+    return (
+      <EmailLinkSignIn
+        code={link.code}
+        email={link.email}
+        onBack={() => setLink(null)}
+        // Back to the page that asked for the code, which may be another tab's.
+        onSignedIn={() =>
+          window.location.assign(safeNextPath(takeNextAfterLink() ?? next))
+        }
+      />
+    );
+  }
+
   if (step === "sso") {
     return <SsoSignInForm next={next} onBack={goBack} />;
   }
@@ -134,6 +159,7 @@ function LoginForms() {
       <EmailCodeForm
         codeInLog={methods.data.emailPassword}
         email={email.trim()}
+        next={next}
         onBack={goBack}
         // A full page load, so every cached query starts from the new session.
         onSignedIn={() => window.location.assign(next)}

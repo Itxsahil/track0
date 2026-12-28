@@ -5,6 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 
 import type { SignInMethods } from "./methods";
+import { refuseThrowawaySignUp } from "./throwaway-email";
 
 const CODE_TTL_SECONDS = 60 * 10;
 const SEND_PATH = "/email-otp/send-verification-otp";
@@ -15,23 +16,45 @@ export function nameFromEmail(email: string) {
 }
 
 /**
- * Signing in with a code sent by email. A new email gets an account, and
- * one that already has an account signs in to it, so there's no separate
- * sign-up and no password. Typing the code proves the person owns the
- * address; Better Auth then drops any password and sessions from before
- * that was proven, as dropUnprovenAccess does for Google and GitHub.
+ * The link in the code email: the login page, with the email and code
+ * after the "#". That part of an address never reaches a server or a
+ * Referer header, and the page asks for one click before using the code,
+ * so an email scanner that opens every link can't spend it.
  */
-export function emailCode(mailer: Mailer, development: boolean) {
+export function signInLink(webOrigin: string, email: string, code: string) {
+  const link = new URL("/login", webOrigin);
+  link.hash = new URLSearchParams({ email, code }).toString();
+  return link.toString();
+}
+
+/**
+ * Signing in with a code sent by email, as in Linear: the email has the
+ * code to type and a link that fills it in. A new email gets an account,
+ * and one that already has an account signs in to it, so there's no
+ * separate sign-up and no password. Using the code proves the person owns
+ * the address; any password and sessions from before that was proven go
+ * (see dropUnprovenAccess).
+ */
+export function emailCode(
+  mailer: Mailer,
+  options: { development: boolean; webOrigin: string }
+) {
   return emailOTP({
     expiresIn: CODE_TTL_SECONDS,
     storeOTP: "hashed",
     sendVerificationOTP: async ({ email, otp }) => {
-      if (development) {
+      if (options.development) {
         // Test accounts often have addresses that can't get email.
         console.info(`[sign-in] code for ${email}: ${otp}`);
       }
       if (mailer.enabled) {
-        await mailer.send(signInCodeEmail({ to: email, code: otp }));
+        await mailer.send(
+          signInCodeEmail({
+            to: email,
+            code: otp,
+            link: signInLink(options.webOrigin, email, otp),
+          })
+        );
       }
     },
   });
@@ -47,13 +70,18 @@ export function emailCodeGuard(methods: SignInMethods): BetterAuthPlugin {
       message: "Signing in with an email code isn't available here",
     });
   });
-  const onlySignIn = createAuthMiddleware((ctx) => {
+  const onlySignIn = createAuthMiddleware(async (ctx) => {
     if (ctx.body?.type !== "sign-in") {
       throw new APIError("BAD_REQUEST", {
         message: "Codes are only for signing in",
       });
     }
-    return Promise.resolve();
+    // Say so before sending a code that couldn't make an account anyway.
+    const email = String(ctx.body?.email ?? "");
+    const existing = await ctx.context.internalAdapter.findUserByEmail(email);
+    if (!existing) {
+      await refuseThrowawaySignUp(ctx.context.adapter, email);
+    }
   });
   const isCodePath = (path: string) =>
     path === "/sign-in/email-otp" ||

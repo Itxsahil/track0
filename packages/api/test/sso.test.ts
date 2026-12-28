@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { call } from "@orpc/server";
 import { createAuth, signInMethods } from "@track0/auth";
 import { CLIENT_IP_HEADER } from "@track0/auth/audit";
+import { isThrowawayEmail } from "@track0/auth/throwaway-email";
 import { account, member, ssoProvider, user } from "@track0/db/schema/auth";
 import { createMemoryMailer } from "@track0/email";
 import { spawnSync } from "bun";
@@ -1065,6 +1066,19 @@ describe("one person is one user, whichever way they sign in", () => {
   });
 });
 
+const LINK = /https?:\/\/\S+/u;
+
+describe("throwaway email addresses", () => {
+  test("are known by their domain, and its subdomains", () => {
+    expect(isThrowawayEmail("ada@mailinator.com")).toBe(true);
+    expect(isThrowawayEmail(" Ada@Inbox.MAILINATOR.com ")).toBe(true);
+    expect(isThrowawayEmail("ada@guerrillamail.com")).toBe(true);
+    expect(isThrowawayEmail("ada@gmail.com")).toBe(false);
+    expect(isThrowawayEmail("ada@acme.test")).toBe(false);
+    expect(isThrowawayEmail("not an email")).toBe(false);
+  });
+});
+
 describe("email codes", () => {
   const inbox = createMemoryMailer();
   const production = createAuth(
@@ -1127,6 +1141,58 @@ describe("email codes", () => {
     expect(await usersWithEmail(email)).toHaveLength(0);
     await production.api.signInEmailOTP({ body: { email, otp } });
     expect(await signIn(otp)).toBe("BAD_REQUEST");
+  });
+
+  test("the email's link fills in the code, after the #", async () => {
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    const otp = await codeFor(email);
+    const text = inbox.sent.at(-1)?.text ?? "";
+    const link = new URL(text.match(LINK)?.[0] ?? "");
+    expect(`${link.origin}${link.pathname}`).toBe(`${WEB}/login`);
+    expect(link.search).toBe("");
+    const fragment = new URLSearchParams(link.hash.slice(1));
+    expect(fragment.get("email")).toBe(email);
+    expect(fragment.get("code")).toBe(otp);
+  });
+
+  test("a throwaway address can't sign up, unless a workspace invited it", async () => {
+    const throwaway = `ada-${crypto.randomUUID()}@mailinator.com`;
+    const count = inbox.sent.length;
+    const ask = () =>
+      statusOf(
+        production.api.sendVerificationOTP({
+          body: { email: throwaway, type: "sign-in" },
+        })
+      );
+    expect(await ask()).toBe("FORBIDDEN");
+    expect(inbox.sent).toHaveLength(count);
+
+    const owner = await signUp("Owner");
+    const workspace = await workspaceOf(owner);
+    await auth.api.createInvitation({
+      headers: owner.headers,
+      body: {
+        email: throwaway,
+        role: "member",
+        organizationId: workspace?.id ?? "",
+      },
+    });
+    const invited = await production.api.signInEmailOTP({
+      body: { email: throwaway, otp: await codeFor(throwaway) },
+    });
+    expect(invited.user.email).toBe(throwaway);
+  });
+
+  test("GitHub can't sign up a throwaway address either", async () => {
+    const email = `ada-${crypto.randomUUID()}@mailinator.com`;
+    const github = await signInWith("github", {
+      id: socialId(),
+      email,
+      verified: true,
+    });
+    expect(github.userId).toBeNull();
+    expect(github.location).toContain("error=THROWAWAY_EMAIL");
+    expect(await usersWithEmail(email)).toHaveLength(0);
   });
 
   test("codes only sign in, and not at all when they're off", async () => {

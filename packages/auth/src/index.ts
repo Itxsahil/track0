@@ -21,6 +21,7 @@ import {
   ssoResolveUser,
   trustSsoEmail,
 } from "./sso";
+import { refuseThrowawaySignUp } from "./throwaway-email";
 
 export type { SignInMethods } from "./methods";
 export { signInMethods } from "./methods";
@@ -49,10 +50,16 @@ export function createAuth(
       // to show even if they leave before telling us theirs.
       user: {
         create: {
-          before: (created) =>
-            Promise.resolve({
+          // However someone signs up, a throwaway address is refused unless
+          // a workspace invited it.
+          before: async (created, ctx) => {
+            if (ctx) {
+              await refuseThrowawaySignUp(ctx.context.adapter, created.email);
+            }
+            return {
               data: { name: created.name || nameFromEmail(created.email) },
-            }),
+            };
+          },
         },
       },
       // SSO only signs in emails on a domain the workspace proved it owns
@@ -73,7 +80,7 @@ export function createAuth(
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
     // Development only (see signInMethods).
     emailAndPassword: { enabled: methods.emailPassword },
-    socialProviders: socialProviders(env),
+    socialProviders: socialProviders(env, methods),
     account: {
       // One person is one user. Signing in with Google, GitHub or SSO under
       // an email that already has a user signs in to that user, adding the
@@ -130,7 +137,10 @@ export function createAuth(
       methodGuard(methods),
       // Signing in with a code sent by email, and only that.
       emailCodeGuard(methods),
-      emailCode(mailer, env.NODE_ENV !== "production"),
+      emailCode(mailer, {
+        development: env.NODE_ENV !== "production",
+        webOrigin: env.CORS_ORIGIN,
+      }),
       // Single sign-on (SAML and OIDC), free for every workspace. Owners
       // and admins connect their identity provider in Settings → SSO and
       // prove they own the email domain with a DNS record.
