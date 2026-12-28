@@ -274,11 +274,23 @@ function Passkeys() {
     queryClient.invalidateQueries({ queryKey: KEYS.passkeys });
   const add = useMutation({
     mutationFn: async () => {
-      const { error } = await authClient.passkey.addPasskey({
-        name: describeDevice(navigator.userAgent),
-      });
+      // No name here: a name given to addPasskey also goes into the
+      // passkey itself, which is what the device's passkey picker, iCloud
+      // Keychain or a password manager shows. Left out, Better Auth uses
+      // the account's email, which tells someone's accounts apart (work
+      // and personal, say).
+      const { data, error } = await authClient.passkey.addPasskey();
       if (error) {
         throw new Error(error.message || error.statusText);
+      }
+      // track0's own list names the device it was added on instead.
+      if (data && "id" in data && typeof data.id === "string") {
+        await unwrap(
+          authClient.passkey.updatePasskey({
+            id: data.id,
+            name: describeDevice(navigator.userAgent),
+          })
+        );
       }
     },
     onSuccess: () => {
