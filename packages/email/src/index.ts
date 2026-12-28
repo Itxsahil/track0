@@ -102,4 +102,9 @@ export { escapeHtml } from "./html";
 export type { EmailProvider } from "./providers";
 export { EMAIL_PROVIDERS, EmailSendError } from "./providers";
 export type { DigestItem } from "./templates";
-export { digestEmail, invitationEmail, testEmail } from "./templates";
+export {
+  digestEmail,
+  invitationEmail,
+  signInCodeEmail,
+  testEmail,
+} from "./templates";

@@ -13,7 +13,7 @@ export function ssoErrorMessage(code: string) {
     return "Your identity provider signed you in with an email outside your company's domain.";
   }
   if (code === "account_not_linked") {
-    return "That email already has a track0 account that SSO can't sign in to. Sign in with your password instead.";
+    return "That email already has a track0 account that SSO can't sign in to. Sign in another way.";
   }
   return "Single sign-on didn't finish. Try again, or ask your workspace admin.";
 }
@@ -56,24 +56,27 @@ export default function SsoSignInForm({
   };
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-2 text-center text-3xl font-bold">Sign in with SSO</h1>
-      <p className="text-muted-foreground mb-6 text-center text-xs">
+    <div>
+      <h1 className="mb-2 text-center text-xl font-semibold">Single sign-on</h1>
+      <p className="text-muted-foreground mb-6 text-center text-sm">
         Use your work email. Your company's identity provider signs you in.
       </p>
-      <form className="space-y-4" method="post" onSubmit={onSubmit}>
-        <div className="space-y-2">
-          <Label htmlFor="sso-email">Work email</Label>
-          <Input
-            autoComplete="email"
-            id="sso-email"
-            onChange={(event) => setEmail(event.target.value)}
-            type="email"
-            value={email}
-          />
-        </div>
+      <form className="grid gap-2" method="post" onSubmit={onSubmit}>
+        <Label className="sr-only" htmlFor="sso-email">
+          Work email
+        </Label>
+        <Input
+          autoComplete="email"
+          autoFocus
+          className="h-10"
+          id="sso-email"
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="Your work email"
+          type="email"
+          value={email}
+        />
         <Button
-          className="w-full"
+          className="h-10 w-full"
           disabled={!email.trim() || pending}
           type="submit"
         >
@@ -82,7 +85,7 @@ export default function SsoSignInForm({
       </form>
       <div className="mt-4 text-center">
         <Button onClick={onBack} variant="link">
-          Sign in another way
+          Back
         </Button>
       </div>
     </div>
