@@ -82,9 +82,11 @@ export function signInMethods(
   return methods;
 }
 
-/** Better Auth's social providers for the methods that are on. */
-export function socialProviders(env: SignInConfig) {
-  const methods = signInMethods(env);
+/**
+ * Better Auth's social providers for the methods that are on. Takes the
+ * methods signInMethods worked out, which knows whether email can be sent.
+ */
+export function socialProviders(env: SignInConfig, methods: SignInMethods) {
   return {
     ...(methods.google && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? {

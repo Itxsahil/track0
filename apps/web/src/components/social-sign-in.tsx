@@ -19,6 +19,9 @@ export function socialErrorMessage(code: string) {
   if (code === "email_not_found") {
     return "GitHub didn't share an email address. Make one public or primary in your GitHub settings, then try again.";
   }
+  if (code === "THROWAWAY_EMAIL") {
+    return "Throwaway email addresses can't be used for track0. Sign in with your work or personal email.";
+  }
   return "Signing in didn't finish. Try again.";
 }
 

@@ -77,13 +77,15 @@ How it fits together:
 
 There's one screen for signing in and signing up: **a code sent by email, Google, GitHub or SSO**. The first sign-in makes the account. There are no passwords, and every way in proves who owns the email. A method that's off is refused by the server, not only hidden.
 
-| Setting       | Default | What it turns on                                                            |
-| ------------- | ------- | --------------------------------------------------------------------------- |
-| `AUTH_EMAIL` | `true` | "Continue with email", which sends a 6-digit code; needs [email](#email) set up in production |
-| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
-| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
-| `AUTH_SSO`    | `true`  | Workspace SSO, set up in Settings → SSO (below)                             |
+| Setting       | Default | What it turns on                                                                              |
+| ------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `AUTH_EMAIL`  | `true`  | "Continue with email", which sends a 6-digit code; needs [email](#email) set up in production |
+| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`                   |
+| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`                   |
+| `AUTH_SSO`    | `true`  | Workspace SSO, set up in Settings → SSO (below)                                               |
 
+- **The code email** also has a "Sign in to track0" button, as in Linear. It opens the login page with the code filled in after the `#` (a part of a link that never reaches a server), and asks for one click, so email scanners that open every link can't use the code up.
+- **No throwaway addresses:** an account can't be made for an address at a throwaway email service such as Mailinator, whichever way someone signs up, unless a workspace invited that address. The 12,000-domain list comes from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (public domain); refresh it with `bun run throwaway-domains` in `packages/auth`. Accounts that already exist aren't affected.
 - **Email in development:** `bun run dev` and `bun run start` also print each code in the server's log, so test accounts work without real addresses. The API still takes a password there (`NODE_ENV` other than `production`), for tests.
 - **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
 - **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.

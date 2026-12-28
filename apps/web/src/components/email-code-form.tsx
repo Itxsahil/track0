@@ -9,8 +9,6 @@ import { authClient } from "@/lib/auth-client";
 
 const CODE_LENGTH = 6;
 const NOT_DIGITS = /\D/gu;
-/** An account this much older (ms) than its session isn't a new one. */
-const NEW_ACCOUNT_MS = 10_000;
 
 interface AuthError {
   code?: string;
@@ -20,8 +18,16 @@ interface AuthError {
 
 const messageOf = (error: AuthError) => error.message || error.statusText;
 
+const LINK_SPENT =
+  "This link was already used or has expired. Sign in another way to get a new one.";
+
 /** Why a code didn't sign in, in plain words. */
-function codeErrorMessage(error: AuthError) {
+function codeErrorMessage(error: AuthError, fromLink: boolean) {
+  const spent = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
+  if (fromLink && error.code && spent.includes(error.code)) {
+    // A link carries the right code, so it was used up, not mistyped.
+    return LINK_SPENT;
+  }
   if (error.code === "INVALID_OTP") {
     return "That code isn't right. Check the newest email and try again.";
   }
@@ -34,27 +40,75 @@ function codeErrorMessage(error: AuthError) {
   return messageOf(error);
 }
 
-/** Emails a sign-in code. Returns false, after saying why, if it can't. */
-export async function sendCode(email: string) {
+/** Where to go after signing in with the link in the email. */
+const NEXT_KEY = "track0:after-sign-in";
+
+/**
+ * Emails a sign-in code, remembering `next` for the email's link, which
+ * may be opened in another tab. Returns false, after saying why, if it can't.
+ */
+export async function sendCode(email: string, next?: string) {
   const { error } = await authClient.emailOtp.sendVerificationOtp({
     email,
     type: "sign-in",
   });
   if (error) {
     toast.error(messageOf(error));
+    return false;
   }
-  return !error;
+  if (next) {
+    try {
+      localStorage.setItem(NEXT_KEY, next);
+    } catch {
+      // Storage off: the link signs in and opens the home page instead.
+    }
+  }
+  return true;
 }
 
-/** True when the sign-in that just finished also made the account. */
-async function isNewAccount() {
-  const { data } = await authClient.getSession();
-  return (
-    data !== null &&
-    new Date(data.session.createdAt).getTime() -
-      new Date(data.user.createdAt).getTime() <
-      NEW_ACCOUNT_MS
+/** Where the page that sent the code wanted to go, once, if it said. */
+export function takeNextAfterLink(): string | null {
+  try {
+    const next = localStorage.getItem(NEXT_KEY);
+    localStorage.removeItem(NEXT_KEY);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The email and code from the link in a code email, which come after the
+ * "#" (see signInLink on the server). Takes them out of the address bar,
+ * so they aren't left in the history or shared with the page's address.
+ */
+export function readSignInLink(): { code: string; email: string } | null {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const email = params.get("email");
+  const code = params.get("code");
+  if (!(email && code)) {
+    return null;
+  }
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search
   );
+  return { email, code };
+}
+
+/**
+ * True while the account still has the name the server gave it from the
+ * email ("ada" for ada@example.com, see nameFromEmail): someone new by
+ * email who hasn't said their name yet, whenever and wherever they sign in.
+ */
+async function needsName() {
+  const { data } = await authClient.getSession();
+  if (!data) {
+    return false;
+  }
+  const { name, email } = data.user;
+  return name === (email.split("@")[0] || email);
 }
 
 /** Asks someone new what to call them; Google and GitHub already say. */
@@ -103,53 +157,125 @@ function NameForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Takes the code from the email. The last digit signs in by itself. */
-export default function EmailCodeForm({
-  email,
-  codeInLog,
-  onBack,
-  onSignedIn,
-}: {
-  email: string;
-  /** Development: the server also prints the code. */
-  codeInLog: boolean;
-  onBack: () => void;
-  onSignedIn: () => void;
-}) {
-  const [code, setCode] = useState("");
+/** Signs in with a code; a new account is first asked its name. */
+function useCodeSignIn(email: string, fromLink = false) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [askName, setAskName] = useState(false);
 
+  /** Resolves to "signed-in", "ask-name" or "failed". */
   const signIn = async (otp: string) => {
     setPending(true);
     setError(null);
     const result = await authClient.signIn.emailOtp({ email, otp });
     if (result.error) {
       setPending(false);
-      setCode("");
-      setError(codeErrorMessage(result.error));
-      return;
+      setError(codeErrorMessage(result.error, fromLink));
+      return "failed" as const;
     }
-    if (await isNewAccount()) {
+    if (await needsName()) {
       setAskName(true);
-      return;
+      return "ask-name" as const;
     }
-    onSignedIn();
+    return "signed-in" as const;
+  };
+
+  return { askName, error, pending, setError, signIn };
+}
+
+/**
+ * The page the link in a code email opens. One click signs in: an email
+ * scanner that opens links can't use the code up by itself.
+ */
+export function EmailLinkSignIn({
+  email,
+  code,
+  onBack,
+  onSignedIn,
+}: {
+  email: string;
+  code: string;
+  onBack: () => void;
+  onSignedIn: () => void;
+}) {
+  const { askName, error, pending, signIn } = useCodeSignIn(email, true);
+
+  const onContinue = async () => {
+    if ((await signIn(code)) === "signed-in") {
+      onSignedIn();
+    }
+  };
+
+  if (askName) {
+    return <NameForm onDone={onSignedIn} />;
+  }
+  return (
+    <div className="grid gap-3">
+      <h1 className="text-center text-xl font-semibold">Sign in to track0</h1>
+      <p className="text-muted-foreground mb-3 text-center text-sm">
+        Continue as{" "}
+        <span className="text-foreground font-medium break-all">{email}</span>
+      </p>
+      <Button
+        autoFocus
+        className="h-10 w-full"
+        disabled={pending}
+        onClick={onContinue}
+      >
+        {pending ? "Signing in..." : "Continue"}
+      </Button>
+      {error ? (
+        <p className="text-destructive text-center text-xs" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Button disabled={pending} onClick={onBack} variant="link">
+        Sign in another way
+      </Button>
+    </div>
+  );
+}
+
+/** Takes the code from the email. The last digit signs in by itself. */
+export default function EmailCodeForm({
+  email,
+  codeInLog,
+  next,
+  onBack,
+  onSignedIn,
+}: {
+  email: string;
+  /** Development: the server also prints the code. */
+  codeInLog: boolean;
+  /** Where the email's link goes after signing in. */
+  next: string;
+  onBack: () => void;
+  onSignedIn: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const { askName, error, pending, setError, signIn } = useCodeSignIn(email);
+
+  const submit = async (otp: string) => {
+    const outcome = await signIn(otp);
+    if (outcome === "failed") {
+      setCode("");
+    } else if (outcome === "signed-in") {
+      onSignedIn();
+    }
   };
 
   const onChange = (value: string) => {
     const digits = value.replace(NOT_DIGITS, "").slice(0, CODE_LENGTH);
     setCode(digits);
     if (digits.length === CODE_LENGTH) {
-      signIn(digits);
+      submit(digits);
     }
   };
 
   const resend = async () => {
     setCode("");
     setError(null);
-    if (await sendCode(email)) {
+    if (await sendCode(email, next)) {
       toast.success("We sent you a new code");
     }
   };
