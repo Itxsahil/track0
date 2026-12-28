@@ -10,7 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@track0/ui/components/dropdown-menu";
-import { ChevronDown, HeartIcon, LogOut } from "lucide-react";
+import { ChevronDown, HeartIcon, LogOut, UserCogIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { Avatar } from "@/lib/issue-meta";
 import { SPONSOR_URL } from "@/lib/sponsor";
@@ -19,8 +20,9 @@ import { useSignOut } from "@/lib/zero";
 
 /** The signed-in person's menu, at the right of the top bar. */
 export function AccountMenu() {
-  const { me, members } = useWorkspace();
+  const { me, members, workspace } = useWorkspace();
   const signOut = useSignOut();
+  const router = useRouter();
   // Owners and admins are the ones who can decide to sponsor.
   const [role = ""] = (
     members.find((entry) => entry.id === me.id)?.role ?? ""
@@ -46,6 +48,12 @@ export function AccountMenu() {
           <DropdownMenuLabel className="truncate">{me.name}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => router.push(`/${workspace.slug}/settings/account`)}
+        >
+          <UserCogIcon />
+          Account settings
+        </DropdownMenuItem>
         {canSponsor ? (
           <DropdownMenuItem
             onClick={() => window.open(SPONSOR_URL, "_blank", "noopener")}
