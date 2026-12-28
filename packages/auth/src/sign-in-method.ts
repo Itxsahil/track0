@@ -9,10 +9,7 @@ import {
 } from "better-auth/api";
 import { eq } from "drizzle-orm";
 
-/**
- * The ways a workspace can allow, as in Linear's Security settings.
- * Email and password isn't one: it's for development only.
- */
+/** The ways a workspace can allow, as in Linear's Security settings. */
 export const WORKSPACE_SIGN_IN_METHODS = [
   "email-code",
   "google",
@@ -23,14 +20,14 @@ export const WORKSPACE_SIGN_IN_METHODS = [
 export type WorkspaceSignInMethod = (typeof WORKSPACE_SIGN_IN_METHODS)[number];
 
 /** How a session signed in, recorded on it when it's made. */
-export type SignInMethod = WorkspaceSignInMethod | "password";
+export type SignInMethod = WorkspaceSignInMethod;
 
 export const SIGN_IN_METHOD_NOT_ALLOWED = "SIGN_IN_METHOD_NOT_ALLOWED";
 
 /**
  * How the sign-in that's making a session happened, from Better Auth's
- * route: a code, Google or GitHub's callback, a passkey, SSO's callback or
- * (development only) a password. Null for anything else.
+ * route: a code, Google or GitHub's callback, a passkey or SSO's callback.
+ * Null for anything else.
  */
 export function signInMethodOf(
   path: string | undefined,
@@ -44,9 +41,6 @@ export function signInMethodOf(
   }
   if (path === "/passkey/verify-authentication") {
     return "passkey";
-  }
-  if (path === "/sign-in/email" || path === "/sign-up/email") {
-    return "password";
   }
   if (path.startsWith("/sso/")) {
     return "sso";

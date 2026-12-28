@@ -56,7 +56,8 @@ describe("sign-in methods", () => {
     expect(signInMethodOf("/passkey/verify-authentication")).toBe("passkey");
     expect(signInMethodOf("/sso/saml2/sp/acs/:providerId")).toBe("sso");
     expect(signInMethodOf("/sso/callback/:providerId")).toBe("sso");
-    expect(signInMethodOf("/sign-in/email")).toBe("password");
+    // There are no passwords to sign in with.
+    expect(signInMethodOf("/sign-in/email")).toBeNull();
     expect(signInMethodOf("/callback/:id", { id: "twitter" })).toBeNull();
     expect(signInMethodOf(undefined)).toBeNull();
   });
@@ -216,7 +217,7 @@ describe("approved email domains", () => {
       throw new Error("No user");
     }
     const asStranger = {
-      context: contextFor(stranger, () => undefined, "password"),
+      context: contextFor(stranger, () => undefined, "github"),
     };
     expect(
       await call(appRouter.workspaces.joinable, undefined, asStranger)
