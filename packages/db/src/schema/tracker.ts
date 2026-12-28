@@ -572,6 +572,32 @@ export const notificationSetting = pgTable("notification_setting", {
 });
 
 /**
+ * A workspace's sign-in rules, set by its owners and admins in Settings →
+ * Security (as in Linear). No row means the defaults: every sign-in method
+ * the server offers, and no approved domains.
+ */
+export const workspaceSecurity = pgTable("workspace_security", {
+  workspaceId: text("workspace_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  /**
+   * The ways in that reach this workspace ("email-code", "google",
+   * "github", "passkey", "sso"), or null for all of them. Someone signed
+   * in another way is asked to sign in again with one of these.
+   */
+  allowedMethods: text("allowed_methods").array(),
+  /**
+   * Email domains whose people may join without an invitation, once
+   * they've proved their address: "acme.com".
+   */
+  approvedDomains: text("approved_domains")
+    .array()
+    .default(sql`'{}'::text[]`)
+    .notNull(),
+  ...timestamps,
+});
+
+/**
  * How two issues relate. Stored once per pair: "blocks" means issue_id
  * blocks related_issue_id, "duplicate" means issue_id duplicates
  * related_issue_id, and "related" is stored with the smaller id first.

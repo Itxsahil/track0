@@ -38,6 +38,11 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
+    /**
+     * How this session signed in: "email-code", "google", "github",
+     * "passkey", "sso" or "password". Workspaces can allow only some.
+     */
+    signInMethod: text("sign_in_method"),
   },
   (table) => [index("session_userId_idx").on(table.userId)]
 );

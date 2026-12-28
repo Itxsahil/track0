@@ -1,3 +1,5 @@
+import { listMethods } from "@/lib/sign-in-labels";
+
 /** An audit log entry, as auditLog.list returns it. */
 export interface AuditEntry {
   action: string;
@@ -37,6 +39,31 @@ const text = (value: unknown) =>
 const SOURCES: Record<string, string> = { linear: "Linear", jira: "Jira" };
 
 type Describe = (target: string, data: Record<string, unknown>) => string;
+
+const strings = (value: unknown) =>
+  Array.isArray(value) ? value.map(text).filter(Boolean) : [];
+
+/** "approved the domain acme.com; allowed only Google or SSO". */
+function describeSecurity(data: Record<string, unknown>) {
+  const parts: string[] = [];
+  const added = strings(data.domainsAdded);
+  const removed = strings(data.domainsRemoved);
+  if (added.length) {
+    parts.push(`approved the domain ${added.join(", ")}`);
+  }
+  if (removed.length) {
+    parts.push(`stopped approving ${removed.join(", ")}`);
+  }
+  if (!(added.length || removed.length)) {
+    const methods = strings(data.allowedMethods);
+    parts.push(
+      methods.length
+        ? `allowed signing in only with ${listMethods(methods)}`
+        : "allowed every way to sign in"
+    );
+  }
+  return parts.join("; ");
+}
 
 const SENTENCES: Record<string, Describe> = {
   "member.invited": (target, data) =>
@@ -95,6 +122,9 @@ const SENTENCES: Record<string, Describe> = {
   "api_key.revoked": (target) => `revoked the API key ${target}`,
   "agent.created": (target) => `added the agent ${target}`,
   "agent.removed": (target) => `removed the agent ${target}`,
+  "workspace.security_changed": (_target, data) => describeSecurity(data),
+  "member.joined_by_domain": (target, data) =>
+    `joined through an approved domain${target ? ` (${target})` : ""}${data.email ? `, as ${text(data.email)}` : ""}`,
   "webhook.created": (target) => `added a webhook to ${target}`,
   "webhook.changed": (target) => `changed the webhook to ${target}`,
   "webhook.deleted": (target) => `deleted the webhook to ${target}`,
