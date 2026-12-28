@@ -32,8 +32,7 @@ export function signInLink(webOrigin: string, email: string, code: string) {
  * code to type and a link that fills it in. A new email gets an account,
  * and one that already has an account signs in to it, so there's no
  * separate sign-up and no password. Using the code proves the person owns
- * the address; any password and sessions from before that was proven go
- * (see dropUnprovenAccess).
+ * the address.
  */
 export function emailCode(
   mailer: Mailer,
