@@ -17,7 +17,6 @@ export const SIGN_IN_METHOD_NAMES: Record<string, string> = {
   github: "GitHub",
   passkey: "Passkey",
   sso: "Single sign-on (SSO)",
-  password: "Email and password",
 };
 
 /** "Google or SSO", for "Northwind asks you to sign in with …". */

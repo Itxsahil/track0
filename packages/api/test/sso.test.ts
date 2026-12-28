@@ -1229,15 +1229,17 @@ describe("workspace sign-in rules", () => {
 
   test("each session records how it signed in", async () => {
     const someone = await signUp("Someone");
-    expect(await methodsOf(someone.id)).toEqual(["password"]);
+    expect(await methodsOf(someone.id)).toEqual(["email-code"]);
     const google = await signInWith("google", {
       id: socialId(),
       email: someone.email,
       verified: true,
     });
     expect(google.userId).toBe(someone.id);
-    // Google's sign-in ended the password's session (see dropUnprovenAccess).
-    expect(await methodsOf(someone.id)).toEqual(["google"]);
+    expect((await methodsOf(someone.id)).sort()).toEqual([
+      "email-code",
+      "google",
+    ]);
   });
 
   test("Better Auth's workspace routes follow them too", async () => {
