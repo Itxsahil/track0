@@ -11,7 +11,6 @@ import { organization } from "better-auth/plugins/organization";
 import type { OnMembersChange } from "./audit";
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
 import { emailCode, emailCodeGuard, nameFromEmail } from "./email-code";
-import { dropUnprovenAccess } from "./linking";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
 import { ac, roles } from "./roles";
@@ -65,11 +64,7 @@ export function createAuth(
       },
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
-      // Google and GitHub vouch for theirs, which ends any access from
-      // before the email was proven (see dropUnprovenAccess).
-      account: {
-        create: { before: dropUnprovenAccess(), after: trustSsoEmail() },
-      },
+      account: { create: { after: trustSsoEmail() } },
     },
     database: drizzleAdapter(database, {
       provider: "pg",
@@ -79,17 +74,16 @@ export function createAuth(
       transaction: true,
     }),
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
-    // Development only (see signInMethods).
-    emailAndPassword: { enabled: methods.emailPassword },
+    // No passwords, in development either: every way in proves the email.
+    emailAndPassword: { enabled: false },
     socialProviders: socialProviders(env, methods),
     account: {
       // One person is one user. Signing in with Google, GitHub or SSO under
       // an email that already has a user signs in to that user, adding the
-      // new way in. The provider must have verified the email. The user
-      // needn't have: a password sign-up never proved its address, so
-      // whoever does gets the account and the password stops working (see
-      // dropUnprovenAccess). It's only safe together with that hook.
-      accountLinking: { enabled: true, requireLocalEmailVerified: false },
+      // new way in. Better Auth links only when both sides proved the
+      // email, and every way in proves it: an email code, Google, GitHub
+      // (a verified address) or SSO (a verified domain).
+      accountLinking: { enabled: true },
     },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,

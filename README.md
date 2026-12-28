@@ -75,7 +75,7 @@ How it fits together:
 
 ### Sign-in
 
-There's one screen for signing in and signing up: **a code sent by email, Google, GitHub or SSO**. The first sign-in makes the account. There are no passwords, and every way in proves who owns the email. A method that's off is refused by the server, not only hidden.
+There's one screen for signing in and signing up: **a code sent by email, Google, GitHub or SSO**. The first sign-in makes the account. There are no passwords, in development either, and every way in proves who owns the email. A method that's off is refused by the server, not only hidden.
 
 | Setting        | Default | What it turns on                                                                                      |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------- |
@@ -88,14 +88,14 @@ There's one screen for signing in and signing up: **a code sent by email, Google
 - **The code email** also has a "Sign in to track0" button, as in Linear. It opens the login page with the code filled in after the `#` (a part of a link that never reaches a server), and asks for one click, so email scanners that open every link can't use the code up.
 - **Passkeys,** as in Linear: people add them under **Account settings** once signed in, then sign in with one, from the button or straight from the email field's autofill. A passkey belongs to the web app's domain (`CORS_ORIGIN`), so moving the web app to another domain means adding passkeys again. Account settings also list every signed-in device, with a button to sign each out.
 - **No throwaway addresses:** an account can't be made for an address at a throwaway email service such as Mailinator, whichever way someone signs up, unless a workspace invited that address. The 12,000-domain list comes from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (public domain); refresh it with `bun run throwaway-domains` in `packages/auth`. Accounts that already exist aren't affected.
-- **Email in development:** `bun run dev` and `bun run start` also print each code in the server's log, so test accounts work without real addresses. The API still takes a password there (`NODE_ENV` other than `production`), for tests.
+- **Email in development:** with email set up (such as Resend), codes arrive by email as in production. Development servers (`NODE_ENV` other than `production`) also print each code in their log, so test accounts work without real addresses, and email codes work there even without an email provider.
 - **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).
 - **GitHub:** create an OAuth app under GitHub → Settings → Developer settings, with `<BETTER_AUTH_URL>/api/auth/callback/github` as the callback URL. It's separate from the GitHub App that links pull requests.
 - **Docker Compose runs in production,** so set up email, Google or GitHub before `docker compose up`.
 
 The server won't start if a method is on without its keys, or in production with none of email, Google and GitHub on: SSO is set up inside a workspace, so it can't sign up the first person on a new server. Invitations work through all of them: an invited person signs in under the invited email, then accepts.
 
-**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. A password account never proved its email, so the first email code, Google or GitHub sign-in under that email takes it over: the workspaces and issues stay, but the password stops working and its other sessions end.
+**One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. Better Auth adds a new way in only when both sides proved the email, and every way in proves it. Accounts made with a password in earlier development builds lost their password in an upgrade (and were signed out if their email was never proven): signing in once with an email code proves the address, keeps their workspaces and issues, and lets Google and GitHub join after that.
 
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
@@ -107,7 +107,7 @@ SSO is free for every workspace. An owner or admin sets it up in Settings → SS
 2. **Set up track0 in your identity provider** with the values the page shows: for SAML the ACS URL (`<BETTER_AUTH_URL>/api/auth/sso/saml2/sp/acs/<id>`) and the entity ID / metadata URL; for OpenID Connect the redirect URI (`<BETTER_AUTH_URL>/api/auth/sso/callback/<id>`). SAML must send the email as the NameID or an `email` attribute, sign the assertions, and include validity times (Okta, Entra ID and Google Workspace do all three by default).
 3. **Verify the domain** by adding the TXT record the page shows (`_track0-sso-<id>.acme.com`) and pressing Verify. Until then the connection can't be used.
 
-After that, "Use single sign-on (SSO)" on the login page takes anyone with an `@acme.com` email to your identity provider. People signing in for the first time get an account and join the workspace as members (if an invitation is waiting for them, they accept it instead); people who already have a password account keep it and can use either. A few rules keep this safe:
+After that, "Use single sign-on (SSO)" on the login page takes anyone with an `@acme.com` email to your identity provider. People signing in for the first time get an account and join the workspace as members (if an invitation is waiting for them, they accept it instead); people who already have an account keep it and can use either way. A few rules keep this safe:
 
 - A domain verified by one workspace can't be added or verified by another.
 - Only emails inside the connection's verified domains are accepted, so an identity provider can't sign in or create accounts for other companies' addresses.
