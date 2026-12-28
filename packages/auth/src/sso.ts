@@ -151,7 +151,7 @@ export const ssoResolveUser: NonNullable<SSOOptions["resolveUser"]> = async (
   }
   // The workspace proved it owns the domain, so its identity provider
   // speaks for these addresses: sign an existing account in rather than
-  // refusing it (someone who signed up with a password before SSO).
+  // refusing it (someone who signed in another way before SSO).
   const existing = await database.findOne<{ id: string }>({
     model: "user",
     where: [{ field: "email", value: input.providerUser.email.toLowerCase() }],

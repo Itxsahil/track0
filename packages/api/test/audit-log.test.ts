@@ -182,6 +182,7 @@ describe("audit log", () => {
 
 describe("audit log for members, through Better Auth", () => {
   const changes: MembersChange[] = [];
+  const mailbox = createMemoryMailer();
   const auth = createAuth(
     {
       BETTER_AUTH_SECRET: "an-audit-test-secret-that-is-long-enough",
@@ -189,18 +190,18 @@ describe("audit log for members, through Better Auth", () => {
       CORS_ORIGIN: "http://localhost:3001",
     },
     db,
-    createMemoryMailer(),
+    mailbox,
     [],
     (change) => changes.push(change)
   );
 
+  /** A new account, signed in with an email code, as everyone signs up. */
   async function signUp(name: string) {
-    const response = await auth.api.signUpEmail({
-      body: {
-        name,
-        email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
-        password: "password1234",
-      },
+    const email = `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`;
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const otp = mailbox.sent.at(-1)?.subject.split(" ")[0] ?? "";
+    const response = await auth.api.signInEmailOTP({
+      body: { email, otp },
       asResponse: true,
     });
     const cookie = response.headers
@@ -215,6 +216,7 @@ describe("audit log for members, through Better Auth", () => {
     const { user } = z
       .object({ user: z.object({ id: z.string(), email: z.string() }) })
       .parse(await response.json());
+    await auth.api.updateUser({ headers, body: { name } });
     return { headers, id: user.id, email: user.email };
   }
 

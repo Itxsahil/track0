@@ -1,6 +1,6 @@
 import { ssoClient } from "@better-auth/sso/client";
 import { roles } from "@track0/auth/roles";
-import { organizationClient } from "better-auth/client/plugins";
+import { emailOTPClient, organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { getServerUrl } from "@/lib/server-url";
 
@@ -10,6 +10,8 @@ export const authClient = createAuthClient({
   // through a workspace's identity provider, and manage its connections.
   plugins: [
     organizationClient({ roles }),
+    // Sign in with a code sent by email.
+    emailOTPClient(),
     ssoClient({ domainVerification: { enabled: true } }),
   ],
 });

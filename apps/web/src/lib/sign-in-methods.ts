@@ -6,8 +6,10 @@ import { getServerUrl } from "@/lib/server-url";
 
 /** The sign-in methods the server has switched on (see AUTH_* in its env). */
 export interface SignInMethods {
-  /** Email and password: development servers only. */
-  emailPassword: boolean;
+  /** Development: each email code is also printed in the server's log. */
+  codesInLog: boolean;
+  /** A sign-in code sent by email. */
+  emailCode: boolean;
   github: boolean;
   google: boolean;
   sso: boolean;
@@ -17,7 +19,7 @@ function isSignInMethods(value: unknown): value is SignInMethods {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  return ["emailPassword", "github", "google", "sso"].every(
+  return ["codesInLog", "emailCode", "github", "google", "sso"].every(
     (key) => key in value && typeof Reflect.get(value, key) === "boolean"
   );
 }
