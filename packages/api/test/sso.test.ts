@@ -106,6 +106,8 @@ const BASE_CONFIG = {
   BETTER_AUTH_URL: SERVER,
   CORS_ORIGIN: WEB,
 };
+/** Where the main test server's email goes, codes included. */
+const mailbox = createMemoryMailer();
 const auth = createAuth(
   {
     ...BASE_CONFIG,
@@ -117,7 +119,7 @@ const auth = createAuth(
     GITHUB_CLIENT_SECRET: "github-test-secret",
   },
   db,
-  createMemoryMailer()
+  mailbox
 );
 
 const idpKey = makeSigningKey();
@@ -136,19 +138,22 @@ const cookieOf = (response: Response) =>
     .map((value) => value.split(";")[0])
     .join("; ");
 
+/** A new account, signed in with an email code, as everyone signs up. */
 async function signUp(name: string, email?: string) {
-  const response = await auth.api.signUpEmail({
-    body: {
-      name,
-      email:
-        email ?? `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
-      password: "password1234",
-    },
+  const address =
+    email ?? `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`;
+  await auth.api.sendVerificationOTP({
+    body: { email: address, type: "sign-in" },
+  });
+  const otp = mailbox.sent.at(-1)?.subject.split(" ")[0] ?? "";
+  const response = await auth.api.signInEmailOTP({
+    body: { email: address, otp },
     asResponse: true,
   });
   const { user: created } = z
     .object({ user: z.object({ id: z.string(), email: z.string() }) })
     .parse(await response.json());
+  await db.update(user).set({ name }).where(eq(user.id, created.id));
   const headers = new Headers({
     cookie: cookieOf(response),
     [CLIENT_IP_HEADER]: "198.51.100.9",
@@ -542,7 +547,7 @@ describe("signing in with SAML", () => {
     ).toHaveLength(1);
   });
 
-  test("someone who already has a password account keeps that account", async () => {
+  test("someone who already has an account keeps that account", async () => {
     const { ada, workspace, domain, providerId, registered } =
       await connectedWorkspace();
     await verifyDomain(
@@ -567,9 +572,7 @@ describe("signing in with SAML", () => {
       .select({ providerId: account.providerId })
       .from(account)
       .where(eq(account.userId, grace.id));
-    expect(accounts.map((row) => row.providerId).sort()).toEqual(
-      ["credential", providerId].sort()
-    );
+    expect(accounts.map((row) => row.providerId)).toEqual([providerId]);
     const [joined] = await db
       .select()
       .from(member)
@@ -1012,40 +1015,30 @@ describe("one person is one user, whichever way they sign in", () => {
     expect(await providersOf(first.userId ?? "")).toEqual(["github"]);
   });
 
-  test("signing in with Google takes over a password sign-up", async () => {
-    // Whoever made the password account may not own the address. Google says
-    // who does, so they get the account and the password's access ends.
-    const someone = await signUp("Someone");
+  test("an old account whose email was never proven isn't joined, until a code proves it", async () => {
+    // Made before every way in proved the email (an old password account).
+    const email = `ada-${crypto.randomUUID()}@example.com`;
+    const old = await createUser("Ada");
+    await db.update(user).set({ email }).where(eq(user.id, old.id));
     const google = await signInWith("google", {
       id: socialId(),
-      email: someone.email,
+      email,
       verified: true,
     });
-    expect(google.userId).toBe(someone.id);
-    expect(google.location).toBe(`${WEB}/done`);
-    expect(await usersWithEmail(someone.email)).toHaveLength(1);
-    expect(await providersOf(someone.id)).toEqual(["google"]);
-    expect(await auth.api.getSession({ headers: someone.headers })).toBeNull();
-    const password = await auth.api.signInEmail({
-      body: { email: someone.email, password: "password1234" },
-      asResponse: true,
-    });
-    expect(password.status).toBe(401);
-  });
+    expect(google.userId).toBeNull();
+    expect(google.location).toContain("error=account_not_linked");
+    expect(await usersWithEmail(email)).toHaveLength(1);
 
-  test("an email GitHub hasn't verified can't take over a password sign-up", async () => {
-    const someone = await signUp("Someone");
-    const github = await signInWith("github", {
+    // An email code proves the address; then Google joins the same user.
+    const coded = await signUp("Ada", email);
+    expect(coded.id).toBe(old.id);
+    const again = await signInWith("google", {
       id: socialId(),
-      email: someone.email,
-      verified: false,
+      email,
+      verified: true,
     });
-    expect(github.userId).toBeNull();
-    expect(github.location).toContain("error=account_not_linked");
-    expect(await providersOf(someone.id)).toEqual(["credential"]);
-    expect(
-      await auth.api.getSession({ headers: someone.headers })
-    ).not.toBeNull();
+    expect(again.userId).toBe(old.id);
+    expect(await providersOf(old.id)).toEqual(["google"]);
   });
 
   test("an email GitHub hasn't verified doesn't join an existing user", async () => {
@@ -1119,16 +1112,6 @@ describe("email codes", () => {
     });
     expect(again.user.id).toBe(first.user.id);
     expect(await usersWithEmail(email)).toHaveLength(1);
-  });
-
-  test("a code signs in to a password account and ends its old access", async () => {
-    const someone = await signUp("Someone");
-    const signedIn = await production.api.signInEmailOTP({
-      body: { email: someone.email, otp: await codeFor(someone.email) },
-    });
-    expect(signedIn.user.id).toBe(someone.id);
-    expect(await providersOf(someone.id)).toEqual([]);
-    expect(await auth.api.getSession({ headers: someone.headers })).toBeNull();
   });
 
   test("a wrong or used code is refused", async () => {
@@ -1207,7 +1190,18 @@ describe("email codes", () => {
     expect(verify.status).toBe(400);
     expect(inbox.sent).toHaveLength(count);
 
-    const off = createAuth({ ...BASE_CONFIG, AUTH_EMAIL: false }, db, inbox);
+    // Off needs another way to sign up, such as Google.
+    const off = createAuth(
+      {
+        ...BASE_CONFIG,
+        AUTH_EMAIL: false,
+        AUTH_GOOGLE: true,
+        GOOGLE_CLIENT_ID: "google-test-client",
+        GOOGLE_CLIENT_SECRET: "google-test-secret",
+      },
+      db,
+      inbox
+    );
     expect(
       await statusOf(
         off.api.sendVerificationOTP({ body: { email, type: "sign-in" } })
@@ -1226,22 +1220,35 @@ describe("sign-in methods", () => {
     GOOGLE_CLIENT_SECRET: "google-test-secret",
   };
 
-  test("email and password works in development only", () => {
+  test("there are no passwords, in development either", async () => {
     expect(signInMethods({})).toEqual({
+      codesInLog: true,
       emailCode: true,
-      emailPassword: true,
       github: false,
       google: false,
       sso: true,
     });
-    expect(signInMethods({ NODE_ENV: "development" }).emailPassword).toBe(true);
     expect(signInMethods(PRODUCTION_WITH_GOOGLE)).toEqual({
+      codesInLog: false,
       emailCode: false,
-      emailPassword: false,
       github: false,
       google: true,
       sso: true,
     });
+    const email = `eve-${crypto.randomUUID()}@example.com`;
+    expect(
+      await statusOf(
+        auth.api.signUpEmail({
+          body: { name: "Eve", email, password: "password1234" },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(
+      await statusOf(
+        auth.api.signInEmail({ body: { email, password: "password1234" } })
+      )
+    ).toBe("BAD_REQUEST");
+    expect(await usersWithEmail(email)).toHaveLength(0);
   });
 
   test("email codes need a way to send them in production", () => {
@@ -1270,36 +1277,12 @@ describe("sign-in methods", () => {
     );
   });
 
-  test("in production, email sign-up and sign-in are refused, not only hidden", async () => {
-    const email = `ada-${crypto.randomUUID()}@example.com`;
-    // An account made in development can't sign in with its password once
-    // the server runs in production.
-    await auth.api.signUpEmail({
-      body: { name: "Ada", email, password: "password1234" },
-    });
+  test("in production, a method that's off is refused, not only hidden", async () => {
     const production = createAuth(
       { ...PRODUCTION_WITH_GOOGLE, AUTH_SSO: false },
       db,
       createMemoryMailer()
     );
-    expect(
-      await statusOf(
-        production.api.signInEmail({
-          body: { email, password: "password1234" },
-        })
-      )
-    ).toBe("BAD_REQUEST");
-    expect(
-      await statusOf(
-        production.api.signUpEmail({
-          body: {
-            name: "Eve",
-            email: `eve-${crypto.randomUUID()}@example.com`,
-            password: "password1234",
-          },
-        })
-      )
-    ).toBe("BAD_REQUEST");
     expect(
       await statusOf(
         production.api.signInSSO({
