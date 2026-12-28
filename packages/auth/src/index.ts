@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { passkey } from "@better-auth/passkey";
 import { sso } from "@better-auth/sso";
 import type { Database } from "@track0/db";
 import * as schema from "@track0/db/schema/auth";
@@ -135,6 +136,18 @@ export function createAuth(
         development: env.NODE_ENV !== "production",
         webOrigin: env.CORS_ORIGIN,
       }),
+      // Passkeys, as in Linear: added in account settings once signed in,
+      // then a way in on their own. They're tied to the web app's domain,
+      // where the browser creates and uses them.
+      ...(methods.passkey
+        ? [
+            passkey({
+              rpID: new URL(env.CORS_ORIGIN).hostname,
+              rpName: "track0",
+              origin: env.CORS_ORIGIN,
+            }),
+          ]
+        : []),
       // Single sign-on (SAML and OIDC), free for every workspace. Owners
       // and admins connect their identity provider in Settings → SSO and
       // prove they own the email domain with a DNS record.

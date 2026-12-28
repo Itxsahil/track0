@@ -77,14 +77,16 @@ How it fits together:
 
 There's one screen for signing in and signing up: **a code sent by email, Google, GitHub or SSO**. The first sign-in makes the account. There are no passwords, in development either, and every way in proves who owns the email. A method that's off is refused by the server, not only hidden.
 
-| Setting       | Default | What it turns on                                                                              |
-| ------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `AUTH_EMAIL`  | `true`  | "Continue with email", which sends a 6-digit code; needs [email](#email) set up in production |
-| `AUTH_GOOGLE` | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`                   |
-| `AUTH_GITHUB` | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`                   |
-| `AUTH_SSO`    | `true`  | Workspace SSO, set up in Settings → SSO (below)                                               |
+| Setting        | Default | What it turns on                                                                                      |
+| -------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `AUTH_EMAIL`   | `true`  | "Continue with email", which sends a 6-digit code; needs [email](#email) set up in production         |
+| `AUTH_GOOGLE`  | `false` | "Continue with Google"; needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`                           |
+| `AUTH_GITHUB`  | `false` | "Continue with GitHub"; needs `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`                           |
+| `AUTH_SSO`     | `true`  | Workspace SSO, set up in Settings → SSO (below)                                                       |
+| `AUTH_PASSKEY` | `true`  | "Sign in with a passkey" (Face ID, Touch ID, Windows Hello, security keys), added in Account settings |
 
 - **The code email** also has a "Sign in to track0" button, as in Linear. It opens the login page with the code filled in after the `#` (a part of a link that never reaches a server), and asks for one click, so email scanners that open every link can't use the code up.
+- **Passkeys,** as in Linear: people add them under **Account settings** once signed in, then sign in with one, from the button or straight from the email field's autofill. A passkey belongs to the web app's domain (`CORS_ORIGIN`), so moving the web app to another domain means adding passkeys again. Account settings also list every signed-in device, with a button to sign each out.
 - **No throwaway addresses:** an account can't be made for an address at a throwaway email service such as Mailinator, whichever way someone signs up, unless a workspace invited that address. The 12,000-domain list comes from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (public domain); refresh it with `bun run throwaway-domains` in `packages/auth`. Accounts that already exist aren't affected.
 - **Email in development:** with email set up (such as Resend), codes arrive by email as in production. Development servers (`NODE_ENV` other than `production`) also print each code in their log, so test accounts work without real addresses, and email codes work there even without an email provider.
 - **Google:** create an OAuth client of type "Web application" in Google Cloud, with `<BETTER_AUTH_URL>/api/auth/callback/google` as a redirect URI (`http://localhost:3000/api/auth/callback/google` in development).

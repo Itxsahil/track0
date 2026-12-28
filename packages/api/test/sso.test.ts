@@ -1211,6 +1211,53 @@ describe("email codes", () => {
   });
 });
 
+describe("passkeys", () => {
+  const get = (instance: typeof auth, path: string, headers?: Headers) =>
+    instance.handler(
+      new Request(`${SERVER}/api/auth${path}`, {
+        headers: headers ?? new Headers({ origin: WEB }),
+      })
+    );
+
+  test("are added only when signed in, and can't sign anyone up", async () => {
+    expect((await get(auth, "/passkey/generate-register-options")).status).toBe(
+      401
+    );
+    const someone = await signUp("Someone");
+    const list = await get(
+      auth,
+      "/passkey/list-user-passkeys",
+      someone.headers
+    );
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual([]);
+    const options = await get(
+      auth,
+      "/passkey/generate-register-options",
+      someone.headers
+    );
+    expect(options.status).toBe(200);
+    const body = z
+      .object({ rp: z.object({ id: z.string(), name: z.string() }) })
+      .parse(await options.json());
+    // Tied to the web app, where the browser makes and uses them.
+    expect(body.rp).toEqual({ id: new URL(WEB).hostname, name: "track0" });
+  });
+
+  test("are off with AUTH_PASSKEY=false", async () => {
+    const off = createAuth(
+      { ...BASE_CONFIG, AUTH_PASSKEY: false },
+      db,
+      createMemoryMailer()
+    );
+    const someone = await signUp("Someone");
+    expect(
+      (await get(off, "/passkey/list-user-passkeys", someone.headers)).status
+    ).toBe(404);
+    expect(signInMethods({ AUTH_PASSKEY: false }).passkey).toBe(false);
+  });
+});
+
 describe("sign-in methods", () => {
   const PRODUCTION_WITH_GOOGLE = {
     ...BASE_CONFIG,
@@ -1226,6 +1273,7 @@ describe("sign-in methods", () => {
       emailCode: true,
       github: false,
       google: false,
+      passkey: true,
       sso: true,
     });
     expect(signInMethods(PRODUCTION_WITH_GOOGLE)).toEqual({
@@ -1233,6 +1281,7 @@ describe("sign-in methods", () => {
       emailCode: false,
       github: false,
       google: true,
+      passkey: true,
       sso: true,
     });
     const email = `eve-${crypto.randomUUID()}@example.com`;

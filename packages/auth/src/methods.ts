@@ -14,6 +14,8 @@ export interface SignInConfig {
   AUTH_GITHUB?: boolean;
   /** Google. Off unless set to true; needs the two Google keys. */
   AUTH_GOOGLE?: boolean;
+  /** Passkeys, added in account settings. On unless set to false. */
+  AUTH_PASSKEY?: boolean;
   /** Workspace SSO (SAML and OIDC). On unless set to false. */
   AUTH_SSO?: boolean;
   GITHUB_CLIENT_ID?: string;
@@ -31,6 +33,8 @@ export interface SignInMethods {
   emailCode: boolean;
   github: boolean;
   google: boolean;
+  /** Passkeys, for people who added one in account settings. */
+  passkey: boolean;
   sso: boolean;
 }
 
@@ -52,6 +56,7 @@ export function signInMethods(
     codesInLog: development,
     github: env.AUTH_GITHUB ?? false,
     google: env.AUTH_GOOGLE ?? false,
+    passkey: env.AUTH_PASSKEY ?? true,
     sso: env.AUTH_SSO ?? true,
   };
   if (methods.google && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) {
