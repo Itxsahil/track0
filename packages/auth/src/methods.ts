@@ -2,13 +2,14 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
 /**
- * Which ways of signing in a server offers. Email and password is for
- * development only: in production, people sign up and sign in with
- * Google, GitHub or SSO, so nobody gets an account with an address they
- * only typed in, such as a throwaway one. Google, GitHub and SSO are
- * switched on or off in the server's environment.
+ * Which ways of signing in a server offers: a code sent by email, Google,
+ * GitHub and SSO, each switched on or off in the server's environment.
+ * Every one proves who owns the email. There are no passwords, in
+ * development either.
  */
 export interface SignInConfig {
+  /** A code sent by email. On unless set to false; needs email set up. */
+  AUTH_EMAIL?: boolean;
   /** GitHub. Off unless set to true; needs the two GitHub keys. */
   AUTH_GITHUB?: boolean;
   /** Google. Off unless set to true; needs the two Google keys. */
@@ -19,13 +20,15 @@ export interface SignInConfig {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
-  /** Email and password works unless this is "production". */
+  /** Development servers also print each email code in their log. */
   NODE_ENV?: string;
 }
 
 export interface SignInMethods {
-  /** Email and password sign-up and sign-in: development only. */
-  emailPassword: boolean;
+  /** Development: each email code is also printed in the server's log. */
+  codesInLog: boolean;
+  /** A sign-in code sent by email. */
+  emailCode: boolean;
   github: boolean;
   google: boolean;
   sso: boolean;
@@ -35,10 +38,18 @@ export interface SignInMethods {
  * The sign-in methods a config turns on. Throws when the config can't
  * work, so a mistake stops the server at start rather than showing a
  * button that fails.
+ *
+ * `canSendEmail` says whether an email provider is set up. Development
+ * servers don't need one: they print the codes in their log.
  */
-export function signInMethods(env: SignInConfig): SignInMethods {
+export function signInMethods(
+  env: SignInConfig,
+  canSendEmail = false
+): SignInMethods {
+  const development = env.NODE_ENV !== "production";
   const methods: SignInMethods = {
-    emailPassword: env.NODE_ENV !== "production",
+    emailCode: (env.AUTH_EMAIL ?? true) && (development || canSendEmail),
+    codesInLog: development,
     github: env.AUTH_GITHUB ?? false,
     google: env.AUTH_GOOGLE ?? false,
     sso: env.AUTH_SSO ?? true,
@@ -54,18 +65,20 @@ export function signInMethods(env: SignInConfig): SignInMethods {
     );
   }
   // SSO is set up inside a workspace, so it can't sign up the first person
-  // on a new server. In production, without email, Google or GitHub must.
-  if (!(methods.emailPassword || methods.google || methods.github)) {
+  // on a new server. In production, email codes, Google or GitHub must.
+  if (!(methods.emailCode || methods.google || methods.github)) {
     throw new Error(
-      "In production, sign-in is Google, GitHub and SSO: turn on AUTH_GOOGLE or AUTH_GITHUB (SSO alone can't sign up the first person)"
+      "Nobody could sign up: turn on AUTH_GOOGLE or AUTH_GITHUB, or set up email so AUTH_EMAIL can send codes (SSO alone can't sign up the first person)"
     );
   }
   return methods;
 }
 
-/** Better Auth's social providers for the methods that are on. */
-export function socialProviders(env: SignInConfig) {
-  const methods = signInMethods(env);
+/**
+ * Better Auth's social providers for the methods that are on. Takes the
+ * methods signInMethods worked out, which knows whether email can be sent.
+ */
+export function socialProviders(env: SignInConfig, methods: SignInMethods) {
   return {
     ...(methods.google && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? {
