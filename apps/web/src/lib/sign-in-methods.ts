@@ -12,6 +12,8 @@ export interface SignInMethods {
   emailPassword: boolean;
   github: boolean;
   google: boolean;
+  /** Passkeys, for people who added one in account settings. */
+  passkey: boolean;
   sso: boolean;
 }
 
@@ -19,7 +21,14 @@ function isSignInMethods(value: unknown): value is SignInMethods {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  return ["emailCode", "emailPassword", "github", "google", "sso"].every(
+  return [
+    "emailCode",
+    "emailPassword",
+    "github",
+    "google",
+    "passkey",
+    "sso",
+  ].every(
     (key) => key in value && typeof Reflect.get(value, key) === "boolean"
   );
 }

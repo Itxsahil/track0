@@ -1,3 +1,4 @@
+import { passkeyClient } from "@better-auth/passkey/client";
 import { ssoClient } from "@better-auth/sso/client";
 import { roles } from "@track0/auth/roles";
 import { emailOTPClient, organizationClient } from "better-auth/client/plugins";
@@ -13,5 +14,7 @@ export const authClient = createAuthClient({
     // Sign in with a code sent by email.
     emailOTPClient(),
     ssoClient({ domainVerification: { enabled: true } }),
+    // Sign in with a passkey, and add or remove them in account settings.
+    passkeyClient(),
   ],
 });

@@ -14,6 +14,10 @@ import EmailCodeForm, {
   takeNextAfterLink,
 } from "@/components/email-code-form";
 import Loader from "@/components/loader";
+import {
+  PasskeySignInButton,
+  usePasskeyAutofill,
+} from "@/components/passkey-sign-in";
 import SocialSignIn, { socialErrorMessage } from "@/components/social-sign-in";
 import SsoSignInForm, { ssoErrorMessage } from "@/components/sso-sign-in-form";
 import { safeNextPath } from "@/lib/redirect";
@@ -49,6 +53,7 @@ function SignInOptions({
 }) {
   const [sending, setSending] = useState(false);
   const hasSocial = methods.google || methods.github;
+  usePasskeyAutofill(methods.passkey, next);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -79,7 +84,8 @@ function SignInOptions({
             Email
           </Label>
           <Input
-            autoComplete="email"
+            // "webauthn" lets the browser offer saved passkeys here too.
+            autoComplete="email webauthn"
             className="h-10"
             id="email"
             onChange={(event) => onEmailChange(event.target.value)}
@@ -93,15 +99,18 @@ function SignInOptions({
           </Button>
         </form>
       ) : null}
-      {methods.sso ? (
-        <div className="mt-4 text-center">
-          <Button
-            className="text-muted-foreground"
-            onClick={onSso}
-            variant="link"
-          >
-            Use single sign-on (SSO)
-          </Button>
+      {methods.sso || methods.passkey ? (
+        <div className="mt-4 grid justify-items-center">
+          {methods.sso ? (
+            <Button
+              className="text-muted-foreground"
+              onClick={onSso}
+              variant="link"
+            >
+              Use single sign-on (SSO)
+            </Button>
+          ) : null}
+          {methods.passkey ? <PasskeySignInButton next={next} /> : null}
         </div>
       ) : null}
     </>
