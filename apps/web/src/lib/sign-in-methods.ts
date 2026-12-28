@@ -6,10 +6,10 @@ import { getServerUrl } from "@/lib/server-url";
 
 /** The sign-in methods the server has switched on (see AUTH_* in its env). */
 export interface SignInMethods {
+  /** Development: each email code is also printed in the server's log. */
+  codesInLog: boolean;
   /** A sign-in code sent by email. */
   emailCode: boolean;
-  /** Email and password through the API: development servers only. */
-  emailPassword: boolean;
   github: boolean;
   google: boolean;
   /** Passkeys, for people who added one in account settings. */
@@ -22,8 +22,8 @@ function isSignInMethods(value: unknown): value is SignInMethods {
     return false;
   }
   return [
+    "codesInLog",
     "emailCode",
-    "emailPassword",
     "github",
     "google",
     "passkey",

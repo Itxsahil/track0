@@ -188,7 +188,7 @@ function LoginForms() {
   if (step === "code") {
     return (
       <EmailCodeForm
-        codeInLog={methods.data.emailPassword}
+        codeInLog={methods.data.codesInLog}
         email={email.trim()}
         next={next}
         onBack={goBack}

@@ -4,9 +4,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 /**
  * Which ways of signing in a server offers: a code sent by email, Google,
  * GitHub and SSO, each switched on or off in the server's environment.
- * All of them prove who owns the email. Email and password doesn't, so
- * it's for development only: the API takes it for test accounts, but the
- * login page doesn't offer it.
+ * Every one proves who owns the email. There are no passwords, in
+ * development either.
  */
 export interface SignInConfig {
   /** A code sent by email. On unless set to false; needs email set up. */
@@ -23,15 +22,15 @@ export interface SignInConfig {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
-  /** Email and password works unless this is "production". */
+  /** Development servers also print each email code in their log. */
   NODE_ENV?: string;
 }
 
 export interface SignInMethods {
+  /** Development: each email code is also printed in the server's log. */
+  codesInLog: boolean;
   /** A sign-in code sent by email. */
   emailCode: boolean;
-  /** Email and password sign-up and sign-in: development only. */
-  emailPassword: boolean;
   github: boolean;
   google: boolean;
   /** Passkeys, for people who added one in account settings. */
@@ -54,7 +53,7 @@ export function signInMethods(
   const development = env.NODE_ENV !== "production";
   const methods: SignInMethods = {
     emailCode: (env.AUTH_EMAIL ?? true) && (development || canSendEmail),
-    emailPassword: development,
+    codesInLog: development,
     github: env.AUTH_GITHUB ?? false,
     google: env.AUTH_GOOGLE ?? false,
     passkey: env.AUTH_PASSKEY ?? true,
@@ -72,14 +71,7 @@ export function signInMethods(
   }
   // SSO is set up inside a workspace, so it can't sign up the first person
   // on a new server. In production, email codes, Google or GitHub must.
-  if (
-    !(
-      methods.emailCode ||
-      methods.emailPassword ||
-      methods.google ||
-      methods.github
-    )
-  ) {
+  if (!(methods.emailCode || methods.google || methods.github)) {
     throw new Error(
       "Nobody could sign up: turn on AUTH_GOOGLE or AUTH_GITHUB, or set up email so AUTH_EMAIL can send codes (SSO alone can't sign up the first person)"
     );
