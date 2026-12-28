@@ -40,8 +40,9 @@ export default function OnboardingPage() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
-  const [teamName, setTeamName] = useState("Engineering");
-  const [teamKey, setTeamKey] = useState("ENG");
+  // Blank: people name their own first team (no guessing "Engineering").
+  const [teamName, setTeamName] = useState("");
+  const [teamKey, setTeamKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -138,6 +139,7 @@ export default function OnboardingPage() {
                   setTeamKey(toTeamKey(event.target.value));
                 }
               }}
+              placeholder="Team name"
               value={teamName}
             />
           </div>
@@ -145,18 +147,19 @@ export default function OnboardingPage() {
             <Label htmlFor="team-key">Key</Label>
             <Input
               aria-describedby="team-key-help"
-              aria-invalid={!keyValid}
+              aria-invalid={teamKey !== "" && !keyValid}
               id="team-key"
               onChange={(event) => {
                 setKeyEdited(true);
                 setTeamKey(event.target.value.toUpperCase().slice(0, 7));
               }}
+              placeholder="KEY"
               value={teamKey}
             />
           </div>
         </div>
         <p className="text-muted-foreground -mt-3 text-xs" id="team-key-help">
-          Issues get IDs like {keyValid ? teamKey : "ENG"}-1. The key is 2–7
+          Issues get IDs like {keyValid ? teamKey : "KEY"}-1. The key is 2–7
           letters or digits.
         </p>
 
