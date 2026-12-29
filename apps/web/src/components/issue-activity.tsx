@@ -251,7 +251,7 @@ function CommentItem({ comment }: { comment: Comment }) {
         )}
       </header>
       {editing ? (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <RichTextEditor
             ariaLabel="Edit comment"
             autoFocus
@@ -322,7 +322,7 @@ function CommentComposer({ issue }: { issue: Issue }) {
   };
   return (
     <form
-      className="grid gap-2"
+      className="grid grid-cols-1 gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -373,9 +373,9 @@ export function IssueActivityFeed({ issue }: { issue: Issue }) {
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
   return (
-    <section className="grid gap-3">
+    <section className="grid grid-cols-1 gap-3">
       <h2 className="text-sm font-medium">Activity</h2>
-      <ol className="grid gap-3">
+      <ol className="grid grid-cols-1 gap-3">
         {items.map((item) =>
           item.kind === "comment" ? (
             <li key={item.comment.id}>
