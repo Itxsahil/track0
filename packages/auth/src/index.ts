@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { passkey } from "@better-auth/passkey";
 import { sso } from "@better-auth/sso";
 import type { Database } from "@track0/db";
 import * as schema from "@track0/db/schema/auth";
@@ -9,9 +10,11 @@ import { organization } from "better-auth/plugins/organization";
 
 import type { OnMembersChange } from "./audit";
 import { auditHooks, CLIENT_IP_HEADER } from "./audit";
+import { emailCode, emailCodeGuard, nameFromEmail } from "./email-code";
 import type { SignInConfig } from "./methods";
 import { methodGuard, signInMethods, socialProviders } from "./methods";
 import { ac, roles } from "./roles";
+import { signInMethodOf, workspaceSignInGuard } from "./sign-in-method";
 import {
   SSO_TOKEN_PREFIX,
   ssoGetRole,
@@ -19,6 +22,7 @@ import {
   ssoResolveUser,
   trustSsoEmail,
 } from "./sso";
+import { refuseThrowawaySignUp } from "./throwaway-email";
 
 export type { SignInMethods } from "./methods";
 export { signInMethods } from "./methods";
@@ -38,11 +42,40 @@ export function createAuth(
   desktopOrigins: readonly string[] = [],
   onMembersChange?: OnMembersChange
 ) {
-  const methods = signInMethods(env);
+  const methods = signInMethods(env, mailer.enabled);
   return betterAuth({
     // Member, invitation and workspace changes go to the audit log.
     hooks: auditHooks(database, onMembersChange),
     databaseHooks: {
+      // An email code says nothing about who someone is, so they have a name
+      // to show even if they leave before telling us theirs.
+      user: {
+        create: {
+          // However someone signs up, a throwaway address is refused unless
+          // a workspace invited it.
+          before: async (created, ctx) => {
+            if (ctx) {
+              await refuseThrowawaySignUp(ctx.context.adapter, created.email);
+            }
+            return {
+              data: { name: created.name || nameFromEmail(created.email) },
+            };
+          },
+        },
+      },
+      // Each session records how it signed in, so a workspace can allow
+      // only some ways in (Settings → Security).
+      session: {
+        create: {
+          before: (created, ctx) =>
+            Promise.resolve({
+              data: {
+                ...created,
+                signInMethod: signInMethodOf(ctx?.path, ctx?.params),
+              },
+            }),
+        },
+      },
       // SSO only signs in emails on a domain the workspace proved it owns
       // (see ssoResolveUser), so the identity provider vouches for them.
       account: { create: { after: trustSsoEmail() } },
@@ -55,18 +88,23 @@ export function createAuth(
       transaction: true,
     }),
     trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
-    // Development only (see signInMethods).
-    emailAndPassword: { enabled: methods.emailPassword },
-    socialProviders: socialProviders(env),
+    // No passwords, in development either: every way in proves the email.
+    emailAndPassword: { enabled: false },
+    socialProviders: socialProviders(env, methods),
     account: {
       // One person is one user. Signing in with Google, GitHub or SSO under
       // an email that already has a user signs in to that user, adding the
-      // new way in. Better Auth only links when both sides have verified
-      // the email: the provider (Google and GitHub say so) and the user
-      // (set by an earlier Google, GitHub or SSO sign-in). An email-and-
-      // password sign-up isn't verified, so it can't be claimed by
-      // registering someone else's address first.
-      accountLinking: { enabled: true, requireLocalEmailVerified: true },
+      // new way in. Better Auth links only when both sides proved the
+      // email, and every way in proves it: an email code, Google, GitHub
+      // (a verified address) or SSO (a verified domain).
+      accountLinking: { enabled: true },
+    },
+    session: {
+      // Read by the API, sync and Better Auth's workspace routes; never
+      // set by the browser (see the session hook above).
+      additionalFields: {
+        signInMethod: { type: "string", required: false, input: false },
+      },
     },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
@@ -113,6 +151,27 @@ export function createAuth(
       // Refuses SSO's routes when this server has switched SSO off. First,
       // so it runs before the SSO plugins' own checks.
       methodGuard(methods),
+      // Members, invitations and roles follow the workspace's allowed
+      // sign-in methods, as the API does.
+      workspaceSignInGuard(database),
+      // Signing in with a code sent by email, and only that.
+      emailCodeGuard(methods),
+      emailCode(mailer, {
+        development: env.NODE_ENV !== "production",
+        webOrigin: env.CORS_ORIGIN,
+      }),
+      // Passkeys, as in Linear: added in account settings once signed in,
+      // then a way in on their own. They're tied to the web app's domain,
+      // where the browser creates and uses them.
+      ...(methods.passkey
+        ? [
+            passkey({
+              rpID: new URL(env.CORS_ORIGIN).hostname,
+              rpName: "track0",
+              origin: env.CORS_ORIGIN,
+            }),
+          ]
+        : []),
       // Single sign-on (SAML and OIDC), free for every workspace. Owners
       // and admins connect their identity provider in Settings → SSO and
       // prove they own the email domain with a DNS record.

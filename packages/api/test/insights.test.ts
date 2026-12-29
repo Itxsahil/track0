@@ -1,4 +1,12 @@
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import {
   cycle,
@@ -28,6 +36,8 @@ import {
 
 beforeAll(migrateFresh);
 beforeEach(truncateAll);
+// A test that stops the clock (see setSystemTime) never leaves it stopped.
+afterEach(() => setSystemTime());
 
 const DAY = 24 * 60 * 60 * 1000;
 /** A Wednesday, so weeks are easy to follow: Monday is the 14th. */
@@ -150,6 +160,9 @@ describe("overview", () => {
   });
 
   test("only counts teams the caller can see", async () => {
+    // The router reads the real clock, so stop it at NOW: otherwise the
+    // issue below falls outside "the last 2 weeks" once NOW is that old.
+    setSystemTime(NOW);
     const { W, ada, bob, issue } = await setup();
     const sec = await createTeam(db, {
       ...W,

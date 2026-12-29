@@ -31,6 +31,7 @@ import {
   KeyRoundIcon,
   LayersIcon,
   LockIcon,
+  LockKeyholeIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PenSquareIcon,
@@ -390,6 +391,73 @@ function TeamSection({
 }
 
 /**
+ * The workspace's settings pages. Owners and admins also get automations,
+ * security, SSO and the audit log.
+ */
+function WorkspaceSettingsNav({
+  base,
+  isAdmin,
+  ssoOn,
+}: {
+  base: string;
+  isAdmin: boolean;
+  ssoOn: boolean;
+}) {
+  return (
+    <nav aria-label="Workspace" className="grid gap-0.5">
+      <SectionLabel>Workspace</SectionLabel>
+      <NavLink href={`${base}/settings/members`} icon={<UsersIcon />}>
+        Members
+      </NavLink>
+      <NavLink href={`${base}/settings/labels`} icon={<TagIcon />}>
+        Labels
+      </NavLink>
+      <NavLink
+        href={`${base}/settings/fields`}
+        icon={<SlidersHorizontalIcon />}
+      >
+        Custom fields
+      </NavLink>
+      <NavLink href={`${base}/settings/integrations`} icon={<PlugIcon />}>
+        Integrations
+      </NavLink>
+      <NavLink href={`${base}/settings/import`} icon={<DownloadIcon />}>
+        Import
+      </NavLink>
+      <NavLink href={`${base}/settings/agents`} icon={<BotIcon />}>
+        Agents
+      </NavLink>
+      <NavLink href={`${base}/settings/api-keys`} icon={<KeyRoundIcon />}>
+        API keys
+      </NavLink>
+      <NavLink href={`${base}/settings/webhooks`} icon={<WebhookIcon />}>
+        Webhooks
+      </NavLink>
+      {isAdmin ? (
+        <NavLink href={`${base}/settings/automations`} icon={<ZapIcon />}>
+          Automations
+        </NavLink>
+      ) : null}
+      {isAdmin ? (
+        <NavLink href={`${base}/settings/security`} icon={<LockKeyholeIcon />}>
+          Security
+        </NavLink>
+      ) : null}
+      {isAdmin && ssoOn ? (
+        <NavLink href={`${base}/settings/sso`} icon={<ShieldCheckIcon />}>
+          SSO
+        </NavLink>
+      ) : null}
+      {isAdmin ? (
+        <NavLink href={`${base}/settings/audit-log`} icon={<ScrollTextIcon />}>
+          Audit log
+        </NavLink>
+      ) : null}
+    </nav>
+  );
+}
+
+/**
  * The sidebar's right edge: drag it to resize, double-click to reset, or
  * focus it and use the arrow keys. A button, so keyboards and screen
  * readers reach it.
@@ -640,54 +708,7 @@ export function AppSidebar() {
         <SavedViews />
 
         {isGuest ? null : (
-          <nav aria-label="Workspace" className="grid gap-0.5">
-            <SectionLabel>Workspace</SectionLabel>
-            <NavLink href={`${base}/settings/members`} icon={<UsersIcon />}>
-              Members
-            </NavLink>
-            <NavLink href={`${base}/settings/labels`} icon={<TagIcon />}>
-              Labels
-            </NavLink>
-            <NavLink
-              href={`${base}/settings/fields`}
-              icon={<SlidersHorizontalIcon />}
-            >
-              Custom fields
-            </NavLink>
-            <NavLink href={`${base}/settings/integrations`} icon={<PlugIcon />}>
-              Integrations
-            </NavLink>
-            <NavLink href={`${base}/settings/import`} icon={<DownloadIcon />}>
-              Import
-            </NavLink>
-            <NavLink href={`${base}/settings/agents`} icon={<BotIcon />}>
-              Agents
-            </NavLink>
-            <NavLink href={`${base}/settings/api-keys`} icon={<KeyRoundIcon />}>
-              API keys
-            </NavLink>
-            <NavLink href={`${base}/settings/webhooks`} icon={<WebhookIcon />}>
-              Webhooks
-            </NavLink>
-            {isAdmin ? (
-              <NavLink href={`${base}/settings/automations`} icon={<ZapIcon />}>
-                Automations
-              </NavLink>
-            ) : null}
-            {isAdmin && ssoOn ? (
-              <NavLink href={`${base}/settings/sso`} icon={<ShieldCheckIcon />}>
-                SSO
-              </NavLink>
-            ) : null}
-            {isAdmin ? (
-              <NavLink
-                href={`${base}/settings/audit-log`}
-                icon={<ScrollTextIcon />}
-              >
-                Audit log
-              </NavLink>
-            ) : null}
-          </nav>
+          <WorkspaceSettingsNav base={base} isAdmin={isAdmin} ssoOn={ssoOn} />
         )}
       </div>
 
