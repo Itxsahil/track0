@@ -31,16 +31,25 @@ const zql = zeroDrizzle(schema, db);
 describe("sync tokens", () => {
   const key = zeroTokenKey("a-test-secret-that-is-long-enough-to-use");
 
-  test("name the user they were issued to until they expire", () => {
+  test("name the user and their sign-in until they expire", () => {
     const now = Date.now();
-    const { token, expiresAt } = createZeroToken(key, "user-1", now);
+    const { token, expiresAt } = createZeroToken(
+      key,
+      { userId: "user-1", signInMethod: "google" },
+      now
+    );
     expect(expiresAt).toBe(now + ZERO_TOKEN_TTL_MS);
-    expect(verifyZeroToken(key, token, now)).toBe("user-1");
+    expect(verifyZeroToken(key, token, now)).toEqual({
+      userId: "user-1",
+      signInMethod: "google",
+    });
     expect(verifyZeroToken(key, token, expiresAt)).toBeNull();
+    const unknown = createZeroToken(key, { userId: "user-1" }, now).token;
+    expect(verifyZeroToken(key, unknown, now)?.signInMethod).toBeNull();
   });
 
   test("are refused when forged or signed with another key", () => {
-    const { token } = createZeroToken(key, "user-1");
+    const { token } = createZeroToken(key, { userId: "user-1" });
     const [version, , signature] = token.split(".");
     const forgedBody = Buffer.from(
       JSON.stringify({ sub: "admin", exp: Date.now() + 60_000 })

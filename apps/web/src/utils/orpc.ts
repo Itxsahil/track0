@@ -9,6 +9,7 @@ import {
 import type { AppRouterClient } from "@track0/api/routers/index";
 import { toast } from "sonner";
 import { getServerUrl } from "@/lib/server-url";
+import { isSignInMethodError } from "@/lib/sign-in-labels";
 
 const MAX_RETRIES = 3;
 
@@ -30,6 +31,14 @@ export function createQueryClient() {
       onError: (error, query) => {
         // Queries that handle their own failure, such as the sync token.
         if (query.meta?.silent) {
+          return;
+        }
+        // The workspace's sign-in rules changed: the layout asks again and
+        // offers to sign in another way, so no message for each query.
+        if (isSignInMethodError(error)) {
+          browserQueryClient?.invalidateQueries({
+            queryKey: orpc.workspaces.access.key(),
+          });
           return;
         }
         toast.error(`Error: ${error.message}`, {

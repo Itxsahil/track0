@@ -30,7 +30,13 @@ import { Button } from "@track0/ui/components/button";
 import { cn } from "@track0/ui/lib/utils";
 import { generateKeyBetween } from "fractional-indexing";
 import { PlusIcon } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import {
@@ -371,12 +377,21 @@ function moveAcrossColumns(
   return { ...columns, [fromColumn]: source, [toColumn]: target };
 }
 
-/** Where the dropped card ends up in its column, as its two neighbours. */
-function neighboursAfterDrop(
-  column: string[],
-  issueId: string,
-  overId: string
-) {
+/** A dropped card whose move hasn't reached the issues yet. */
+interface Landing {
+  /** The board as it was dropped. */
+  columns: Columns;
+  issueId: string;
+  /** Where the card was before, to notice when the move arrives. */
+  sortOrder: string;
+  stateId: string;
+}
+
+/** How long (ms) a drop waits for its move before showing the issues again. */
+const LANDING_TIMEOUT = 2000;
+
+/** The column's order once the card is dropped, and the card's neighbours. */
+function columnAfterDrop(column: string[], issueId: string, overId: string) {
   let ids = column;
   const fromIndex = ids.indexOf(issueId);
   const overIndex = ids.indexOf(overId);
@@ -384,7 +399,11 @@ function neighboursAfterDrop(
     ids = arrayMove(ids, fromIndex, overIndex);
   }
   const index = ids.indexOf(issueId);
-  return { previousId: ids[index - 1] ?? null, nextId: ids[index + 1] ?? null };
+  return {
+    ids,
+    previousId: ids[index - 1] ?? null,
+    nextId: ids[index + 1] ?? null,
+  };
 }
 
 /** True when a drop leaves the card exactly where it was. */
@@ -423,6 +442,7 @@ export function IssueBoard({
 }) {
   const move = useMoveIssue();
   const [dragColumns, setDragColumns] = useState<Columns | null>(null);
+  const [landing, setLanding] = useState<Landing | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -444,12 +464,32 @@ export function IssueBoard({
       (grouped.get(state.id) ?? []).map((issue) => issue.id),
     ])
   );
+
+  // The move reaches the issues a moment after the drop. Until then keep the
+  // board as it was dropped, or the card would jump back to its old column.
+  const landed = landing ? issueById.get(landing.issueId) : undefined;
+  if (
+    landing &&
+    (landed?.stateId !== landing.stateId ||
+      landed.sortOrder !== landing.sortOrder)
+  ) {
+    setLanding(null);
+  }
+  useEffect(() => {
+    if (!landing) {
+      return;
+    }
+    const timer = setTimeout(() => setLanding(null), LANDING_TIMEOUT);
+    return () => clearTimeout(timer);
+  }, [landing]);
+
   // While dragging, show the order being built; otherwise the cache's.
-  const columns = dragColumns ?? serverColumns;
+  const columns = dragColumns ?? landing?.columns ?? serverColumns;
 
   function onDragStart(event: DragStartEvent) {
     setActiveId(String(event.active.id));
-    setDragColumns(serverColumns);
+    setDragColumns(columns);
+    setLanding(null);
   }
 
   // Moving across columns happens live, so the card shows where it'll land.
@@ -484,7 +524,7 @@ export function IssueBoard({
     if (!(issue && column)) {
       return;
     }
-    const { previousId, nextId } = neighboursAfterDrop(
+    const { ids, previousId, nextId } = columnAfterDrop(
       current[column] ?? [],
       issue.id,
       String(over.id)
@@ -495,6 +535,12 @@ export function IssueBoard({
     ) {
       return;
     }
+    setLanding({
+      columns: { ...current, [column]: ids },
+      issueId: issue.id,
+      sortOrder: issue.sortOrder,
+      stateId: issue.stateId,
+    });
     const state = states.find((entry) => entry.id === column);
     move.mutate({
       input: { issueId: issue.id, stateId: column, previousId, nextId },
