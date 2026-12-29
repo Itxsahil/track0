@@ -16,6 +16,7 @@ import { CLIENT_IP_HEADER } from "@track0/auth/audit";
 import { isThrowawayEmail } from "@track0/auth/throwaway-email";
 import {
   account,
+  invitation,
   member,
   session as sessionTable,
   ssoProvider,
@@ -1145,7 +1146,7 @@ describe("email codes", () => {
     expect(fragment.get("code")).toBe(otp);
   });
 
-  test("a throwaway address can't sign up, unless a workspace invited it", async () => {
+  test("a throwaway address can't sign up, even with an invitation", async () => {
     const throwaway = `ada-${crypto.randomUUID()}@mailinator.com`;
     const count = inbox.sent.length;
     const ask = () =>
@@ -1157,20 +1158,31 @@ describe("email codes", () => {
     expect(await ask()).toBe("FORBIDDEN");
     expect(inbox.sent).toHaveLength(count);
 
+    // A workspace can't invite one…
     const owner = await signUp("Owner");
     const workspace = await workspaceOf(owner);
-    await auth.api.createInvitation({
-      headers: owner.headers,
-      body: {
-        email: throwaway,
-        role: "member",
-        organizationId: workspace?.id ?? "",
-      },
+    const organizationId = workspace?.id ?? "";
+    expect(
+      await statusOf(
+        auth.api.createInvitation({
+          headers: owner.headers,
+          body: { email: throwaway, role: "member", organizationId },
+        })
+      )
+    ).toBe("BAD_REQUEST");
+
+    // …and one invited before this rule doesn't get in either.
+    await db.insert(invitation).values({
+      id: crypto.randomUUID(),
+      organizationId,
+      email: throwaway,
+      role: "member",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: owner.id,
     });
-    const invited = await production.api.signInEmailOTP({
-      body: { email: throwaway, otp: await codeFor(throwaway) },
-    });
-    expect(invited.user.email).toBe(throwaway);
+    expect(await ask()).toBe("FORBIDDEN");
+    expect(await usersWithEmail(throwaway)).toHaveLength(0);
   });
 
   test("GitHub can't sign up a throwaway address either", async () => {

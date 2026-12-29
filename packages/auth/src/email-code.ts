@@ -79,7 +79,7 @@ export function emailCodeGuard(methods: SignInMethods): BetterAuthPlugin {
     const email = String(ctx.body?.email ?? "");
     const existing = await ctx.context.internalAdapter.findUserByEmail(email);
     if (!existing) {
-      await refuseThrowawaySignUp(ctx.context.adapter, email);
+      refuseThrowawaySignUp(email);
     }
   });
   const isCodePath = (path: string) =>
