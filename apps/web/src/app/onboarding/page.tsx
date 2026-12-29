@@ -4,26 +4,20 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
+import { cn } from "@track0/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+import { useMyWorkspaces } from "@/lib/workspace";
+import { finalSlug, toSlug, typedSlug } from "@/lib/workspace-slug";
+import { useSignOut } from "@/lib/zero";
 import { client, orpc } from "@/utils/orpc";
 
-const NON_SLUG_CHARACTERS = /[^a-z0-9]+/gu;
-const EDGE_DASHES = /^-+|-+$/gu;
 const NON_KEY_CHARACTERS = /[^A-Z0-9]/gu;
 const TEAM_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,6}$/u;
 const WHITESPACE = /\s+/u;
-
-function toSlug(name: string) {
-  return name
-    .toLowerCase()
-    .replace(NON_SLUG_CHARACTERS, "-")
-    .replace(EDGE_DASHES, "")
-    .slice(0, 40);
-}
 
 /** "Platform Engineering" → "PE", "Design" → "DES". */
 function toTeamKey(name: string) {
@@ -85,17 +79,81 @@ function JoinableWorkspaces({ enabled }: { enabled: boolean }) {
   );
 }
 
+type SlugState = "idle" | "checking" | "available" | "taken";
+
+/**
+ * What the server's answer says about a URL. A failed check says nothing
+ * either way ("idle"): Create still asks the server.
+ */
+function slugStateOf(error: { code?: string } | null): SlugState {
+  if (!error) {
+    return "available";
+  }
+  return error.code === "ORGANIZATION_SLUG_ALREADY_TAKEN" ? "taken" : "idle";
+}
+
+/** How long typing pauses before the URL is checked. */
+const SLUG_CHECK_DELAY_MS = 350;
+
+/**
+ * Whether a workspace URL is free, checked as it's typed (as Linear does),
+ * so a taken one is said before Create rather than after. Names can
+ * repeat; URLs can't.
+ */
+function useSlugAvailability(slug: string) {
+  const [answer, setAnswer] = useState<{ slug: string; state: SlugState }>({
+    slug: "",
+    state: "idle",
+  });
+  useEffect(() => {
+    if (!slug) {
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      const { error } = await authClient.organization.checkSlug({ slug });
+      if (active) {
+        setAnswer({ slug, state: slugStateOf(error) });
+      }
+    }, SLUG_CHECK_DELAY_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [slug]);
+  // Someone may take it between the check and Create.
+  const markTaken = (taken: string) =>
+    setAnswer({ slug: taken, state: "taken" });
+  if (!slug) {
+    return { state: "idle" as const, markTaken };
+  }
+  return {
+    state: answer.slug === slug ? answer.state : ("checking" as const),
+    markTaken,
+  };
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const session = authClient.useSession();
   const [workspaceName, setWorkspaceName] = useState("");
-  const [slug, setSlug] = useState("");
+  // The URL field as typed; `slug` is the URL itself, without a dash at the end.
+  const [slugInput, setSlugInput] = useState("");
+  const slug = finalSlug(slugInput);
   const [slugEdited, setSlugEdited] = useState(false);
   // Blank: people name their own first team (no guessing "Engineering").
   const [teamName, setTeamName] = useState("");
   const [teamKey, setTeamKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
   const [saving, setSaving] = useState(false);
+  const slugCheck = useSlugAvailability(slug);
+  const slugTaken = slugCheck.state === "taken";
+  // People who already have a workspace can go back to it.
+  const hasWorkspaces = (useMyWorkspaces().data?.length ?? 0) > 0;
+  const signOut = useSignOut();
+  // "localhost:3001/", as Linear shows "linear.app/" (only known in the browser).
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.host), []);
 
   useEffect(() => {
     if (!(session.isPending || session.data)) {
@@ -105,7 +163,13 @@ export default function OnboardingPage() {
 
   const keyValid = TEAM_KEY_PATTERN.test(teamKey);
   const canSubmit =
-    workspaceName.trim() && slug && teamName.trim() && keyValid && !saving;
+    workspaceName.trim() &&
+    slug &&
+    !slugTaken &&
+    slugCheck.state !== "checking" &&
+    teamName.trim() &&
+    keyValid &&
+    !saving;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -117,6 +181,12 @@ export default function OnboardingPage() {
       name: workspaceName.trim(),
       slug,
     });
+    if (created.error?.code === "ORGANIZATION_ALREADY_EXISTS") {
+      // Taken since the check: say so under the URL, not in a toast.
+      slugCheck.markTaken(slug);
+      setSaving(false);
+      return;
+    }
     if (created.error || !created.data) {
       toast.error(created.error?.message ?? "Couldn't create the workspace");
       setSaving(false);
@@ -136,7 +206,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
       <JoinableWorkspaces enabled={Boolean(session.data)} />
       <form
         className="bg-card ring-foreground/10 grid w-full max-w-sm gap-5 rounded-xl p-6 ring-1"
@@ -157,7 +227,7 @@ export default function OnboardingPage() {
             onChange={(event) => {
               setWorkspaceName(event.target.value);
               if (!slugEdited) {
-                setSlug(toSlug(event.target.value));
+                setSlugInput(toSlug(event.target.value));
               }
             }}
             placeholder="Acme"
@@ -166,18 +236,39 @@ export default function OnboardingPage() {
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="workspace-slug">URL</Label>
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-muted-foreground">/</span>
-            <Input
+          <div
+            className={cn(
+              "border-input focus-within:border-ring focus-within:ring-ring/50 flex items-center overflow-hidden rounded-md border text-sm focus-within:ring-3",
+              slugTaken &&
+                "border-destructive focus-within:border-destructive focus-within:ring-destructive/20"
+            )}
+          >
+            <span className="text-muted-foreground bg-muted/50 border-input shrink-0 border-r px-2.5 py-1.5">
+              {host}/
+            </span>
+            <input
+              aria-describedby={slugTaken ? "workspace-slug-taken" : undefined}
+              aria-invalid={slugTaken}
+              className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 outline-none"
               id="workspace-slug"
               onChange={(event) => {
                 setSlugEdited(true);
-                setSlug(toSlug(event.target.value));
+                setSlugInput(typedSlug(event.target.value));
               }}
               placeholder="acme"
-              value={slug}
+              value={slugInput}
             />
           </div>
+          {slugTaken ? (
+            <p
+              className="text-destructive text-xs"
+              id="workspace-slug-taken"
+              role="alert"
+            >
+              This workspace URL is already taken. Workspace names can repeat;
+              URLs can't.
+            </p>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-[1fr_6rem] gap-2">
@@ -215,10 +306,38 @@ export default function OnboardingPage() {
           letters or digits.
         </p>
 
-        <Button disabled={!canSubmit} type="submit">
-          {saving ? "Creating…" : "Create workspace"}
-        </Button>
+        <div className="flex gap-2">
+          {hasWorkspaces ? (
+            <Button
+              className="flex-1"
+              onClick={() => router.push("/")}
+              type="button"
+              variant="outline"
+            >
+              Cancel
+            </Button>
+          ) : null}
+          <Button className="flex-1" disabled={!canSubmit} type="submit">
+            {saving ? "Creating…" : "Create workspace"}
+          </Button>
+        </div>
       </form>
+      {session.data ? (
+        // As Linear does: which account this is, and a way out of it.
+        <div className="text-muted-foreground grid justify-items-center gap-1 text-xs">
+          <span>
+            Using{" "}
+            <span className="text-foreground">{session.data.user.email}</span>
+          </span>
+          <Button
+            className="text-muted-foreground h-auto p-0 text-xs"
+            onClick={signOut}
+            variant="link"
+          >
+            Use a different email
+          </Button>
+        </div>
+      ) : null}
     </main>
   );
 }
