@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import type { ReadonlyJSONValue } from "@rocicorp/zero";
 import {
   defineMutators,
@@ -7,7 +8,14 @@ import {
 } from "@rocicorp/zero";
 import { handleMutateRequest, handleQueryRequest } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
+import {
+  allowedSignInMethods,
+  isSignInMethodAllowed,
+  SIGN_IN_METHOD_NOT_ALLOWED,
+} from "@track0/auth/sign-in-method";
 import type { Database } from "@track0/db";
+import { member } from "@track0/db/schema/auth";
+import { workspaceSecurity } from "@track0/db/schema/tracker";
 import type { Schema, ZeroContext } from "@track0/zero";
 import {
   moveIssueArgs,
@@ -18,6 +26,7 @@ import {
   setIssueLabelsArgs,
   updateIssueArgs,
 } from "@track0/zero";
+import { and, eq } from "drizzle-orm";
 
 import { assertIssueVisible, loadTeamAccess } from "./access";
 import type { Publish, RealtimeEvent } from "./realtime";
@@ -29,7 +38,9 @@ import {
   setIssueLabels,
   updateIssue,
 } from "./services/issues";
+import type { Executor } from "./services/workspaces";
 import { getMemberRole } from "./services/workspaces";
+import type { ZeroTokenHolder } from "./zero-token";
 
 /**
  * The endpoints zero-cache calls on the browser's behalf: /zero/query
@@ -38,8 +49,42 @@ import { getMemberRole } from "./services/workspaces";
  * sync token names, never for anyone the request claims to be.
  */
 
-export function handleZeroQuery(request: Request, userId: string) {
-  const ctx: ZeroContext = { userId };
+/**
+ * The workspaces this person belongs to whose allowed sign-in methods
+ * (Settings → Security) leave out the way they signed in.
+ */
+export async function blockedWorkspaces(
+  db: Executor,
+  holder: ZeroTokenHolder
+): Promise<string[]> {
+  const rows = await db
+    .select({
+      id: workspaceSecurity.workspaceId,
+      allowed: workspaceSecurity.allowedMethods,
+    })
+    .from(workspaceSecurity)
+    .innerJoin(
+      member,
+      and(
+        eq(member.organizationId, workspaceSecurity.workspaceId),
+        eq(member.userId, holder.userId)
+      )
+    );
+  return rows
+    .filter((row) => !isSignInMethodAllowed(row.allowed, holder.signInMethod))
+    .map((row) => row.id);
+}
+
+export async function handleZeroQuery(
+  request: Request,
+  holder: ZeroTokenHolder,
+  db: Executor
+) {
+  const { userId } = holder;
+  const ctx: ZeroContext = {
+    userId,
+    blockedWorkspaceIds: await blockedWorkspaces(db, holder),
+  };
   return handleQueryRequest({
     request,
     schema,
@@ -78,13 +123,21 @@ function drizzleOf(tx: {
  */
 async function assertCanChange(
   db: DrizzleTransaction,
-  userId: string,
+  ctx: ZeroContext,
   workspaceId: string,
   issueIds: (string | null | undefined)[]
 ) {
+  const { userId } = ctx;
   const role = await getMemberRole(db, workspaceId, userId);
   if (!role) {
     throw notFound("Workspace");
+  }
+  const allowed = await allowedSignInMethods(db, workspaceId);
+  if (!isSignInMethodAllowed(allowed, ctx.signInMethod)) {
+    throw new ORPCError("FORBIDDEN", {
+      message: "This workspace asks you to sign in another way",
+      data: { reason: SIGN_IN_METHOD_NOT_ALLOWED, allowed },
+    });
   }
   const access = await loadTeamAccess(db, workspaceId, userId, role);
   await Promise.all(
@@ -113,7 +166,7 @@ function serverMutators(changes: Change[]) {
         updateIssueArgs,
         async ({ args, ctx, tx }) => {
           const db = drizzleOf(tx);
-          await assertCanChange(db, ctx.userId, args.workspaceId, [
+          await assertCanChange(db, ctx, args.workspaceId, [
             args.issueId,
             args.parentId,
           ]);
@@ -132,7 +185,7 @@ function serverMutators(changes: Change[]) {
       ),
       move: defineServerMutator(moveIssueArgs, async ({ args, ctx, tx }) => {
         const db = drizzleOf(tx);
-        await assertCanChange(db, ctx.userId, args.workspaceId, [args.issueId]);
+        await assertCanChange(db, ctx, args.workspaceId, [args.issueId]);
         const moved = await moveIssue(db, { ...args, actorId: ctx.userId });
         record(args.workspaceId, moved.id, ctx.userId);
       }),
@@ -140,9 +193,7 @@ function serverMutators(changes: Change[]) {
         setIssueLabelsArgs,
         async ({ args, ctx, tx }) => {
           const db = drizzleOf(tx);
-          await assertCanChange(db, ctx.userId, args.workspaceId, [
-            args.issueId,
-          ]);
+          await assertCanChange(db, ctx, args.workspaceId, [args.issueId]);
           const result = await setIssueLabels(db, {
             ...args,
             actorId: ctx.userId,
@@ -154,9 +205,7 @@ function serverMutators(changes: Change[]) {
         setIssueArchivedArgs,
         async ({ args, ctx, tx }) => {
           const db = drizzleOf(tx);
-          await assertCanChange(db, ctx.userId, args.workspaceId, [
-            args.issueId,
-          ]);
+          await assertCanChange(db, ctx, args.workspaceId, [args.issueId]);
           const result = await setIssueArchived(db, {
             ...args,
             actorId: ctx.userId,
@@ -193,11 +242,12 @@ export function runServerMutator(
 
 export async function handleZeroMutate(
   request: Request,
-  userId: string,
+  holder: ZeroTokenHolder,
   dbProvider: ZeroDbProvider,
   publish: Publish
 ) {
-  const ctx: ZeroContext = { userId };
+  const { userId } = holder;
+  const ctx: ZeroContext = { userId, signInMethod: holder.signInMethod };
   const changes: Change[] = [];
   const response = await handleMutateRequest({
     request,

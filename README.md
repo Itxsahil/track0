@@ -97,6 +97,15 @@ The server won't start if a method is on without its keys, or in production with
 
 **One person, one user.** Signing in with GitHub, then Google, then SSO under the same email signs in to the same user each time, adding the new way in. Google or GitHub must have verified the email (an address GitHub hasn't verified doesn't count). SSO signs in to an existing user with the same email, because the workspace proved it owns the domain. Better Auth adds a new way in only when both sides proved the email, and every way in proves it. Accounts made with a password in earlier development builds lost their password in an upgrade (and were signed out if their email was never proven): signing in once with an email code proves the address, keeps their workspaces and issues, and lets Google and GitHub join after that.
 
+### Workspace sign-in settings
+
+Owners and admins choose, in **Settings → Security** (as in Linear):
+
+- **Ways to sign in:** every way the server offers, or only some (email code, Google, GitHub, passkey, SSO). Someone signed in another way sees "Acme asks you to sign in with Google or SSO" and a button to sign in again; their other workspaces aren't affected. The rule holds everywhere the workspace's data is read or changed: the API, sync, live updates and Better Auth's member and invitation routes. Each session records how it signed in. API keys aren't sign-ins, so they keep working. The person saving can't leave out the way they signed in that time, so nobody locks themselves out.
+- **Approved email domains:** people who prove an address at these domains can join as members from the onboarding page, without an invitation. A domain can be approved only by someone with a verified email there, or after it's verified in Settings → SSO. Public providers (Gmail, Outlook…) and throwaway services can't be approved.
+
+Changes go to the audit log.
+
 Workspaces are Better Auth organizations, with members, roles and invitations.
 
 ### Single sign-on (SAML and OpenID Connect)
