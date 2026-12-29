@@ -245,7 +245,7 @@ function ViewContent({ view }: { view: SavedView }) {
       >
         <IssueFilterBar teamId={team?.id} />
         {team ? (
-          <div className="bg-muted ml-2 flex gap-0.5 rounded-lg p-0.5">
+          <div className="bg-muted ml-2 hidden gap-0.5 rounded-lg p-0.5 md:flex">
             <Button
               aria-label="List view"
               aria-pressed={layout === "list"}

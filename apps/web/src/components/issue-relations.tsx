@@ -172,7 +172,7 @@ export function IssueRelations({ issue }: { issue: Issue }) {
   );
 
   return (
-    <section className="grid gap-2">
+    <section className="grid grid-cols-1 gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium">Relations</h2>
         {issue.blockedByCount > 0 ? (
@@ -195,7 +195,7 @@ export function IssueRelations({ issue }: { issue: Issue }) {
         <AddRelation issue={issue} onDone={() => setAdding(false)} />
       ) : null}
       {rows.length > 0 ? (
-        <ul className="grid gap-1">
+        <ul className="grid grid-cols-1 gap-1">
           {rows.map((relation) => (
             <li
               className="group flex items-center gap-2 text-sm"

@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LabelDot, PRIORITIES, PriorityIcon } from "@/lib/issue-meta";
 import { accept, suggest } from "@/lib/tql-suggest";
+import { useMediaQuery, VIEWPORT } from "@/lib/viewport";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -63,8 +64,12 @@ export function useIssueFilters(meId: string) {
     priority: priority === null ? undefined : Number(priority),
     query: params.get("q") || undefined,
   };
+  // Phones get the list only: a board's columns don't fit a phone, and
+  // its cards fight the page for swipes. The link keeps "view=board", so
+  // the same link opens the board on a wider screen.
+  const wide = useMediaQuery(VIEWPORT.tablet);
   const view: "list" | "board" =
-    params.get("view") === "board" ? "board" : "list";
+    wide && params.get("view") === "board" ? "board" : "list";
 
   // The App Router follows history.replaceState, so this updates
   // useSearchParams without a navigation.
