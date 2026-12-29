@@ -6,6 +6,14 @@ import type { Schema } from "./schema";
  * matches what the server sends.
  */
 export interface ZeroContext {
+  /**
+   * Workspaces whose allowed sign-in methods (Settings → Security) don't
+   * include this sign-in. Their queries return nothing. Set by the API;
+   * the browser leaves it out.
+   */
+  blockedWorkspaceIds?: readonly string[];
+  /** How the session signed in, for mutators. Set by the API. */
+  signInMethod?: string | null;
   userId: string;
 }
 

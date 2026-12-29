@@ -1,7 +1,7 @@
 import { createBuilder, defineQueries, defineQuery } from "@rocicorp/zero";
 import { z } from "zod";
 
-import "./context";
+import type { ZeroContext } from "./context";
 import { teamVisibleTo } from "./permissions";
 import { schema } from "./schema";
 
@@ -10,6 +10,15 @@ export const zql = createBuilder(schema);
 const workspaceArgs = z.object({ workspaceId: z.string().min(1) });
 const teamArgs = workspaceArgs.extend({ teamId: z.uuid() });
 const issueArgs = workspaceArgs.extend({ issueId: z.uuid() });
+
+/**
+ * The workspace a query reads, or one that matches nothing when this
+ * sign-in isn't one the workspace allows: the person is asked to sign in
+ * again, and nothing syncs meanwhile.
+ */
+function reachable(workspaceId: string, ctx: ZeroContext) {
+  return ctx.blockedWorkspaceIds?.includes(workspaceId) ? "" : workspaceId;
+}
 
 /**
  * Issues someone may see in a workspace, with what a list row or board
@@ -60,36 +69,39 @@ export const queries = defineQueries({
      * switching teams and filters reads from the browser.
      */
     workspace: defineQuery(workspaceArgs, ({ args, ctx }) =>
-      visibleIssues(args.workspaceId, ctx.userId)
+      visibleIssues(reachable(args.workspaceId, ctx), ctx.userId)
     ),
     /** One team's issues, for its list and board. */
     team: defineQuery(teamArgs, ({ args, ctx }) =>
-      visibleIssues(args.workspaceId, ctx.userId).where("teamId", args.teamId)
+      visibleIssues(reachable(args.workspaceId, ctx), ctx.userId).where(
+        "teamId",
+        args.teamId
+      )
     ),
     /** The issue a page like ENG-142 shows. */
     byNumber: defineQuery(
       teamArgs.extend({ number: z.int().positive() }),
       ({ args, ctx }) =>
-        visibleIssues(args.workspaceId, ctx.userId)
+        visibleIssues(reachable(args.workspaceId, ctx), ctx.userId)
           .where("teamId", args.teamId)
           .where("number", args.number)
           .one()
     ),
     byId: defineQuery(issueArgs, ({ args, ctx }) =>
-      visibleIssues(args.workspaceId, ctx.userId)
+      visibleIssues(reachable(args.workspaceId, ctx), ctx.userId)
         .where("id", args.issueId)
         .one()
     ),
     /** An issue's sub-issues, in board order. */
     children: defineQuery(issueArgs, ({ args, ctx }) =>
-      visibleIssues(args.workspaceId, ctx.userId).where(
+      visibleIssues(reachable(args.workspaceId, ctx), ctx.userId).where(
         "parentId",
         args.issueId
       )
     ),
     /** What the person asking is assigned, across teams. */
     mine: defineQuery(workspaceArgs, ({ args, ctx }) =>
-      visibleIssues(args.workspaceId, ctx.userId).where(
+      visibleIssues(reachable(args.workspaceId, ctx), ctx.userId).where(
         "assigneeId",
         ctx.userId
       )
@@ -99,7 +111,7 @@ export const queries = defineQueries({
     /** The teams someone can see in a workspace, with their states. */
     visible: defineQuery(workspaceArgs, ({ args, ctx }) =>
       zql.team
-        .where("workspaceId", args.workspaceId)
+        .where("workspaceId", reachable(args.workspaceId, ctx))
         .where(teamVisibleTo(ctx.userId))
         .related("states", (states) => states.orderBy("position", "asc"))
         .orderBy("name", "asc")
