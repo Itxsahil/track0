@@ -11,8 +11,9 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
+  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
@@ -255,7 +256,12 @@ function SortableCard({ issue }: { issue: Issue }) {
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      className={cn("outline-none", isDragging && "opacity-30")}
+      // The press and hold drags the card instead of opening the
+      // browser's link preview.
+      className={cn(
+        "outline-none [-webkit-touch-callout:none]",
+        isDragging && "opacity-30"
+      )}
     >
       <IssueCard issue={issue} />
     </div>
@@ -439,7 +445,12 @@ export function IssueBoard({
   const [landing, setLanding] = useState<Landing | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // On a touch screen a swipe scrolls the board; a card only picks up
+    // after a short press and hold, so a swipe can't move an issue.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 8 },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
