@@ -15,7 +15,15 @@ export const ZERO_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 interface Payload {
   exp: number;
+  /** How the session that asked for the token signed in. */
+  m?: string;
   sub: string;
+}
+
+/** Who a sync token was issued to, and how they signed in. */
+export interface ZeroTokenHolder {
+  signInMethod: string | null;
+  userId: string;
 }
 
 /** A key just for these tokens, derived from the server's auth secret. */
@@ -27,9 +35,17 @@ function sign(key: Buffer, body: string) {
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
-export function createZeroToken(key: Buffer, userId: string, now = Date.now()) {
+export function createZeroToken(
+  key: Buffer,
+  holder: { signInMethod?: string | null; userId: string },
+  now = Date.now()
+) {
   const expiresAt = now + ZERO_TOKEN_TTL_MS;
-  const payload: Payload = { sub: userId, exp: expiresAt };
+  const payload: Payload = {
+    sub: holder.userId,
+    exp: expiresAt,
+    ...(holder.signInMethod ? { m: holder.signInMethod } : {}),
+  };
   const body = `${VERSION}.${Buffer.from(JSON.stringify(payload)).toString("base64url")}`;
   return { token: `${body}.${sign(key, body)}`, expiresAt };
 }
@@ -42,16 +58,17 @@ function isPayload(value: unknown): value is Payload {
     typeof value.sub === "string" &&
     value.sub.length > 0 &&
     "exp" in value &&
-    typeof value.exp === "number"
+    typeof value.exp === "number" &&
+    (!("m" in value) || typeof value.m === "string")
   );
 }
 
-/** The user a token was issued to, or null if it's forged or expired. */
+/** Who a token was issued to, or null if it's forged or expired. */
 export function verifyZeroToken(
   key: Buffer,
   token: string,
   now = Date.now()
-): string | null {
+): ZeroTokenHolder | null {
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== VERSION) {
     return null;
@@ -71,5 +88,5 @@ export function verifyZeroToken(
   if (!isPayload(payload) || payload.exp <= now) {
     return null;
   }
-  return payload.sub;
+  return { userId: payload.sub, signInMethod: payload.m ?? null };
 }

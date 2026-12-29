@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { CommandMenuProvider } from "@/components/command-menu";
 import { CreateIssueProvider } from "@/components/create-issue-dialog";
 import Loader from "@/components/loader";
+import { WorkspaceGate } from "@/components/workspace-gate";
 import { authClient } from "@/lib/auth-client";
 import { useMyWorkspaces, WorkspaceProvider } from "@/lib/workspace";
 import { SyncProvider, useSyncPending } from "@/lib/zero";
@@ -56,30 +57,32 @@ export default function WorkspaceLayout({
   }
 
   return (
-    <SyncProvider userId={session.data.user.id}>
-      <WorkspaceProvider
-        me={{ id: session.data.user.id, name: session.data.user.name }}
-        workspace={{
-          id: workspace.id,
-          name: workspace.name,
-          slug: workspace.slug,
-        }}
-      >
-        <CreateIssueProvider>
-          <CommandMenuProvider>
-            {/* Sidebar on the window frame, the page in an inset panel (as in c0). */}
-            <div className="bg-frame flex h-svh overflow-clip">
-              <AppSidebar />
-              {/* On a phone the page fills the screen, without the frame. */}
-              <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-                <main className="bg-background border-border min-h-0 flex-1 overflow-auto md:rounded-xl md:border md:shadow-xs">
-                  {children}
-                </main>
+    <WorkspaceGate workspace={workspace}>
+      <SyncProvider userId={session.data.user.id}>
+        <WorkspaceProvider
+          me={{ id: session.data.user.id, name: session.data.user.name }}
+          workspace={{
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+          }}
+        >
+          <CreateIssueProvider>
+            <CommandMenuProvider>
+              {/* Sidebar on the window frame, the page in an inset panel (as in c0). */}
+              <div className="bg-frame flex h-svh overflow-clip">
+                <AppSidebar />
+                {/* On a phone the page fills the screen, without the frame. */}
+                <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+                  <main className="bg-background border-border min-h-0 flex-1 overflow-auto md:rounded-xl md:border md:shadow-xs">
+                    {children}
+                  </main>
+                </div>
               </div>
-            </div>
-          </CommandMenuProvider>
-        </CreateIssueProvider>
-      </WorkspaceProvider>
-    </SyncProvider>
+            </CommandMenuProvider>
+          </CreateIssueProvider>
+        </WorkspaceProvider>
+      </SyncProvider>
+    </WorkspaceGate>
   );
 }
