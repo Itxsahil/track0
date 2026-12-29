@@ -14,10 +14,15 @@ const NAMES: Record<Provider, string> = { github: "GitHub", google: "Google" };
 /** Why a Google or GitHub sign-in came back without a session. */
 export function socialErrorMessage(code: string) {
   if (code === "account_not_linked") {
-    return "That email already has a track0 account with a password. Sign in with your email and password.";
+    // The provider hasn't verified the email, or the account was made
+    // before every way in proved it (an old password account).
+    return "We couldn't add that sign-in to your account yet. Continue with email once to confirm your address, then try again. (GitHub also needs the email verified on GitHub.)";
   }
   if (code === "email_not_found") {
     return "GitHub didn't share an email address. Make one public or primary in your GitHub settings, then try again.";
+  }
+  if (code === "THROWAWAY_EMAIL") {
+    return "Throwaway email addresses can't be used for track0. Sign in with your work or personal email.";
   }
   return "Signing in didn't finish. Try again.";
 }
@@ -102,7 +107,7 @@ export default function SocialSignIn({
     <div className="grid gap-2">
       {providers.map((provider) => (
         <Button
-          className="w-full gap-2"
+          className="h-10 w-full gap-2"
           disabled={pending !== null}
           key={provider}
           onClick={() => start(provider)}

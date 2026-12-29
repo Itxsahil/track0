@@ -7,12 +7,15 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "check-types": "tsc -b"
+    "check-types": "tsc -b",
+    "throwaway-domains": "bun run scripts/update-throwaway-domains.ts"
   },
   "dependencies": {
     "@better-auth/core": "1.7.30",
     "@better-auth/drizzle-adapter": "1.7.30",
+    "@better-auth/passkey": "1.7.30",
     "@better-auth/sso": "1.7.30",
+    "@simplewebauthn/server": "13.3.3",
     "@track0/db": "workspace:*",
     "@track0/email": "workspace:*",
     "better-auth": "catalog:",

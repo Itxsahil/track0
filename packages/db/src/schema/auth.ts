@@ -2,6 +2,7 @@ import { defineRelationsPart } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -37,6 +38,11 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
+    /**
+     * How this session signed in: "email-code", "google", "github",
+     * "passkey", "sso" or "password". Workspaces can allow only some.
+     */
+    signInMethod: text("sign_in_method"),
   },
   (table) => [index("session_userId_idx").on(table.userId)]
 );
@@ -166,8 +172,49 @@ export const ssoProvider = pgTable(
   (table) => [index("sso_provider_organizationId_idx").on(table.organizationId)]
 );
 
+/**
+ * Passkeys (WebAuthn credentials) people sign in with, as Better Auth's
+ * passkey plugin stores them. Only the public key is kept.
+ */
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    /** What the person called it, such as "MacBook". */
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text("credential_id").notNull(),
+    /** Signature counter, which goes up with each use on most devices. */
+    counter: integer("counter").notNull(),
+    /** "singleDevice" or "multiDevice" (synced, as with iCloud Keychain). */
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    /** Comma-separated: "internal,hybrid". */
+    transports: text("transports"),
+    createdAt: timestamp("created_at").defaultNow(),
+    /** The authenticator's model, when it says. */
+    aaguid: text("aaguid"),
+  },
+  (table) => [
+    index("passkey_userId_idx").on(table.userId),
+    uniqueIndex("passkey_credentialID_idx").on(table.credentialID),
+  ]
+);
+
 export const authRelations = defineRelationsPart(
-  { user, session, account, verification, organization, member, invitation },
+  {
+    user,
+    session,
+    account,
+    verification,
+    organization,
+    member,
+    invitation,
+    passkey,
+  },
   (r) => ({
     user: {
       sessions: r.many.session({
@@ -185,6 +232,16 @@ export const authRelations = defineRelationsPart(
       invitations: r.many.invitation({
         from: r.user.id,
         to: r.invitation.inviterId,
+      }),
+      passkeys: r.many.passkey({
+        from: r.user.id,
+        to: r.passkey.userId,
+      }),
+    },
+    passkey: {
+      user: r.one.user({
+        from: r.passkey.userId,
+        to: r.user.id,
       }),
     },
     session: {

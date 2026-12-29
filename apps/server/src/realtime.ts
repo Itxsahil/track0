@@ -8,6 +8,10 @@ import {
 } from "@track0/api/realtime-audience";
 import { getMemberRole, isMember } from "@track0/api/services/workspaces";
 import type { Auth } from "@track0/auth";
+import {
+  allowedSignInMethods,
+  isSignInMethodAllowed,
+} from "@track0/auth/sign-in-method";
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 
 import { db } from "./db";
@@ -16,6 +20,8 @@ import { ENV } from "./env.server";
 export interface SocketData {
   /** What this person can see, cached for ACCESS_TTL_MS. */
   access?: { loadedAt: number; value: TeamAccess };
+  /** How the session signed in, checked against the workspace's rules. */
+  signInMethod: string | null;
   userId: string;
   workspaceId: string;
 }
@@ -30,6 +36,8 @@ type Socket = ServerWebSocket<SocketData>;
 const ACCESS_TTL_MS = 30_000;
 /** Closes a socket whose person left the workspace. */
 const CLOSE_REMOVED = 4403;
+/** The workspace's sign-in rules don't allow this session any more. */
+const CLOSE_SIGN_IN = 4401;
 
 /**
  * Open sockets by workspace. This lives in one process, which is enough
@@ -52,10 +60,18 @@ async function accessOf(socket: Socket): Promise<TeamAccess | null> {
   if (cached && Date.now() - cached.loadedAt < ACCESS_TTL_MS) {
     return cached.value;
   }
-  const { workspaceId, userId } = socket.data;
+  const { workspaceId, userId, signInMethod } = socket.data;
   const role = await getMemberRole(db, workspaceId, userId);
   if (!role) {
     socket.close(CLOSE_REMOVED, "No longer a member of this workspace");
+    return null;
+  }
+  const allowed = await allowedSignInMethods(db, workspaceId);
+  if (!isSignInMethodAllowed(allowed, signInMethod)) {
+    socket.close(
+      CLOSE_SIGN_IN,
+      "This workspace asks you to sign in another way"
+    );
     return null;
   }
   const value = await loadTeamAccess(db, workspaceId, userId, role);
@@ -144,8 +160,13 @@ export async function upgradeToWebSocket(
   if (!(await isMember(db, workspaceId, session.user.id))) {
     return new Response("Workspace not found", { status: 404 });
   }
+  const signInMethod = session.session.signInMethod ?? null;
+  const allowed = await allowedSignInMethods(db, workspaceId);
+  if (!isSignInMethodAllowed(allowed, signInMethod)) {
+    return new Response("Sign in another way", { status: 403 });
+  }
   const upgraded = server.upgrade(request, {
-    data: { userId: session.user.id, workspaceId },
+    data: { userId: session.user.id, workspaceId, signInMethod },
   });
   return upgraded ? undefined : new Response("Upgrade failed", { status: 400 });
 }

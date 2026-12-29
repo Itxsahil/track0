@@ -21,6 +21,9 @@ function isRealtimeEvent(value: unknown): value is RealtimeEvent {
  * Keeps this tab in sync with changes made elsewhere: each event names
  * what changed, and the matching queries refetch.
  */
+/** The server closes with this when the workspace's sign-in rules change. */
+const CLOSE_SIGN_IN = 4401;
+
 export function useRealtime(workspaceId: string) {
   const queryClient = useQueryClient();
 
@@ -106,9 +109,15 @@ export function useRealtime(workspaceId: string) {
           // Ignore anything that isn't an event.
         }
       });
-      socket.addEventListener("close", () => {
+      socket.addEventListener("close", (event) => {
         if (stopped) {
           return;
+        }
+        // The workspace's sign-in rules no longer allow this session.
+        if (event.code === CLOSE_SIGN_IN) {
+          queryClient.invalidateQueries({
+            queryKey: orpc.workspaces.access.key(),
+          });
         }
         retryTimer = setTimeout(connect, retryDelay);
         retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS);

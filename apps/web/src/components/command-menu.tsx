@@ -18,6 +18,7 @@ import {
   PenSquareIcon,
   SearchIcon,
   TagIcon,
+  UserCogIcon,
   UsersIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -323,6 +324,13 @@ function RootCommands({
             </Command.Item>
           </>
         )}
+        <Command.Item
+          className={itemClass}
+          keywords={["passkey", "sessions", "profile", "sign out"]}
+          onSelect={() => go("/settings/account")}
+        >
+          <UserCogIcon className="size-4" /> Account settings
+        </Command.Item>
       </Command.Group>
       {query ? (
         <Command.Group className={groupClass} heading="Issues">
