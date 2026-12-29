@@ -1,4 +1,3 @@
-import type { GenericEndpointContext } from "@better-auth/core";
 import { APIError } from "better-auth/api";
 
 // Throwaway (disposable) email domains, from the public-domain list at
@@ -26,34 +25,32 @@ export function isThrowawayEmail(email: string): boolean {
   return false;
 }
 
-type Adapter = GenericEndpointContext["context"]["adapter"];
-
-/**
- * True when a workspace has a pending invitation for this email. Its
- * owners or admins vouched for the address, so it may join whatever it is.
- */
-async function isInvited(adapter: Adapter, email: string) {
-  const invitations = await adapter.findMany<{ expiresAt: Date | string }>({
-    model: "invitation",
-    where: [
-      { field: "email", value: email.trim().toLowerCase() },
-      { field: "status", value: "pending" },
-    ],
-  });
-  const now = Date.now();
-  return invitations.some((row) => new Date(row.expiresAt).getTime() > now);
-}
-
 /**
  * Refuses to make an account for a throwaway address, however someone
- * signs up (an email code, Google, GitHub or SSO), unless a workspace
- * invited it. Accounts that already exist aren't affected.
+ * signs up (an email code, Google, GitHub or SSO). Not even an invitation
+ * lets one in: workspaces can't invite such addresses (see
+ * refuseThrowawayInvitation), and older invitations to them don't count.
+ * Accounts that already exist aren't affected.
  */
-export async function refuseThrowawaySignUp(adapter: Adapter, email: string) {
-  if (isThrowawayEmail(email) && !(await isInvited(adapter, email))) {
+export function refuseThrowawaySignUp(email: string) {
+  if (isThrowawayEmail(email)) {
     throw new APIError("FORBIDDEN", {
       code: "THROWAWAY_EMAIL",
       message: THROWAWAY_EMAIL_MESSAGE,
+    });
+  }
+}
+
+/**
+ * Refuses to invite a throwaway address to a workspace, so an invitation
+ * can't become a way around the sign-up check.
+ */
+export function refuseThrowawayInvitation(email: string) {
+  if (isThrowawayEmail(email)) {
+    throw new APIError("BAD_REQUEST", {
+      code: "THROWAWAY_EMAIL",
+      message:
+        "Throwaway email addresses can't be invited. Ask for their work or personal email.",
     });
   }
 }
