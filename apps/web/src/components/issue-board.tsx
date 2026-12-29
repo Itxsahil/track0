@@ -308,7 +308,7 @@ function Column({
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div
           className={cn(
-            "min-h-24 flex-1 overflow-y-auto overscroll-contain rounded-b-xl p-2 pt-1 transition-colors",
+            "min-h-24 flex-1 overflow-y-auto overscroll-y-contain rounded-b-xl p-2 pt-1 transition-colors",
             isOver && "bg-muted"
           )}
           ref={(node) => {
@@ -570,7 +570,14 @@ export function IssueBoard({
       sensors={sensors}
     >
       {/* On a phone the lanes snap into place as you swipe across them. */}
-      <div className="flex h-full snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto p-4 md:snap-none md:p-6">
+      <div
+        className={cn(
+          "flex h-full scroll-px-4 gap-3 overflow-x-auto p-4 md:snap-none md:p-6",
+          // Snapping would turn each step of the drag's auto-scroll into a
+          // whole column, so a card couldn't stop at the next one.
+          activeId ? "snap-none" : "snap-x snap-mandatory"
+        )}
+      >
         {states.map((state) => (
           <Column
             activeId={activeId}

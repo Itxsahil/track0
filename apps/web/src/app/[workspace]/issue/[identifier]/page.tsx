@@ -102,7 +102,7 @@ function Description({ issue }: { issue: Issue }) {
 
   if (editing) {
     return (
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <RichTextEditor
           ariaLabel="Description"
           autoFocus
@@ -220,7 +220,7 @@ function SubIssues({ issue }: { issue: Issue }) {
   const { open } = useCreateIssue();
   const synced = useSyncEnabled();
   return (
-    <section className="grid gap-2">
+    <section className="grid grid-cols-1 gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium">Sub-issues</h2>
         {issue.subIssueCount > 0 && (

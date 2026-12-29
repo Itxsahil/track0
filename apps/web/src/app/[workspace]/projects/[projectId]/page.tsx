@@ -96,7 +96,7 @@ function Description({ project }: { project: ProjectDetail }) {
   };
   if (editing) {
     return (
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <Textarea
           aria-label="Description"
           autoFocus
@@ -234,7 +234,7 @@ function Milestones({ project }: { project: ProjectDetail }) {
     onError: (error) => toast.error(error.message),
   });
   return (
-    <section className="grid gap-2">
+    <section className="grid grid-cols-1 gap-2">
       <h2 className="text-sm font-medium">Milestones</h2>
       <div className="-mx-4 border-t md:-mx-6">
         {project.milestones.map((milestone) => (
@@ -277,7 +277,7 @@ function ProjectIssues({ project }: { project: ProjectDetail }) {
     })
   );
   return (
-    <section className="grid gap-2">
+    <section className="grid grid-cols-1 gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium">Issues</h2>
         <Button
