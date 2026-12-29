@@ -22,7 +22,10 @@ import {
   ssoResolveUser,
   trustSsoEmail,
 } from "./sso";
-import { refuseThrowawaySignUp } from "./throwaway-email";
+import {
+  refuseThrowawayInvitation,
+  refuseThrowawaySignUp,
+} from "./throwaway-email";
 
 export type { SignInMethods } from "./methods";
 export { signInMethods } from "./methods";
@@ -51,15 +54,14 @@ export function createAuth(
       // to show even if they leave before telling us theirs.
       user: {
         create: {
-          // However someone signs up, a throwaway address is refused unless
-          // a workspace invited it.
-          before: async (created, ctx) => {
+          // However someone signs up, a throwaway address is refused.
+          before: (created, ctx) => {
             if (ctx) {
-              await refuseThrowawaySignUp(ctx.context.adapter, created.email);
+              refuseThrowawaySignUp(created.email);
             }
-            return {
+            return Promise.resolve({
               data: { name: created.name || nameFromEmail(created.email) },
-            };
+            });
           },
         },
       },
@@ -125,6 +127,14 @@ export function createAuth(
         roles,
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
+        organizationHooks: {
+          // A throwaway address couldn't sign up to accept, and an invitation
+          // mustn't be a way around that.
+          beforeCreateInvitation: ({ invitation }) => {
+            refuseThrowawayInvitation(invitation.email);
+            return Promise.resolve();
+          },
+        },
         sendInvitationEmail: async ({
           email,
           id,
