@@ -111,7 +111,9 @@ export function recordingPublish() {
 /** The API context a signed-in request from this user would get. */
 export function contextFor(
   signedIn: TestUser | null,
-  publish: Publish = () => undefined
+  publish: Publish = () => undefined,
+  /** How the session signed in (see Settings → Security). */
+  signInMethod: string | null = null
 ): Context {
   if (!signedIn) {
     return { db, publish, session: null };
@@ -129,6 +131,7 @@ export function contextFor(
       ipAddress: null,
       userAgent: null,
       activeOrganizationId: null,
+      signInMethod,
     },
   };
   return { db, publish, session };
