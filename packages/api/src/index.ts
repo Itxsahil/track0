@@ -1,5 +1,10 @@
 import { ORPCError, os } from "@orpc/server";
 import type { Session } from "@track0/auth";
+import {
+  allowedSignInMethods,
+  isSignInMethodAllowed,
+  SIGN_IN_METHOD_NOT_ALLOWED,
+} from "@track0/auth/sign-in-method";
 import { loadTeamAccess } from "./access";
 import type { Context } from "./context";
 import { getMemberRole } from "./services/workspaces";
@@ -43,6 +48,19 @@ export const requireWorkspaceMember = os
       // NOT_FOUND rather than FORBIDDEN, so the API doesn't reveal which
       // workspace ids exist.
       throw new ORPCError("NOT_FOUND", { message: "Workspace not found" });
+    }
+    // The workspace may allow only some ways in (Settings → Security).
+    // API keys aren't sign-ins, so they keep working, as in Linear.
+    if (!context.apiKey) {
+      const allowed = await allowedSignInMethods(context.db, input.workspaceId);
+      if (
+        !isSignInMethodAllowed(allowed, context.session.session.signInMethod)
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message: "This workspace asks you to sign in another way",
+          data: { reason: SIGN_IN_METHOD_NOT_ALLOWED, allowed },
+        });
+      }
     }
     const access = await loadTeamAccess(
       context.db,

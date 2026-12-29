@@ -21,6 +21,7 @@ import {
 import SocialSignIn, { socialErrorMessage } from "@/components/social-sign-in";
 import SsoSignInForm, { ssoErrorMessage } from "@/components/sso-sign-in-form";
 import { safeNextPath } from "@/lib/redirect";
+import { listMethods } from "@/lib/sign-in-labels";
 import type { SignInMethods } from "@/lib/sign-in-methods";
 import { useSignInMethods } from "@/lib/sign-in-methods";
 
@@ -117,6 +118,27 @@ function SignInOptions({
   );
 }
 
+/**
+ * The methods to offer: all the server's, or, when a workspace sent the
+ * person here, only those it accepts.
+ */
+function onlyAskedFor(
+  methods: SignInMethods,
+  askedFor: readonly string[]
+): SignInMethods {
+  if (askedFor.length === 0) {
+    return methods;
+  }
+  return {
+    ...methods,
+    emailCode: methods.emailCode && askedFor.includes("email-code"),
+    google: methods.google && askedFor.includes("google"),
+    github: methods.github && askedFor.includes("github"),
+    passkey: methods.passkey && askedFor.includes("passkey"),
+    sso: methods.sso && askedFor.includes("sso"),
+  };
+}
+
 function LoginForms() {
   const params = useSearchParams();
   const methods = useSignInMethods();
@@ -175,8 +197,16 @@ function LoginForms() {
       />
     );
   }
+  // Sent here by a workspace that allows only some ways in.
+  const askedBy = params.get("workspace");
+  const askedFor = params.get("methods")?.split(",").filter(Boolean) ?? [];
   return (
     <>
+      {askedBy && askedFor.length > 0 ? (
+        <p className="bg-muted mb-5 rounded-md px-3 py-2 text-center text-sm">
+          {askedBy} asks you to sign in with {listMethods(askedFor)}.
+        </p>
+      ) : null}
       {error ? (
         <ErrorNote>
           {isSocial ? socialErrorMessage(error) : ssoErrorMessage(error)}
@@ -184,7 +214,7 @@ function LoginForms() {
       ) : null}
       <SignInOptions
         email={email}
-        methods={methods.data}
+        methods={onlyAskedFor(methods.data, askedFor)}
         next={next}
         onCodeSent={() => setStep("code")}
         onEmailChange={setEmail}
