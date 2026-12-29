@@ -453,6 +453,14 @@ export async function handleMcpRequest(
   request: Request,
   base: Omit<Context, "session" | "apiKey">
 ): Promise<Response> {
+  // A GET asks for a stream of messages from the server. There are none to
+  // send, and an idle stream gets dropped, so clients would reconnect forever.
+  if (request.method === "GET") {
+    return new Response(null, {
+      status: 405,
+      headers: { allow: "POST, DELETE" },
+    });
+  }
   const context = await publicApiContext(base, request.headers);
   if (!(context.session && context.apiKey)) {
     return new Response(UNAUTHORIZED_BODY, {
