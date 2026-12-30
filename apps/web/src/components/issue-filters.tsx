@@ -331,7 +331,7 @@ function QueryInput() {
         aria-autocomplete="list"
         aria-invalid={error ? true : undefined}
         aria-label="Filter with a query"
-        className="h-8 w-full pr-7 pl-7 font-mono text-xs transition-[width] sm:w-60 sm:focus:w-[26rem]"
+        className="h-8 w-full pr-7 pl-7 font-mono text-xs transition-[width] sm:w-48 sm:focus:w-[26rem] 2xl:w-60 2xl:focus:w-[26rem]"
         onBlur={() => setFocused(false)}
         onChange={(event) =>
           edit(

@@ -43,16 +43,20 @@ export function PageHeader({
   const ref = usePageHeaderHeight();
   return (
     <header
-      className="bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 backdrop-blur md:px-6"
+      className="bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 backdrop-blur sm:flex-nowrap md:px-6"
       ref={ref}
     >
       <NavTrigger />
       <h1 className="min-w-0 flex-1 text-sm font-medium sm:flex-none">
         {title}
       </h1>
-      {/* On a phone the page's actions take their own row under the title. */}
+      {/*
+        On a phone the page's actions take their own row under the title.
+        Wider, they fill the space between the title and your menu and only
+        the actions that don't fit wrap, so the title row stays put.
+      */}
       {children ? (
-        <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
+        <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end">
           {children}
         </div>
       ) : null}
