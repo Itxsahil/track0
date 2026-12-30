@@ -128,6 +128,7 @@ export default function TeamCyclesPage() {
             hasPlannedCycles={false}
             team={team}
             trigger={<Button size="sm">Turn on cycles</Button>}
+            turnOn
           />
         </div>
       ) : null}
