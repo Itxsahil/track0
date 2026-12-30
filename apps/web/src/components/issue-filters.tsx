@@ -14,7 +14,7 @@ import { cn } from "@track0/ui/lib/utils";
 import { CircleHelpIcon, SearchIcon, XIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
+import type { IssueLayout } from "@/lib/issue-layout";
 import { LabelDot, PRIORITIES, PriorityIcon } from "@/lib/issue-meta";
 import { accept, suggest } from "@/lib/tql-suggest";
 import { useMediaQuery, VIEWPORT } from "@/lib/viewport";
@@ -52,9 +52,13 @@ function parseAssignee(
 
 /**
  * Filters and the view live in the URL (?assignee=me&priority=1&view=board),
- * so a filtered view can be bookmarked and shared.
+ * so a filtered view can be bookmarked and shared. A URL that doesn't say
+ * which view opens in `savedLayout`.
  */
-export function useIssueFilters(meId: string) {
+export function useIssueFilters(
+  meId: string,
+  savedLayout: IssueLayout = "list"
+) {
   const params = useSearchParams();
   const assignee = params.get("assignee");
   const priority = params.get("priority");
@@ -68,8 +72,8 @@ export function useIssueFilters(meId: string) {
   // its cards fight the page for swipes. The link keeps "view=board", so
   // the same link opens the board on a wider screen.
   const wide = useMediaQuery(VIEWPORT.tablet);
-  const view: "list" | "board" =
-    wide && params.get("view") === "board" ? "board" : "list";
+  const view: IssueLayout =
+    wide && (params.get("view") ?? savedLayout) === "board" ? "board" : "list";
 
   // The App Router follows history.replaceState, so this updates
   // useSearchParams without a navigation.
