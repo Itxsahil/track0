@@ -664,7 +664,7 @@ export function AppSidebar() {
     <>
       <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-3 [&::-webkit-scrollbar]:hidden">
         <button
-          className="border-border/70 bg-background/60 text-muted-foreground hover:bg-background hover:text-foreground flex h-8 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors"
+          className="border-border/70 bg-background/60 text-muted-foreground hover:bg-background hover:text-foreground flex h-8 shrink-0 items-center gap-2.5 rounded-md border px-3 text-sm transition-colors"
           onClick={openSearch}
           type="button"
         >
