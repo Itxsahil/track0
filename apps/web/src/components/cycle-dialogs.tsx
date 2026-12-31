@@ -2,7 +2,6 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
-import { Checkbox } from "@track0/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +11,15 @@ import {
 } from "@track0/ui/components/dialog";
 import { Input } from "@track0/ui/components/input";
 import { Label } from "@track0/ui/components/label";
+import { Switch } from "@track0/ui/components/switch";
+import { cn } from "@track0/ui/lib/utils";
 import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { DatePicker } from "@/components/date-picker";
-import { startOfLocalDay, toDateInput } from "@/lib/cycles";
+import { plannedCycles } from "@/lib/cycle-plan";
+import { cycleDates, startOfLocalDay, toDateInput } from "@/lib/cycles";
 import type { Cycle, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
@@ -25,9 +27,6 @@ import { client, orpc } from "@/utils/orpc";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DURATIONS = [1, 2, 3, 4, 6, 8] as const;
 const UPCOMING = [0, 1, 2, 3, 4, 5, 6] as const;
-
-const selectClass =
-  "border-input dark:bg-input/30 h-8 w-full border bg-transparent px-2 text-xs";
 
 function useRefreshCycles() {
   const queryClient = useQueryClient();
@@ -37,22 +36,119 @@ function useRefreshCycles() {
   };
 }
 
+const weeksLabel = (weeks: number) =>
+  weeks === 1 ? "1 week" : `${weeks} weeks`;
+
+/** One choice out of a few numbers, shown side by side. */
+function NumberChoice({
+  legend,
+  hint,
+  name,
+  options,
+  value,
+  optionLabel,
+  onChange,
+}: {
+  legend: string;
+  hint: string;
+  name: string;
+  options: readonly number[];
+  value: number;
+  /** What a screen reader says for an option, such as "2 weeks". */
+  optionLabel: (option: number) => string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 flex w-full items-baseline justify-between gap-3">
+        <span className="font-medium">{legend}</span>
+        <span className="text-muted-foreground text-xs">{hint}</span>
+      </legend>
+      <div className="bg-muted flex gap-0.5 rounded-lg p-0.5">
+        {options.map((option) => (
+          <label
+            className="text-muted-foreground hover:text-foreground has-checked:bg-background has-checked:text-foreground has-checked:ring-border/60 has-focus-visible:ring-ring/50 flex h-8 flex-1 cursor-pointer items-center justify-center rounded-md text-sm tabular-nums transition-colors has-checked:shadow-xs has-checked:ring-1 has-focus-visible:ring-3"
+            key={option}
+          >
+            <input
+              aria-label={optionLabel(option)}
+              checked={option === value}
+              className="sr-only"
+              name={name}
+              onChange={() => onChange(option)}
+              type="radio"
+              value={option}
+            />
+            {option}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The cycles that saving will make, so there's no guessing at the dates. */
+function CyclePlanPreview({
+  firstStart,
+  weeks,
+  upcoming,
+}: {
+  firstStart: Date;
+  weeks: number;
+  upcoming: number;
+}) {
+  return (
+    <div className="grid gap-2">
+      <p className="font-medium">What you'll get</p>
+      <ol className="divide-border/60 max-h-44 divide-y overflow-y-auto rounded-lg border text-xs">
+        {plannedCycles(firstStart, weeks, upcoming).map((cycle, index) => (
+          <li
+            className="flex items-center justify-between gap-3 px-3 py-2"
+            key={cycle.startsAt.getTime()}
+          >
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "size-1.5 rounded-full",
+                  index === 0 ? "bg-brand" : "bg-muted-foreground/40"
+                )}
+              />
+              {index === 0 ? "First cycle" : "Then"}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {cycleDates(cycle)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function CycleSettingsForm({
   team,
   hasPlannedCycles,
+  turnOn,
   onDone,
 }: {
   team: Team;
   hasPlannedCycles: boolean;
+  turnOn: boolean;
   onDone: () => void;
 }) {
   const { workspace } = useWorkspace();
   const refresh = useRefreshCycles();
-  const [enabled, setEnabled] = useState(team.cyclesEnabled);
+  const [enabled, setEnabled] = useState(turnOn || team.cyclesEnabled);
   const [weeks, setWeeks] = useState(team.cycleDurationWeeks);
   const [upcoming, setUpcoming] = useState(team.upcomingCycleCount);
   const [firstStart, setFirstStart] = useState(toDateInput(new Date()));
-  const askFirstStart = enabled && !team.cyclesEnabled && !hasPlannedCycles;
+  const turningOn = enabled && !team.cyclesEnabled;
+  const askFirstStart = turningOn && !hasPlannedCycles;
+  const changed =
+    enabled !== team.cyclesEnabled ||
+    weeks !== team.cycleDurationWeeks ||
+    upcoming !== team.upcomingCycleCount;
 
   const save = useMutation({
     mutationFn: () =>
@@ -75,74 +171,89 @@ function CycleSettingsForm({
 
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
       }}
     >
-      <DialogTitle>Cycles for {team.name}</DialogTitle>
-      <Label className="flex items-start gap-2 text-xs font-normal">
-        <Checkbox
-          checked={enabled}
-          onCheckedChange={(checked) => setEnabled(checked)}
-        />
-        <span>
-          Plan cycles automatically. When a cycle ends, its unfinished issues
-          move to the next one.
-        </span>
-      </Label>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="cycle-weeks">Length</Label>
-          <select
-            className={selectClass}
-            id="cycle-weeks"
-            onChange={(event) => setWeeks(Number(event.target.value))}
-            value={weeks}
+      <DialogTitle className="pr-8 leading-snug">
+        Cycles for {team.name}
+      </DialogTitle>
+      <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+        <div className="grid gap-1">
+          <Label htmlFor="cycle-auto">Plan cycles automatically</Label>
+          <p
+            className="text-muted-foreground text-xs text-pretty"
+            id="cycle-auto-hint"
           >
-            {DURATIONS.map((value) => (
-              <option key={value} value={value}>
-                {value === 1 ? "1 week" : `${value} weeks`}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="cycle-upcoming">Plan ahead</Label>
-          <select
-            className={selectClass}
-            id="cycle-upcoming"
-            onChange={(event) => setUpcoming(Number(event.target.value))}
-            value={upcoming}
-          >
-            {UPCOMING.map((value) => (
-              <option key={value} value={value}>
-                {value === 1 ? "1 cycle" : `${value} cycles`}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {askFirstStart ? (
-        <div className="grid gap-1.5">
-          <Label htmlFor="cycle-first-start">First cycle starts</Label>
-          <DatePicker
-            clearable={false}
-            id="cycle-first-start"
-            onChange={(next) => setFirstStart(next ?? "")}
-            placeholder="Pick a day"
-            value={firstStart}
-            variant="outline"
-          />
-          <p className="text-muted-foreground text-[11px]">
-            Later cycles start on the same weekday.
+            {enabled
+              ? "When a cycle ends, its unfinished issues move to the next one."
+              : "Off: you add each cycle yourself with New cycle."}
           </p>
         </div>
+        <Switch
+          aria-describedby="cycle-auto-hint"
+          checked={enabled}
+          id="cycle-auto"
+          onCheckedChange={(checked) => setEnabled(checked)}
+        />
+      </div>
+      <NumberChoice
+        hint="Weeks"
+        legend="Cycle length"
+        name="cycle-weeks"
+        onChange={setWeeks}
+        optionLabel={weeksLabel}
+        options={DURATIONS}
+        value={weeks}
+      />
+      {enabled ? (
+        <NumberChoice
+          hint="Cycles after the current one"
+          legend="Plan ahead"
+          name="cycle-upcoming"
+          onChange={setUpcoming}
+          optionLabel={(count) => (count === 1 ? "1 cycle" : `${count} cycles`)}
+          options={UPCOMING}
+          value={upcoming}
+        />
+      ) : null}
+      {askFirstStart ? (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="cycle-first-start">First cycle starts</Label>
+            <DatePicker
+              clearable={false}
+              id="cycle-first-start"
+              onChange={(next) => setFirstStart(next ?? "")}
+              placeholder="Pick a day"
+              value={firstStart}
+              variant="outline"
+            />
+          </div>
+          {firstStart ? (
+            <CyclePlanPreview
+              firstStart={startOfLocalDay(firstStart)}
+              upcoming={upcoming}
+              weeks={weeks}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {hasPlannedCycles && changed ? (
+        <p className="text-muted-foreground text-xs">
+          Cycles already planned keep their dates.
+        </p>
       ) : null}
       <DialogFooter>
-        <Button disabled={save.isPending} type="submit">
-          Save
+        <Button
+          disabled={
+            !changed || (askFirstStart && !firstStart) || save.isPending
+          }
+          type="submit"
+        >
+          {turningOn ? "Turn on cycles" : "Save"}
         </Button>
       </DialogFooter>
     </form>
@@ -153,10 +264,13 @@ function CycleSettingsForm({
 export function CycleSettingsDialog({
   team,
   hasPlannedCycles,
+  turnOn = false,
   trigger,
 }: {
   team: Team;
   hasPlannedCycles: boolean;
+  /** Opens with cycles switched on, for a "Turn on cycles" button. */
+  turnOn?: boolean;
   trigger?: React.ReactElement;
 }) {
   const [open, setOpen] = useState(false);
@@ -178,6 +292,7 @@ export function CycleSettingsDialog({
             hasPlannedCycles={hasPlannedCycles}
             onDone={() => setOpen(false)}
             team={team}
+            turnOn={turnOn}
           />
         ) : null}
       </DialogContent>

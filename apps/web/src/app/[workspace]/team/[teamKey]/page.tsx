@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@track0/ui/components/button";
 import { KanbanIcon, ListIcon, PlusIcon } from "lucide-react";
 import { useParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 
 import { useCreateIssue } from "@/components/create-issue-dialog";
 import { IssueBoard } from "@/components/issue-board";
@@ -15,8 +15,10 @@ import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { SaveViewButton } from "@/components/save-view-dialog";
 import { TeamTabs } from "@/components/team-tabs";
+import type { IssueLayout } from "@/lib/issue-layout";
 import { useSyncedTeamIssues, useSyncedTeamStates } from "@/lib/synced-issues";
-import type { Issue, WorkflowState } from "@/lib/types";
+import { useTeamLayout } from "@/lib/team-layout";
+import type { Issue, Team, WorkflowState } from "@/lib/types";
 import { useTeamStates, useWorkspace } from "@/lib/workspace";
 import { useSyncEnabled } from "@/lib/zero";
 import { orpc } from "@/utils/orpc";
@@ -31,7 +33,7 @@ function IssuesView({
 }: {
   issues: Issue[];
   states: WorkflowState[];
-  view: "list" | "board";
+  view: IssueLayout;
   sorted: boolean;
 }) {
   if (view === "board") {
@@ -53,7 +55,7 @@ function ApiIssues({
 }: {
   teamId: string;
   filters: IssueFilters;
-  view: "list" | "board";
+  view: IssueLayout;
   sorted: boolean;
 }) {
   const { workspace } = useWorkspace();
@@ -94,7 +96,7 @@ function SyncedIssues({
 }: {
   teamId: string;
   filters: IssueFilters;
-  view: "list" | "board";
+  view: IssueLayout;
 }) {
   const { workspace } = useWorkspace();
   const issues = useSyncedTeamIssues(workspace.id, teamId);
@@ -119,23 +121,26 @@ function SyncedIssues({
   );
 }
 
-function TeamIssues() {
-  const { teamKey } = useParams<{ teamKey: string }>();
-  const { teams, me, ready } = useWorkspace();
-  const team = teams.find((entry) => entry.key === teamKey.toUpperCase());
-  const { filters, view, set, active, sorted } = useIssueFilters(me.id);
+function TeamIssues({ team }: { team: Team }) {
+  const { me } = useWorkspace();
+  const { layout, saveLayout } = useTeamLayout(team.id);
+  const { filters, view, set, active, params, sorted } = useIssueFilters(
+    me.id,
+    layout
+  );
   const { open } = useCreateIssue();
   // A TQL query is compiled on the server, so it still goes to the API.
   const synced = useSyncEnabled() && !filters.query;
 
-  if (!ready) {
-    return <Loader />;
-  }
-  if (!team) {
-    return (
-      <p className="p-8 text-sm">There's no team with the key {teamKey}.</p>
-    );
-  }
+  // Put the remembered board in the URL too, so a copied link or a saved
+  // view opens the same way for everyone.
+  useEffect(() => {
+    if (layout === "board" && !params.has("view")) {
+      const next = new URLSearchParams(params);
+      next.set("view", "board");
+      window.history.replaceState(null, "", `?${next}`);
+    }
+  }, [layout, params]);
 
   return (
     <div
@@ -157,7 +162,10 @@ function TeamIssues() {
                 ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
                 : undefined
             }
-            onClick={() => set("view", null)}
+            onClick={() => {
+              saveLayout("list");
+              set("view", null);
+            }}
             size="icon-sm"
             variant="ghost"
           >
@@ -171,7 +179,10 @@ function TeamIssues() {
                 ? "bg-background ring-border/60 hover:bg-background shadow-xs ring-1"
                 : undefined
             }
-            onClick={() => set("view", "board")}
+            onClick={() => {
+              saveLayout("board");
+              set("view", "board");
+            }}
             size="icon-sm"
             variant="ghost"
           >
@@ -200,10 +211,25 @@ function TeamIssues() {
   );
 }
 
+function TeamPage() {
+  const { teamKey } = useParams<{ teamKey: string }>();
+  const { teams, ready } = useWorkspace();
+  const team = teams.find((entry) => entry.key === teamKey.toUpperCase());
+  if (!ready) {
+    return <Loader />;
+  }
+  if (!team) {
+    return (
+      <p className="p-8 text-sm">There's no team with the key {teamKey}.</p>
+    );
+  }
+  return <TeamIssues key={team.id} team={team} />;
+}
+
 export default function TeamIssuesPage() {
   return (
     <Suspense fallback={<Loader />}>
-      <TeamIssues />
+      <TeamPage />
     </Suspense>
   );
 }
