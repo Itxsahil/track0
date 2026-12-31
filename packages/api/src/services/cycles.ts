@@ -166,6 +166,24 @@ async function assertNoOverlap(
   }
 }
 
+/**
+ * A new cycle starts in the future, as in Linear: tomorrow at the earliest
+ * from the app, which picks whole days. Then every boundary is a midnight,
+ * so a day-based form can't suggest dates that clash with the last cycle.
+ */
+function assertStartsLater(startsAt: Date, now: Date) {
+  if (startsAt <= now) {
+    throw badRequest("A cycle can start tomorrow at the earliest");
+  }
+}
+
+/** The next midnight in UTC: where cycles start when no first day is given. */
+export function nextUtcMidnight(now: Date) {
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+  );
+}
+
 function assertOrder(startsAt: Date, endsAt: Date) {
   if (endsAt <= startsAt) {
     throw badRequest("A cycle has to end after it starts");
@@ -217,7 +235,7 @@ function nextPlannedStart(
     return firstStartsAt;
   }
   if (!latestEnd) {
-    return now;
+    return nextUtcMidnight(now);
   }
   if (latestEnd > now) {
     return latestEnd;
@@ -340,8 +358,13 @@ export interface CreateCycleInput {
   workspaceId: string;
 }
 
-export async function createCycle(db: Database, input: CreateCycleInput) {
+export async function createCycle(
+  db: Database,
+  input: CreateCycleInput,
+  now = new Date()
+) {
   assertOrder(input.startsAt, input.endsAt);
+  assertStartsLater(input.startsAt, now);
   return await db.transaction(async (tx) => {
     const current = await lockTeam(tx, input.workspaceId, input.teamId);
     await assertNoOverlap(tx, current.id, input.startsAt, input.endsAt);
@@ -387,7 +410,11 @@ export interface UpdateCycleInput {
   workspaceId: string;
 }
 
-export async function updateCycle(db: Database, input: UpdateCycleInput) {
+export async function updateCycle(
+  db: Database,
+  input: UpdateCycleInput,
+  now = new Date()
+) {
   const teamId = await findCycleTeam(db, input.workspaceId, input.cycleId);
   return db.transaction(async (tx) => {
     await lockTeam(tx, input.workspaceId, teamId);
@@ -401,6 +428,10 @@ export async function updateCycle(db: Database, input: UpdateCycleInput) {
     const endsAt = input.endsAt ?? current.endsAt;
     if (datesChanged) {
       assertOrder(startsAt, endsAt);
+      // Moving a cycle's start is planning it again, so the same rule holds.
+      if (startsAt.getTime() !== current.startsAt.getTime()) {
+        assertStartsLater(startsAt, now);
+      }
       await assertNoOverlap(tx, current.teamId, startsAt, endsAt, current.id);
     }
     await tx
@@ -456,7 +487,10 @@ export async function deleteCycle(
 export interface CycleSettingsInput {
   cycleDurationWeeks?: number;
   cyclesEnabled?: boolean;
-  /** When turning cycles on: when the first cycle starts (default now). */
+  /**
+   * When turning cycles on: when the first cycle starts, in the future.
+   * Without it, the first cycle starts at the next midnight (UTC).
+   */
   firstCycleStartsAt?: Date;
   teamId: string;
   upcomingCycleCount?: number;
@@ -470,6 +504,9 @@ export function updateCycleSettings(
   now = new Date()
 ) {
   return db.transaction(async (tx) => {
+    if (input.firstCycleStartsAt) {
+      assertStartsLater(input.firstCycleStartsAt, now);
+    }
     const current = await lockTeam(tx, input.workspaceId, input.teamId);
     const [updated] = await tx
       .update(team)
