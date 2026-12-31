@@ -183,6 +183,7 @@ configure() {
 	fi
 
 	step "Writing ${ENV_FILE}"
+	mkdir -p "$TRACK0_DIR"
 	umask 077
 	cat >"$ENV_FILE" <<EOF
 # track0's settings, written by \`track0 install\`. Change a value, then run
@@ -301,7 +302,7 @@ cmd_restore() {
 	local file="${1:-}"
 	[[ -f "$file" ]] || die "Usage: track0 restore <file from track0 backup>"
 	say "This replaces everything in track0's database with ${file}."
-	yes_no "Restore it?" n || die "Nothing changed."
+	[[ "${TRACK0_YES:-}" == "1" ]] || yes_no "Restore it?" n || die "Nothing changed."
 	step "Restoring"
 	compose stop web server zero-cache
 	compose exec -T postgres pg_restore -U postgres -d track0 --clean --if-exists --no-owner <"$file"
