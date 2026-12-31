@@ -244,6 +244,52 @@ describe("cycles", () => {
     ]);
   });
 
+  test("cycles start at midnight in the team's time zone", async () => {
+    const { workspace, team } = await setup();
+    // 15:00 in India on 6 January.
+    const now = at("2027-01-06T09:30:00Z");
+    await updateCycleSettings(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        cyclesEnabled: true,
+        cycleDurationWeeks: 1,
+        upcomingCycleCount: 1,
+        timeZone: "Asia/Kolkata",
+      },
+      now
+    );
+    const cycles = await listCycles(db, workspace.id, team.id, now);
+    expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
+      "2027-01-06T18:30:00.000Z",
+      "2027-01-13T18:30:00.000Z",
+    ]);
+  });
+
+  test("across daylight saving, cycles still change over at midnight", async () => {
+    const { workspace, team } = await setup();
+    await updateCycleSettings(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        cyclesEnabled: true,
+        cycleDurationWeeks: 2,
+        upcomingCycleCount: 1,
+        timeZone: "America/New_York",
+        // Midnight on 1 March in New York; clocks go forward on 14 March.
+        firstCycleStartsAt: at("2027-03-01T05:00:00Z"),
+      },
+      PLANNED
+    );
+    const cycles = await listCycles(db, workspace.id, team.id, PLANNED);
+    expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
+      "2027-03-01T05:00:00.000Z",
+      "2027-03-15T04:00:00.000Z",
+    ]);
+  });
+
   test("an issue only joins an open cycle of its own team", async () => {
     const { owner, workspace, team, issue } = await setup();
     const other = await createTeam(db, {

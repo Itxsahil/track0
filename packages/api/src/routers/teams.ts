@@ -23,8 +23,14 @@ import {
   updateState,
 } from "../services/workflow";
 import { listMembers } from "../services/workspaces";
+import { isTimeZone } from "../time-zone";
 
 const workspaceId = z.string().min(1);
+/** An IANA time zone, such as "Asia/Kolkata". */
+const timeZone = z
+  .string()
+  .trim()
+  .refine(isTimeZone, "Not a time zone this server knows");
 /** Up to a year; null for no deadline. */
 const SLA_HOURS = z.number().positive().max(8760).nullable();
 const stateName = z.string().trim().min(1).max(40);
@@ -98,6 +104,7 @@ export const teamsRouter = {
             "2 to 7 letters or digits, starting with a letter"
           ),
         private: z.boolean().optional(),
+        timeZone: timeZone.optional(),
       })
     )
     .use(requireWorkspaceMember)
@@ -143,6 +150,7 @@ export const teamsRouter = {
         cycleDurationWeeks: z.int().min(1).max(8).optional(),
         upcomingCycleCount: z.int().min(0).max(6).optional(),
         firstCycleStartsAt: z.coerce.date().optional(),
+        timeZone: timeZone.optional(),
       })
     )
     .use(requireWorkspaceMember)
@@ -177,6 +185,7 @@ export const teamsRouter = {
           cyclesEnabled: input.cyclesEnabled,
           cycleDurationWeeks: input.cycleDurationWeeks,
           upcomingCycleCount: input.upcomingCycleCount,
+          timeZone: input.timeZone,
         },
       });
       return result.team;

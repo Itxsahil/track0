@@ -1,5 +1,6 @@
 "use client";
 
+import { midnightInZone } from "@track0/api/time-zone";
 import { Button } from "@track0/ui/components/button";
 import { RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
@@ -11,13 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { ProgressBar } from "@/components/progress-bar";
 import { TeamTabs } from "@/components/team-tabs";
 import { earliestCycleDay } from "@/lib/cycle-plan";
-import {
-  cycleDates,
-  cycleTitle,
-  daysLeft,
-  startOfLocalDay,
-  useTeamCycles,
-} from "@/lib/cycles";
+import { cycleDates, cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
 import type { Cycle } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -38,7 +33,15 @@ function statusNote(cycle: Cycle): string {
   }
 }
 
-function CycleRow({ cycle, href }: { cycle: Cycle; href: string }) {
+function CycleRow({
+  cycle,
+  href,
+  timeZone,
+}: {
+  cycle: Cycle;
+  href: string;
+  timeZone: string;
+}) {
   return (
     <Link
       className="hover:bg-muted/50 grid grid-cols-[1fr_7rem] items-center gap-4 border-b px-4 py-3 text-sm sm:grid-cols-[1fr_9rem_12rem]"
@@ -47,7 +50,7 @@ function CycleRow({ cycle, href }: { cycle: Cycle; href: string }) {
       <span className="grid min-w-0 gap-0.5">
         <span className="truncate font-medium">{cycleTitle(cycle)}</span>
         <span className="text-muted-foreground text-xs">
-          {cycleDates(cycle)}
+          {cycleDates(cycle, timeZone)}
         </span>
       </span>
       <span className="text-muted-foreground hidden text-xs sm:inline">
@@ -62,10 +65,12 @@ function Section({
   title,
   cycles,
   base,
+  timeZone,
 }: {
   title: string;
   cycles: Cycle[];
   base: string;
+  timeZone: string;
 }) {
   if (cycles.length === 0) {
     return null;
@@ -80,6 +85,7 @@ function Section({
           cycle={cycle}
           href={`${base}/${cycle.number}`}
           key={cycle.id}
+          timeZone={timeZone}
         />
       ))}
     </section>
@@ -115,7 +121,10 @@ export default function TeamCyclesPage() {
   const hasPlannedCycles = active.length + upcoming.length > 0;
   const lastEnd = all.at(-1)?.endsAt;
   // Right after the last cycle, and never before tomorrow.
-  const tomorrow = startOfLocalDay(earliestCycleDay());
+  const tomorrow = midnightInZone(
+    earliestCycleDay(team.timeZone),
+    team.timeZone
+  );
   const suggestedStart = lastEnd && lastEnd > tomorrow ? lastEnd : tomorrow;
   const base = `/${workspace.slug}/team/${team.key}/cycles`;
 
@@ -141,9 +150,24 @@ export default function TeamCyclesPage() {
           />
         </div>
       ) : null}
-      <Section base={base} cycles={active} title="Current" />
-      <Section base={base} cycles={upcoming} title="Upcoming" />
-      <Section base={base} cycles={completed} title="Completed" />
+      <Section
+        base={base}
+        cycles={active}
+        timeZone={team.timeZone}
+        title="Current"
+      />
+      <Section
+        base={base}
+        cycles={upcoming}
+        timeZone={team.timeZone}
+        title="Upcoming"
+      />
+      <Section
+        base={base}
+        cycles={completed}
+        timeZone={team.timeZone}
+        title="Completed"
+      />
     </div>
   );
 }

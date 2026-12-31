@@ -28,6 +28,8 @@ export interface CreateTeamInput {
   key: string;
   name: string;
   private?: boolean;
+  /** IANA time zone for the team's cycles; UTC when not given. */
+  timeZone?: string;
   workspaceId: string;
 }
 
@@ -41,6 +43,7 @@ export function createTeam(db: Database, input: CreateTeamInput) {
           key: input.key,
           name: input.name,
           private: input.private ?? false,
+          ...(input.timeZone ? { timeZone: input.timeZone } : {}),
         })
         .returning();
       if (!created) {

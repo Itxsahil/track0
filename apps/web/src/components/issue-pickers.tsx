@@ -308,6 +308,9 @@ export function CyclePicker({
   look?: Look;
 }) {
   const cycles = useTeamCycles(teamId);
+  const { teams } = useWorkspace();
+  const timeZone =
+    teams.find((entry) => entry.id === teamId)?.timeZone ?? "UTC";
   const all = cycles.data ?? [];
   const open = all.filter((cycle) => cycle.status !== "completed");
   const current = all.find((cycle) => cycle.id === cycleId);
@@ -340,7 +343,9 @@ export function CyclePicker({
               <DropdownMenuRadioItem key={cycle.id} value={cycle.id}>
                 <span className="truncate">{cycleTitle(cycle)}</span>
                 <span className="text-muted-foreground ml-auto pl-2 text-[11px]">
-                  {cycle.status === "current" ? "Current" : cycleDates(cycle)}
+                  {cycle.status === "current"
+                    ? "Current"
+                    : cycleDates(cycle, timeZone)}
                 </span>
               </DropdownMenuRadioItem>
             ))}

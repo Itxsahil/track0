@@ -16,7 +16,7 @@ import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-
+import { browserTimeZone } from "@/lib/cycle-plan";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
@@ -38,6 +38,8 @@ export function CreateTeamDialog() {
         name: name.trim(),
         key,
         private: isPrivate,
+        // Cycles follow the creator's clock until someone changes it.
+        timeZone: browserTimeZone(),
       }),
     onSuccess: (team) => {
       queryClient.invalidateQueries({ queryKey: orpc.teams.key() });
