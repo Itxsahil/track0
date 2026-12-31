@@ -1,6 +1,6 @@
 import { addDays, addDaysInZone, dayInZone } from "@track0/api/time-zone";
 
-import { currentZoneName } from "@/lib/time-zones";
+import { currentZoneName } from "./time-zones";
 
 /**
  * The cycles a team gets when it turns cycles on with nothing planned: the
