@@ -10,7 +10,14 @@ import Loader from "@/components/loader";
 import { PageHeader } from "@/components/page-header";
 import { ProgressBar } from "@/components/progress-bar";
 import { TeamTabs } from "@/components/team-tabs";
-import { cycleDates, cycleTitle, daysLeft, useTeamCycles } from "@/lib/cycles";
+import { earliestCycleDay } from "@/lib/cycle-plan";
+import {
+  cycleDates,
+  cycleTitle,
+  daysLeft,
+  startOfLocalDay,
+  useTeamCycles,
+} from "@/lib/cycles";
 import type { Cycle } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -107,7 +114,9 @@ export default function TeamCyclesPage() {
     .reverse();
   const hasPlannedCycles = active.length + upcoming.length > 0;
   const lastEnd = all.at(-1)?.endsAt;
-  const suggestedStart = lastEnd && lastEnd > new Date() ? lastEnd : new Date();
+  // Right after the last cycle, and never before tomorrow.
+  const tomorrow = startOfLocalDay(earliestCycleDay());
+  const suggestedStart = lastEnd && lastEnd > tomorrow ? lastEnd : tomorrow;
   const base = `/${workspace.slug}/team/${team.key}/cycles`;
 
   return (

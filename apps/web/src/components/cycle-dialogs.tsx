@@ -18,7 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { DatePicker } from "@/components/date-picker";
-import { plannedCycles } from "@/lib/cycle-plan";
+import { earliestCycleDay, plannedCycles } from "@/lib/cycle-plan";
 import { cycleDates, startOfLocalDay, toDateInput } from "@/lib/cycles";
 import type { Cycle, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -142,7 +142,7 @@ function CycleSettingsForm({
   const [enabled, setEnabled] = useState(turnOn || team.cyclesEnabled);
   const [weeks, setWeeks] = useState(team.cycleDurationWeeks);
   const [upcoming, setUpcoming] = useState(team.upcomingCycleCount);
-  const [firstStart, setFirstStart] = useState(toDateInput(new Date()));
+  const [firstStart, setFirstStart] = useState(earliestCycleDay);
   const turningOn = enabled && !team.cyclesEnabled;
   const askFirstStart = turningOn && !hasPlannedCycles;
   const changed =
@@ -225,6 +225,7 @@ function CycleSettingsForm({
             <Label htmlFor="cycle-first-start">First cycle starts</Label>
             <DatePicker
               clearable={false}
+              fromDate={earliestCycleDay()}
               id="cycle-first-start"
               onChange={(next) => setFirstStart(next ?? "")}
               placeholder="Pick a day"
@@ -315,26 +316,21 @@ function CycleForm({
   const refresh = useRefreshCycles();
   const lastDay = (closesAt: Date) => new Date(closesAt.getTime() - 1);
   const [name, setName] = useState(cycle?.name ?? "");
-  const [start, setStart] = useState(
-    toDateInput(cycle?.startsAt ?? suggestedStart)
+  const suggestedEnd = new Date(
+    suggestedStart.getTime() + team.cycleDurationWeeks * WEEK_MS
   );
-  const [end, setEnd] = useState(
-    toDateInput(
-      cycle
-        ? lastDay(cycle.endsAt)
-        : lastDay(
-            new Date(
-              suggestedStart.getTime() + team.cycleDurationWeeks * WEEK_MS
-            )
-          )
-    )
-  );
+  const initialStart = toDateInput(cycle?.startsAt ?? suggestedStart);
+  const initialEnd = toDateInput(lastDay(cycle?.endsAt ?? suggestedEnd));
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
   const startsAt = startOfLocalDay(start);
   // The last day is inclusive in the form; the cycle closes the next midnight.
   const endsAt = startOfLocalDay(end);
   endsAt.setDate(endsAt.getDate() + 1);
   const valid = Boolean(start && end) && endsAt > startsAt;
   const datesLocked = Boolean(cycle?.completedAt);
+  // A cycle that has begun keeps its first day; new ones start tomorrow on.
+  const started = cycle ? cycle.startsAt <= new Date() : false;
 
   const save = useMutation({
     mutationFn: () => {
@@ -344,15 +340,20 @@ function CycleForm({
           workspaceId: workspace.id,
           cycleId: cycle.id,
           ...fields,
-          ...(datesLocked ? {} : { startsAt, endsAt }),
+          // Only what changed: a start or end the form would round to a
+          // day boundary is left exactly as it was.
+          ...(datesLocked || start === initialStart ? {} : { startsAt }),
+          ...(datesLocked || end === initialEnd ? {} : { endsAt }),
         });
       }
+      // Kept suggestions go exactly as suggested: right where the last
+      // cycle ends, even when that isn't midnight here (another time zone).
       return client.cycles.create({
         workspaceId: workspace.id,
         teamId: team.id,
         ...fields,
-        startsAt,
-        endsAt,
+        startsAt: start === initialStart ? suggestedStart : startsAt,
+        endsAt: end === initialEnd ? suggestedEnd : endsAt,
       });
     },
     onSuccess: () => {
@@ -391,7 +392,8 @@ function CycleForm({
           <Label htmlFor="cycle-start">First day</Label>
           <DatePicker
             clearable={false}
-            disabled={datesLocked}
+            disabled={datesLocked || started}
+            fromDate={earliestCycleDay()}
             id="cycle-start"
             onChange={(next) => setStart(next ?? "")}
             placeholder="Pick a day"
