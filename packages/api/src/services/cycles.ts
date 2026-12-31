@@ -22,6 +22,7 @@ import {
   sql,
 } from "drizzle-orm";
 
+import { addDaysInZone, nextMidnightInZone } from "../time-zone";
 import { badRequest, notFound } from "./errors";
 import type { Executor } from "./workspaces";
 
@@ -177,13 +178,6 @@ function assertStartsLater(startsAt: Date, now: Date) {
   }
 }
 
-/** The next midnight in UTC: where cycles start when no first day is given. */
-export function nextUtcMidnight(now: Date) {
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
-  );
-}
-
 function assertOrder(startsAt: Date, endsAt: Date) {
   if (endsAt <= startsAt) {
     throw badRequest("A cycle has to end after it starts");
@@ -228,20 +222,25 @@ async function insertCycle(
 function nextPlannedStart(
   latestEnd: Date | undefined,
   firstStartsAt: Date | undefined,
-  length: number,
-  now: Date
+  weeks: number,
+  now: Date,
+  timeZone: string
 ): Date {
   if (firstStartsAt) {
     return firstStartsAt;
   }
   if (!latestEnd) {
-    return nextUtcMidnight(now);
+    // Tomorrow at midnight in the team's time zone.
+    return nextMidnightInZone(now, timeZone);
   }
   if (latestEnd > now) {
     return latestEnd;
   }
-  const skipped = Math.floor((now.getTime() - latestEnd.getTime()) / length);
-  return new Date(latestEnd.getTime() + skipped * length);
+  // Cycles missed while the server was down, counted in whole cycles.
+  const skipped = Math.floor(
+    (now.getTime() - latestEnd.getTime()) / (weeks * WEEK_MS)
+  );
+  return addDaysInZone(latestEnd, skipped * weeks * 7, timeZone);
 }
 
 /**
@@ -278,16 +277,19 @@ export async function ensureUpcomingCycles(
     .where(eq(cycle.teamId, current.id))
     .orderBy(desc(cycle.endsAt))
     .limit(1);
-  const length = current.cycleDurationWeeks * WEEK_MS;
+  const weeks = current.cycleDurationWeeks;
   let startsAt = nextPlannedStart(
     latest?.endsAt,
     ahead.length > 0 ? undefined : firstStartsAt,
-    length,
-    now
+    weeks,
+    now,
+    current.timeZone
   );
   const ranges: { startsAt: Date; endsAt: Date }[] = [];
   for (let count = ahead.length; count < wanted; count += 1) {
-    const endsAt = new Date(startsAt.getTime() + length);
+    // Whole weeks on the team's clock: midnight stays midnight across
+    // daylight saving.
+    const endsAt = addDaysInZone(startsAt, weeks * 7, current.timeZone);
     ranges.push({ startsAt, endsAt });
     startsAt = endsAt;
   }
@@ -489,10 +491,13 @@ export interface CycleSettingsInput {
   cyclesEnabled?: boolean;
   /**
    * When turning cycles on: when the first cycle starts, in the future.
-   * Without it, the first cycle starts at the next midnight (UTC).
+   * Without it, the first cycle starts at the next midnight in the team's
+   * time zone.
    */
   firstCycleStartsAt?: Date;
   teamId: string;
+  /** The team's IANA time zone, which cycles start and end by. */
+  timeZone?: string;
   upcomingCycleCount?: number;
   workspaceId: string;
 }
@@ -516,6 +521,7 @@ export function updateCycleSettings(
           input.cycleDurationWeeks ?? current.cycleDurationWeeks,
         upcomingCycleCount:
           input.upcomingCycleCount ?? current.upcomingCycleCount,
+        timeZone: input.timeZone ?? current.timeZone,
       })
       .where(eq(team.id, current.id))
       .returning();

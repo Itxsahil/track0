@@ -380,4 +380,39 @@ describe("API access", () => {
       "BAD_REQUEST"
     );
   });
+
+  test("a team keeps the time zone it's made with; unknown ones are refused", async () => {
+    const { owner, workspace } = await setup();
+    const context = { context: contextFor(owner) };
+    const india = await call(
+      appRouter.teams.create,
+      {
+        workspaceId: workspace.id,
+        key: "BLR",
+        name: "Bengaluru",
+        timeZone: "Asia/Kolkata",
+      },
+      context
+    );
+    expect(india.timeZone).toBe("Asia/Kolkata");
+    const plain = await call(
+      appRouter.teams.create,
+      { workspaceId: workspace.id, key: "API", name: "Made by a script" },
+      context
+    );
+    expect(plain.timeZone).toBe("UTC");
+    await expectORPCError(
+      call(
+        appRouter.teams.create,
+        {
+          workspaceId: workspace.id,
+          key: "MARS",
+          name: "Mars",
+          timeZone: "Mars/Olympus_Mons",
+        },
+        context
+      ),
+      "BAD_REQUEST"
+    );
+  });
 });

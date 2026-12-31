@@ -6,10 +6,21 @@ import type { Cycle } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { orpc } from "@/utils/orpc";
 
-const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** "Jan 4", on the team's clock. */
+function formatDay(date: Date, timeZone: string) {
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      timeZone,
+    });
+    dayFormats.set(timeZone, format);
+  }
+  return format.format(date);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -21,12 +32,16 @@ export function cycleTitle(cycle: Pick<Cycle, "number" | "name">): string {
 }
 
 /**
- * "Jan 4 – Jan 17". A cycle's end is exclusive (the instant it closes), so
- * the last day shown is the day before it.
+ * "Jan 4 – Jan 17", in the team's time zone, so the dates read the same
+ * for everyone on the team. A cycle's end is exclusive (the instant it
+ * closes), so the last day shown is the day before it.
  */
-export function cycleDates(cycle: Pick<Cycle, "startsAt" | "endsAt">): string {
+export function cycleDates(
+  cycle: Pick<Cycle, "startsAt" | "endsAt">,
+  timeZone: string
+): string {
   const lastDay = new Date(cycle.endsAt.getTime() - 1);
-  return `${DAY_FORMAT.format(cycle.startsAt)} – ${DAY_FORMAT.format(lastDay)}`;
+  return `${formatDay(cycle.startsAt, timeZone)} – ${formatDay(lastDay, timeZone)}`;
 }
 
 /** Whole days left until a current cycle closes. */
@@ -46,16 +61,4 @@ export function useTeamCycles(teamId: string | undefined) {
     }),
     enabled: Boolean(teamId),
   });
-}
-
-/** Local midnight of a YYYY-MM-DD date input, as an instant. */
-export function startOfLocalDay(value: string): Date {
-  const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-/** YYYY-MM-DD for a date input, in local time. */
-export function toDateInput(date: Date): string {
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

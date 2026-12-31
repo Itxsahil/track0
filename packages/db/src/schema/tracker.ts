@@ -91,6 +91,11 @@ export const team = pgTable(
     cycleDurationWeeks: smallint("cycle_duration_weeks").default(2).notNull(),
     /** How many future cycles to keep planned ahead of the current one. */
     upcomingCycleCount: smallint("upcoming_cycle_count").default(2).notNull(),
+    /**
+     * IANA time zone, such as "Asia/Kolkata". The team's cycles start and
+     * end at midnight here, and their dates read the same for everyone.
+     */
+    timeZone: text("time_zone").default("UTC").notNull(),
     /** Last cycle number handed out, like issue_seq. */
     cycleSeq: integer("cycle_seq").default(0).notNull(),
     /**

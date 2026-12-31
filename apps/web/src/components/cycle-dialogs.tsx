@@ -1,6 +1,12 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  addDays,
+  addDaysInZone,
+  dayInZone,
+  midnightInZone,
+} from "@track0/api/time-zone";
 import { Button } from "@track0/ui/components/button";
 import {
   Dialog,
@@ -16,15 +22,17 @@ import { cn } from "@track0/ui/lib/utils";
 import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import { DatePicker } from "@/components/date-picker";
-import { earliestCycleDay, plannedCycles } from "@/lib/cycle-plan";
-import { cycleDates, startOfLocalDay, toDateInput } from "@/lib/cycles";
+import {
+  browserTimeZone,
+  earliestCycleDay,
+  plannedCycles,
+} from "@/lib/cycle-plan";
+import { cycleDates } from "@/lib/cycles";
 import type { Cycle, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DURATIONS = [1, 2, 3, 4, 6, 8] as const;
 const UPCOMING = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -92,36 +100,93 @@ function CyclePlanPreview({
   firstStart,
   weeks,
   upcoming,
+  timeZone,
 }: {
   firstStart: Date;
   weeks: number;
   upcoming: number;
+  timeZone: string;
 }) {
   return (
     <div className="grid gap-2">
       <p className="font-medium">What you'll get</p>
       <ol className="divide-border/60 max-h-44 divide-y overflow-y-auto rounded-lg border text-xs">
-        {plannedCycles(firstStart, weeks, upcoming).map((cycle, index) => (
-          <li
-            className="flex items-center justify-between gap-3 px-3 py-2"
-            key={cycle.startsAt.getTime()}
-          >
-            <span className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className={cn(
-                  "size-1.5 rounded-full",
-                  index === 0 ? "bg-brand" : "bg-muted-foreground/40"
-                )}
-              />
-              {index === 0 ? "First cycle" : "Then"}
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {cycleDates(cycle)}
-            </span>
-          </li>
-        ))}
+        {plannedCycles(firstStart, weeks, upcoming, timeZone).map(
+          (cycle, index) => (
+            <li
+              className="flex items-center justify-between gap-3 px-3 py-2"
+              key={cycle.startsAt.getTime()}
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    index === 0 ? "bg-brand" : "bg-muted-foreground/40"
+                  )}
+                />
+                {index === 0 ? "First cycle" : "Then"}
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {cycleDates(cycle, timeZone)}
+              </span>
+            </li>
+          )
+        )}
       </ol>
+    </div>
+  );
+}
+
+/** Every time zone this browser knows, for the team's setting. */
+const TIME_ZONES: readonly string[] = Intl.supportedValuesOf("timeZone");
+
+/**
+ * The team's time zone. Its cycles start and end at midnight there, and
+ * their dates read the same for everyone on the team.
+ */
+function TimeZoneField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (zone: string) => void;
+}) {
+  const mine = browserTimeZone();
+  const zones = TIME_ZONES.includes(value)
+    ? TIME_ZONES
+    : [value, ...TIME_ZONES];
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <Label htmlFor="cycle-time-zone">Time zone</Label>
+        {value === mine ? null : (
+          <Button
+            className="h-auto p-0 text-xs"
+            onClick={() => onChange(mine)}
+            type="button"
+            variant="link"
+          >
+            Use mine ({mine})
+          </Button>
+        )}
+      </div>
+      <select
+        aria-describedby="cycle-time-zone-hint"
+        className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-2.5 text-sm"
+        id="cycle-time-zone"
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        {zones.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+      <p className="text-muted-foreground text-xs" id="cycle-time-zone-hint">
+        Cycles start and end at midnight here, for everyone on the team.
+      </p>
     </div>
   );
 }
@@ -142,13 +207,17 @@ function CycleSettingsForm({
   const [enabled, setEnabled] = useState(turnOn || team.cyclesEnabled);
   const [weeks, setWeeks] = useState(team.cycleDurationWeeks);
   const [upcoming, setUpcoming] = useState(team.upcomingCycleCount);
-  const [firstStart, setFirstStart] = useState(earliestCycleDay);
+  const [timeZone, setTimeZone] = useState(team.timeZone);
+  const [firstStart, setFirstStart] = useState(() =>
+    earliestCycleDay(team.timeZone)
+  );
   const turningOn = enabled && !team.cyclesEnabled;
   const askFirstStart = turningOn && !hasPlannedCycles;
   const changed =
     enabled !== team.cyclesEnabled ||
     weeks !== team.cycleDurationWeeks ||
-    upcoming !== team.upcomingCycleCount;
+    upcoming !== team.upcomingCycleCount ||
+    timeZone !== team.timeZone;
 
   const save = useMutation({
     mutationFn: () =>
@@ -158,8 +227,9 @@ function CycleSettingsForm({
         cyclesEnabled: enabled,
         cycleDurationWeeks: weeks,
         upcomingCycleCount: upcoming,
+        timeZone,
         firstCycleStartsAt: askFirstStart
-          ? startOfLocalDay(firstStart)
+          ? midnightInZone(firstStart, timeZone)
           : undefined,
       }),
     onSuccess: () => {
@@ -219,13 +289,14 @@ function CycleSettingsForm({
           value={upcoming}
         />
       ) : null}
+      <TimeZoneField onChange={setTimeZone} value={timeZone} />
       {askFirstStart ? (
         <>
           <div className="grid gap-2">
             <Label htmlFor="cycle-first-start">First cycle starts</Label>
             <DatePicker
               clearable={false}
-              fromDate={earliestCycleDay()}
+              fromDate={earliestCycleDay(timeZone)}
               id="cycle-first-start"
               onChange={(next) => setFirstStart(next ?? "")}
               placeholder="Pick a day"
@@ -235,7 +306,8 @@ function CycleSettingsForm({
           </div>
           {firstStart ? (
             <CyclePlanPreview
-              firstStart={startOfLocalDay(firstStart)}
+              firstStart={midnightInZone(firstStart, timeZone)}
+              timeZone={timeZone}
               upcoming={upcoming}
               weeks={weeks}
             />
@@ -316,17 +388,20 @@ function CycleForm({
   const refresh = useRefreshCycles();
   const lastDay = (closesAt: Date) => new Date(closesAt.getTime() - 1);
   const [name, setName] = useState(cycle?.name ?? "");
-  const suggestedEnd = new Date(
-    suggestedStart.getTime() + team.cycleDurationWeeks * WEEK_MS
+  // Days are the team's days, whatever this browser's time zone is.
+  const zone = team.timeZone;
+  const suggestedEnd = addDaysInZone(
+    suggestedStart,
+    team.cycleDurationWeeks * 7,
+    zone
   );
-  const initialStart = toDateInput(cycle?.startsAt ?? suggestedStart);
-  const initialEnd = toDateInput(lastDay(cycle?.endsAt ?? suggestedEnd));
+  const initialStart = dayInZone(cycle?.startsAt ?? suggestedStart, zone);
+  const initialEnd = dayInZone(lastDay(cycle?.endsAt ?? suggestedEnd), zone);
   const [start, setStart] = useState(initialStart);
   const [end, setEnd] = useState(initialEnd);
-  const startsAt = startOfLocalDay(start);
+  const startsAt = midnightInZone(start, zone);
   // The last day is inclusive in the form; the cycle closes the next midnight.
-  const endsAt = startOfLocalDay(end);
-  endsAt.setDate(endsAt.getDate() + 1);
+  const endsAt = midnightInZone(addDays(end, 1), zone);
   const valid = Boolean(start && end) && endsAt > startsAt;
   const datesLocked = Boolean(cycle?.completedAt);
   // A cycle that has begun keeps its first day; new ones start tomorrow on.
@@ -393,7 +468,7 @@ function CycleForm({
           <DatePicker
             clearable={false}
             disabled={datesLocked || started}
-            fromDate={earliestCycleDay()}
+            fromDate={earliestCycleDay(zone)}
             id="cycle-start"
             onChange={(next) => setStart(next ?? "")}
             placeholder="Pick a day"

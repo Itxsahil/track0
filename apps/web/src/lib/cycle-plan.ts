@@ -1,31 +1,33 @@
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+import { addDays, addDaysInZone, dayInZone } from "@track0/api/time-zone";
 
 /**
  * The cycles a team gets when it turns cycles on with nothing planned: the
- * first one, then `upcoming` more, back to back. Mirrors how the server
- * plans them (ensureUpcomingCycles), so the dialog can show them first.
+ * first one, then `upcoming` more, back to back, each `weeks` long on the
+ * team's clock. Mirrors how the server plans them (ensureUpcomingCycles),
+ * so the dialog can show them first.
  */
 export function plannedCycles(
   firstStart: Date,
   weeks: number,
-  upcoming: number
+  upcoming: number,
+  timeZone: string
 ): { startsAt: Date; endsAt: Date }[] {
   return Array.from({ length: upcoming + 1 }, (_, index) => ({
-    startsAt: new Date(firstStart.getTime() + index * weeks * WEEK_MS),
-    endsAt: new Date(firstStart.getTime() + (index + 1) * weeks * WEEK_MS),
+    startsAt: addDaysInZone(firstStart, index * weeks * 7, timeZone),
+    endsAt: addDaysInZone(firstStart, (index + 1) * weeks * 7, timeZone),
   }));
 }
 
 /**
- * The first day a new cycle can start, as `YYYY-MM-DD` in local time:
- * tomorrow, as in Linear. The server refuses a start of now or earlier.
+ * The first day a new cycle can start, as `YYYY-MM-DD` in the team's time
+ * zone: tomorrow there, as in Linear. The server refuses a start of now or
+ * earlier.
  */
-export function earliestCycleDay(now = new Date()): string {
-  const tomorrow = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1
-  );
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`;
+export function earliestCycleDay(timeZone: string, now = new Date()): string {
+  return addDays(dayInZone(now, timeZone), 1);
+}
+
+/** The browser's time zone, for a team someone makes here. */
+export function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
