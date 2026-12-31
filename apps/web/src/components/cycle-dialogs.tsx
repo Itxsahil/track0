@@ -23,12 +23,14 @@ import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
+import { TimeZonePicker } from "@/components/time-zone-picker";
 import {
   browserTimeZone,
   earliestCycleDay,
   plannedCycles,
 } from "@/lib/cycle-plan";
 import { cycleDates } from "@/lib/cycles";
+import { timeZoneOption } from "@/lib/time-zones";
 import type { Cycle, Team } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 import { client, orpc } from "@/utils/orpc";
@@ -138,9 +140,6 @@ function CyclePlanPreview({
   );
 }
 
-/** Every time zone this browser knows, for the team's setting. */
-const TIME_ZONES: readonly string[] = Intl.supportedValuesOf("timeZone");
-
 /**
  * The team's time zone. Its cycles start and end at midnight there, and
  * their dates read the same for everyone on the team.
@@ -153,13 +152,10 @@ function TimeZoneField({
   onChange: (zone: string) => void;
 }) {
   const mine = browserTimeZone();
-  const zones = TIME_ZONES.includes(value)
-    ? TIME_ZONES
-    : [value, ...TIME_ZONES];
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <Label htmlFor="cycle-time-zone">Time zone</Label>
+        <span className="font-medium">Time zone</span>
         {value === mine ? null : (
           <Button
             className="h-auto p-0 text-xs"
@@ -167,24 +163,14 @@ function TimeZoneField({
             type="button"
             variant="link"
           >
-            Use mine ({mine})
+            Use mine ({timeZoneOption(mine).city})
           </Button>
         )}
       </div>
-      <select
-        aria-describedby="cycle-time-zone-hint"
-        className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-2.5 text-sm"
-        id="cycle-time-zone"
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        {zones.map((zone) => (
-          <option key={zone} value={zone}>
-            {zone.replaceAll("_", " ")}
-          </option>
-        ))}
-      </select>
-      <p className="text-muted-foreground text-xs" id="cycle-time-zone-hint">
+      <div className="-ml-2.5">
+        <TimeZonePicker onChange={onChange} value={value} />
+      </div>
+      <p className="text-muted-foreground text-xs">
         Cycles start and end at midnight here, for everyone on the team.
       </p>
     </div>
@@ -300,6 +286,7 @@ function CycleSettingsForm({
               id="cycle-first-start"
               onChange={(next) => setFirstStart(next ?? "")}
               placeholder="Pick a day"
+              timeZone={timeZone}
               value={firstStart}
               variant="outline"
             />
@@ -472,6 +459,7 @@ function CycleForm({
             id="cycle-start"
             onChange={(next) => setStart(next ?? "")}
             placeholder="Pick a day"
+            timeZone={zone}
             value={start}
             variant="outline"
           />
@@ -484,6 +472,7 @@ function CycleForm({
             id="cycle-end"
             onChange={(next) => setEnd(next ?? "")}
             placeholder="Pick a day"
+            timeZone={zone}
             value={end}
             variant="outline"
           />
