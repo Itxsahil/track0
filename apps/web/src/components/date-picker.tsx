@@ -1,5 +1,6 @@
 "use client";
 
+import { dayInZone } from "@track0/api/time-zone";
 import { Button } from "@track0/ui/components/button";
 import {
   Popover,
@@ -92,17 +93,23 @@ function Calendar({
   selected,
   onSelect,
   gridRef,
+  fromIso,
+  todayIso,
 }: {
   selected: Date | null;
   onSelect: (date: Date) => void;
   gridRef: React.RefObject<HTMLTableElement | null>;
+  /** The first day that can be picked, as `YYYY-MM-DD`. */
+  fromIso?: string;
+  /** Today, as `YYYY-MM-DD`: this browser's, or a team's (its time zone). */
+  todayIso: string;
 }) {
-  const now = today();
   // The day that takes keyboard focus; its month is the one shown.
-  const [focused, setFocused] = useState(selected ?? now);
+  const [focused, setFocused] = useState(
+    selected ?? parseIso(fromIso ?? null) ?? parseIso(todayIso) ?? today()
+  );
   const focusedIso = toIso(focused);
   const selectedIso = selected ? toIso(selected) : null;
-  const todayIso = toIso(now);
 
   function onDayKeyDown(event: React.KeyboardEvent) {
     const step = KEY_STEPS[event.key];
@@ -168,6 +175,8 @@ function Calendar({
                 const iso = toIso(day);
                 const outside = day.getMonth() !== focused.getMonth();
                 const isSelected = iso === selectedIso;
+                // ISO dates sort as text, so this compares the days.
+                const tooEarly = fromIso !== undefined && iso < fromIso;
                 return (
                   <td className="p-px text-center" key={iso}>
                     <button
@@ -180,11 +189,14 @@ function Calendar({
                           ? "bg-brand font-medium text-white"
                           : "hover:bg-muted",
                         !isSelected && outside && "text-muted-foreground/50",
+                        tooEarly &&
+                          "text-muted-foreground/40 cursor-not-allowed line-through hover:bg-transparent",
                         !isSelected &&
                           iso === todayIso &&
                           "text-brand font-semibold"
                       )}
                       data-day={iso}
+                      disabled={tooEarly}
                       onClick={() => onSelect(day)}
                       onKeyDown={onDayKeyDown}
                       tabIndex={iso === focusedIso ? 0 : -1}
@@ -227,6 +239,8 @@ export function DatePicker({
   clearable = true,
   variant = "ghost",
   className,
+  fromDate,
+  timeZone,
 }: {
   value: string | null | undefined;
   onChange: (value: string | null) => void;
@@ -240,11 +254,19 @@ export function DatePicker({
   /** `ghost` for property panels, `outline` to sit with form inputs. */
   variant?: "ghost" | "outline";
   className?: string;
+  /** The first day that can be picked, as `YYYY-MM-DD`; earlier days are off. */
+  fromDate?: string;
+  /**
+   * Days are a team's days in this time zone (its cycles), so "today" is
+   * the team's today. This browser's own when not given.
+   */
+  timeZone?: string;
 }) {
   const [open, setOpen] = useState(false);
   const gridRef = useRef<HTMLTableElement>(null);
   const selected = parseIso(value);
   const text = selected ? LABEL_FORMAT.format(selected) : placeholder;
+  const todayIso = timeZone ? dayInZone(new Date(), timeZone) : toIso(today());
 
   function pick(next: string | null) {
     setOpen(false);
@@ -283,18 +305,20 @@ export function DatePicker({
         }
       >
         <Calendar
+          fromIso={fromDate}
           gridRef={gridRef}
           onSelect={(date) => pick(toIso(date))}
           selected={selected}
+          todayIso={todayIso}
         />
         <div className="mt-2 flex justify-between gap-2 border-t pt-2">
-          <Button
-            onClick={() => pick(toIso(today()))}
-            size="xs"
-            variant="ghost"
-          >
-            Today
-          </Button>
+          {fromDate !== undefined && todayIso < fromDate ? (
+            <span />
+          ) : (
+            <Button onClick={() => pick(todayIso)} size="xs" variant="ghost">
+              Today
+            </Button>
+          )}
           {clearable && selected ? (
             <Button onClick={() => pick(null)} size="xs" variant="ghost">
               <XIcon />

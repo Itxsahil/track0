@@ -22,6 +22,7 @@ import {
   sql,
 } from "drizzle-orm";
 
+import { addDaysInZone, nextMidnightInZone } from "../time-zone";
 import { badRequest, notFound } from "./errors";
 import type { Executor } from "./workspaces";
 
@@ -166,6 +167,17 @@ async function assertNoOverlap(
   }
 }
 
+/**
+ * A new cycle starts in the future, as in Linear: tomorrow at the earliest
+ * from the app, which picks whole days. Then every boundary is a midnight,
+ * so a day-based form can't suggest dates that clash with the last cycle.
+ */
+function assertStartsLater(startsAt: Date, now: Date) {
+  if (startsAt <= now) {
+    throw badRequest("A cycle can start tomorrow at the earliest");
+  }
+}
+
 function assertOrder(startsAt: Date, endsAt: Date) {
   if (endsAt <= startsAt) {
     throw badRequest("A cycle has to end after it starts");
@@ -210,20 +222,25 @@ async function insertCycle(
 function nextPlannedStart(
   latestEnd: Date | undefined,
   firstStartsAt: Date | undefined,
-  length: number,
-  now: Date
+  weeks: number,
+  now: Date,
+  timeZone: string
 ): Date {
   if (firstStartsAt) {
     return firstStartsAt;
   }
   if (!latestEnd) {
-    return now;
+    // Tomorrow at midnight in the team's time zone.
+    return nextMidnightInZone(now, timeZone);
   }
   if (latestEnd > now) {
     return latestEnd;
   }
-  const skipped = Math.floor((now.getTime() - latestEnd.getTime()) / length);
-  return new Date(latestEnd.getTime() + skipped * length);
+  // Cycles missed while the server was down, counted in whole cycles.
+  const skipped = Math.floor(
+    (now.getTime() - latestEnd.getTime()) / (weeks * WEEK_MS)
+  );
+  return addDaysInZone(latestEnd, skipped * weeks * 7, timeZone);
 }
 
 /**
@@ -260,16 +277,19 @@ export async function ensureUpcomingCycles(
     .where(eq(cycle.teamId, current.id))
     .orderBy(desc(cycle.endsAt))
     .limit(1);
-  const length = current.cycleDurationWeeks * WEEK_MS;
+  const weeks = current.cycleDurationWeeks;
   let startsAt = nextPlannedStart(
     latest?.endsAt,
     ahead.length > 0 ? undefined : firstStartsAt,
-    length,
-    now
+    weeks,
+    now,
+    current.timeZone
   );
   const ranges: { startsAt: Date; endsAt: Date }[] = [];
   for (let count = ahead.length; count < wanted; count += 1) {
-    const endsAt = new Date(startsAt.getTime() + length);
+    // Whole weeks on the team's clock: midnight stays midnight across
+    // daylight saving.
+    const endsAt = addDaysInZone(startsAt, weeks * 7, current.timeZone);
     ranges.push({ startsAt, endsAt });
     startsAt = endsAt;
   }
@@ -340,8 +360,13 @@ export interface CreateCycleInput {
   workspaceId: string;
 }
 
-export async function createCycle(db: Database, input: CreateCycleInput) {
+export async function createCycle(
+  db: Database,
+  input: CreateCycleInput,
+  now = new Date()
+) {
   assertOrder(input.startsAt, input.endsAt);
+  assertStartsLater(input.startsAt, now);
   return await db.transaction(async (tx) => {
     const current = await lockTeam(tx, input.workspaceId, input.teamId);
     await assertNoOverlap(tx, current.id, input.startsAt, input.endsAt);
@@ -387,7 +412,11 @@ export interface UpdateCycleInput {
   workspaceId: string;
 }
 
-export async function updateCycle(db: Database, input: UpdateCycleInput) {
+export async function updateCycle(
+  db: Database,
+  input: UpdateCycleInput,
+  now = new Date()
+) {
   const teamId = await findCycleTeam(db, input.workspaceId, input.cycleId);
   return db.transaction(async (tx) => {
     await lockTeam(tx, input.workspaceId, teamId);
@@ -401,6 +430,10 @@ export async function updateCycle(db: Database, input: UpdateCycleInput) {
     const endsAt = input.endsAt ?? current.endsAt;
     if (datesChanged) {
       assertOrder(startsAt, endsAt);
+      // Moving a cycle's start is planning it again, so the same rule holds.
+      if (startsAt.getTime() !== current.startsAt.getTime()) {
+        assertStartsLater(startsAt, now);
+      }
       await assertNoOverlap(tx, current.teamId, startsAt, endsAt, current.id);
     }
     await tx
@@ -456,9 +489,15 @@ export async function deleteCycle(
 export interface CycleSettingsInput {
   cycleDurationWeeks?: number;
   cyclesEnabled?: boolean;
-  /** When turning cycles on: when the first cycle starts (default now). */
+  /**
+   * When turning cycles on: when the first cycle starts, in the future.
+   * Without it, the first cycle starts at the next midnight in the team's
+   * time zone.
+   */
   firstCycleStartsAt?: Date;
   teamId: string;
+  /** The team's IANA time zone, which cycles start and end by. */
+  timeZone?: string;
   upcomingCycleCount?: number;
   workspaceId: string;
 }
@@ -470,6 +509,9 @@ export function updateCycleSettings(
   now = new Date()
 ) {
   return db.transaction(async (tx) => {
+    if (input.firstCycleStartsAt) {
+      assertStartsLater(input.firstCycleStartsAt, now);
+    }
     const current = await lockTeam(tx, input.workspaceId, input.teamId);
     const [updated] = await tx
       .update(team)
@@ -479,6 +521,7 @@ export function updateCycleSettings(
           input.cycleDurationWeeks ?? current.cycleDurationWeeks,
         upcomingCycleCount:
           input.upcomingCycleCount ?? current.upcomingCycleCount,
+        timeZone: input.timeZone ?? current.timeZone,
       })
       .where(eq(team.id, current.id))
       .returning();

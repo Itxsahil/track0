@@ -194,12 +194,16 @@ describe("notifications", () => {
 
   test("people who left the workspace and track0's own changes notify nobody", async () => {
     const { alice, bob, workspace, team } = await setup();
-    const planned = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: new Date("2027-01-04T00:00:00Z"),
-      endsAt: new Date("2027-01-11T00:00:00Z"),
-    });
+    const planned = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: new Date("2027-01-04T00:00:00Z"),
+        endsAt: new Date("2027-01-11T00:00:00Z"),
+      },
+      new Date("2027-01-01T00:00:00Z")
+    );
     const created = await createIssue(db, {
       workspaceId: workspace.id,
       teamId: team.id,

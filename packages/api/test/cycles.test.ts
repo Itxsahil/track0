@@ -73,52 +73,75 @@ async function expectORPCError(promise: Promise<unknown>, code: string) {
   expect(error instanceof ORPCError ? error.code : null).toBe(code);
 }
 
+/** When the tests' cycles are planned: before any of them starts. */
+const PLANNED = at("2027-01-01T00:00:00Z");
+
 describe("cycles", () => {
   test("numbers cycles per team and rejects overlapping dates", async () => {
     const { workspace, team } = await setup();
-    const first = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-18T00:00:00Z"),
-    });
-    const second = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-18T00:00:00Z"),
-      endsAt: at("2027-02-01T00:00:00Z"),
-    });
+    const first = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-18T00:00:00Z"),
+      },
+      PLANNED
+    );
+    const second = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-18T00:00:00Z"),
+        endsAt: at("2027-02-01T00:00:00Z"),
+      },
+      PLANNED
+    );
     expect([first.number, second.number]).toEqual([1, 2]);
 
     await expectORPCError(
-      createCycle(db, {
-        workspaceId: workspace.id,
-        teamId: team.id,
-        startsAt: at("2027-01-10T00:00:00Z"),
-        endsAt: at("2027-01-20T00:00:00Z"),
-      }),
+      createCycle(
+        db,
+        {
+          workspaceId: workspace.id,
+          teamId: team.id,
+          startsAt: at("2027-01-10T00:00:00Z"),
+          endsAt: at("2027-01-20T00:00:00Z"),
+        },
+        PLANNED
+      ),
       "BAD_REQUEST"
     );
     await expectORPCError(
-      updateCycle(db, {
-        workspaceId: workspace.id,
-        cycleId: second.id,
-        startsAt: at("2027-01-17T00:00:00Z"),
-      }),
+      updateCycle(
+        db,
+        {
+          workspaceId: workspace.id,
+          cycleId: second.id,
+          startsAt: at("2027-01-17T00:00:00Z"),
+        },
+        PLANNED
+      ),
       "BAD_REQUEST"
     );
     await expectORPCError(
-      createCycle(db, {
-        workspaceId: workspace.id,
-        teamId: team.id,
-        startsAt: at("2027-03-01T00:00:00Z"),
-        endsAt: at("2027-03-01T00:00:00Z"),
-      }),
+      createCycle(
+        db,
+        {
+          workspaceId: workspace.id,
+          teamId: team.id,
+          startsAt: at("2027-03-01T00:00:00Z"),
+          endsAt: at("2027-03-01T00:00:00Z"),
+        },
+        PLANNED
+      ),
       "BAD_REQUEST"
     );
   });
 
-  test("turning cycles on plans the current cycle and the upcoming ones", async () => {
+  test("turning cycles on plans the first cycle and the upcoming ones", async () => {
     const { workspace, team } = await setup();
     const now = at("2027-01-06T09:00:00Z");
     await updateCycleSettings(
@@ -131,7 +154,7 @@ describe("cycles", () => {
         upcomingCycleCount: 2,
         firstCycleStartsAt: at("2027-01-04T00:00:00Z"),
       },
-      now
+      PLANNED
     );
     const cycles = await listCycles(db, workspace.id, team.id, now);
     expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
@@ -146,6 +169,127 @@ describe("cycles", () => {
     ]);
   });
 
+  test("a cycle starts in the future: never now or earlier", async () => {
+    const { workspace, team } = await setup();
+    const now = at("2027-01-06T09:00:00Z");
+    const plan = (startsAt: Date) =>
+      createCycle(
+        db,
+        {
+          workspaceId: workspace.id,
+          teamId: team.id,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 7 * DAY),
+        },
+        now
+      );
+    await expectORPCError(plan(at("2027-01-06T00:00:00Z")), "BAD_REQUEST");
+    await expectORPCError(plan(now), "BAD_REQUEST");
+    const tomorrow = await plan(at("2027-01-07T00:00:00Z"));
+
+    // Moving a start back to today is refused too; renaming isn't.
+    await expectORPCError(
+      updateCycle(
+        db,
+        {
+          workspaceId: workspace.id,
+          cycleId: tomorrow.id,
+          startsAt: at("2027-01-06T00:00:00Z"),
+        },
+        now
+      ),
+      "BAD_REQUEST"
+    );
+    const renamed = await updateCycle(
+      db,
+      { workspaceId: workspace.id, cycleId: tomorrow.id, name: "Launch" },
+      at("2027-01-08T00:00:00Z")
+    );
+    expect(renamed.name).toBe("Launch");
+
+    // Turning cycles on with a first day that's already begun is refused.
+    await expectORPCError(
+      updateCycleSettings(
+        db,
+        {
+          workspaceId: workspace.id,
+          teamId: team.id,
+          cyclesEnabled: true,
+          firstCycleStartsAt: at("2027-01-06T00:00:00Z"),
+        },
+        now
+      ),
+      "BAD_REQUEST"
+    );
+  });
+
+  test("without a first day, the first cycle starts at the next midnight", async () => {
+    const { workspace, team } = await setup();
+    const now = at("2027-01-06T09:30:00Z");
+    await updateCycleSettings(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        cyclesEnabled: true,
+        cycleDurationWeeks: 1,
+        upcomingCycleCount: 1,
+      },
+      now
+    );
+    const cycles = await listCycles(db, workspace.id, team.id, now);
+    expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
+      "2027-01-07T00:00:00.000Z",
+      "2027-01-14T00:00:00.000Z",
+    ]);
+  });
+
+  test("cycles start at midnight in the team's time zone", async () => {
+    const { workspace, team } = await setup();
+    // 15:00 in India on 6 January.
+    const now = at("2027-01-06T09:30:00Z");
+    await updateCycleSettings(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        cyclesEnabled: true,
+        cycleDurationWeeks: 1,
+        upcomingCycleCount: 1,
+        timeZone: "Asia/Kolkata",
+      },
+      now
+    );
+    const cycles = await listCycles(db, workspace.id, team.id, now);
+    expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
+      "2027-01-06T18:30:00.000Z",
+      "2027-01-13T18:30:00.000Z",
+    ]);
+  });
+
+  test("across daylight saving, cycles still change over at midnight", async () => {
+    const { workspace, team } = await setup();
+    await updateCycleSettings(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        cyclesEnabled: true,
+        cycleDurationWeeks: 2,
+        upcomingCycleCount: 1,
+        timeZone: "America/New_York",
+        // Midnight on 1 March in New York; clocks go forward on 14 March.
+        firstCycleStartsAt: at("2027-03-01T05:00:00Z"),
+      },
+      PLANNED
+    );
+    const cycles = await listCycles(db, workspace.id, team.id, PLANNED);
+    expect(cycles.map((row) => row.startsAt.toISOString())).toEqual([
+      "2027-03-01T05:00:00.000Z",
+      "2027-03-15T04:00:00.000Z",
+    ]);
+  });
+
   test("an issue only joins an open cycle of its own team", async () => {
     const { owner, workspace, team, issue } = await setup();
     const other = await createTeam(db, {
@@ -153,18 +297,26 @@ describe("cycles", () => {
       key: "DES",
       name: "Design",
     });
-    const theirs = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: other.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-18T00:00:00Z"),
-    });
-    const ours = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-18T00:00:00Z"),
-    });
+    const theirs = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: other.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-18T00:00:00Z"),
+      },
+      PLANNED
+    );
+    const ours = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-18T00:00:00Z"),
+      },
+      PLANNED
+    );
     const created = await issue("Plan the sprint");
 
     await expectORPCError(
@@ -201,18 +353,26 @@ describe("cycles", () => {
 
   test("rollover moves unfinished issues to the next cycle and closes the old one", async () => {
     const { workspace, team, state, issue } = await setup();
-    const current = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-18T00:00:00Z"),
-    });
-    const next = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-18T00:00:00Z"),
-      endsAt: at("2027-02-01T00:00:00Z"),
-    });
+    const current = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-18T00:00:00Z"),
+      },
+      PLANNED
+    );
+    const next = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-18T00:00:00Z"),
+        endsAt: at("2027-02-01T00:00:00Z"),
+      },
+      PLANNED
+    );
     const done = await issue("Shipped", {
       cycleId: current.id,
       stateId: state("Done").id,
@@ -291,7 +451,7 @@ describe("cycles", () => {
         upcomingCycleCount: 0,
         firstCycleStartsAt: at("2027-01-04T00:00:00Z"),
       },
-      at("2027-01-05T00:00:00Z")
+      PLANNED
     );
     const [only] = await listCycles(db, workspace.id, team.id);
     if (!only) {
@@ -337,12 +497,16 @@ describe("cycles", () => {
 
   test("with cycles off and nothing planned, unfinished issues leave the cycle", async () => {
     const { workspace, team, issue } = await setup();
-    const lone = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-11T00:00:00Z"),
-    });
+    const lone = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-11T00:00:00Z"),
+      },
+      PLANNED
+    );
     const open = await issue("Loose end", { cycleId: lone.id });
     await rolloverDueCycles(db, at("2027-01-12T00:00:00Z"));
     const after = await listIssues(db, {
@@ -354,12 +518,16 @@ describe("cycles", () => {
 
   test("a completed cycle takes no new issues and can't be deleted", async () => {
     const { owner, workspace, team, issue } = await setup();
-    const past = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-11T00:00:00Z"),
-    });
+    const past = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-11T00:00:00Z"),
+      },
+      PLANNED
+    );
     await rolloverDueCycles(db, at("2027-01-12T00:00:00Z"));
     const created = await issue("Late addition");
     await expectORPCError(
@@ -383,12 +551,16 @@ describe("cycles", () => {
 
   test("deleting a cycle takes its issues out and logs it", async () => {
     const { owner, workspace, team, issue } = await setup();
-    const planned = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-11T00:00:00Z"),
-    });
+    const planned = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-11T00:00:00Z"),
+      },
+      PLANNED
+    );
     const created = await issue("In a doomed cycle", { cycleId: planned.id });
     await deleteCycle(db, {
       workspaceId: workspace.id,
@@ -403,12 +575,16 @@ describe("cycles", () => {
   test("non-members can't see or change another workspace's cycles", async () => {
     const { workspace, team } = await setup();
     const outsider = await createUser("Outsider");
-    const planned = await createCycle(db, {
-      workspaceId: workspace.id,
-      teamId: team.id,
-      startsAt: at("2027-01-04T00:00:00Z"),
-      endsAt: at("2027-01-11T00:00:00Z"),
-    });
+    const planned = await createCycle(
+      db,
+      {
+        workspaceId: workspace.id,
+        teamId: team.id,
+        startsAt: at("2027-01-04T00:00:00Z"),
+        endsAt: at("2027-01-11T00:00:00Z"),
+      },
+      PLANNED
+    );
     await expectORPCError(
       call(
         appRouter.cycles.list,

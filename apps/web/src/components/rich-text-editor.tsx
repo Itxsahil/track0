@@ -417,6 +417,16 @@ export function RichTextEditor({
         ),
         role: "textbox",
       },
+      // On a touch screen ProseMirror handles a tap itself, and its gap
+      // cursor claims taps on an empty editor, which stops the browser from
+      // focusing it: the first tap did nothing and the keyboard stayed shut.
+      // Focus first, then let the click go on as usual.
+      handleClick: (view) => {
+        if (!view.hasFocus()) {
+          view.focus();
+        }
+        return false;
+      },
       handleKeyDown: (_view, event) => {
         const { onSubmit: submit, onCancel: cancel } = callbacks.current;
         if (

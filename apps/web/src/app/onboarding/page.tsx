@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+import { browserTimeZone } from "@/lib/cycle-plan";
 import { useMyWorkspaces } from "@/lib/workspace";
 import { finalSlug, toSlug, typedSlug } from "@/lib/workspace-slug";
 import { useSignOut } from "@/lib/zero";
@@ -197,6 +198,8 @@ export default function OnboardingPage() {
         workspaceId: created.data.id,
         name: teamName.trim(),
         key: teamKey,
+        // Cycles follow the creator's clock until someone changes it.
+        timeZone: browserTimeZone(),
       });
       router.push(`/${slug}/team/${teamKey}`);
     } catch (error) {
