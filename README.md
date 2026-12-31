@@ -36,7 +36,7 @@ bun run setup
 
 Set `DATABASE_URL` in `apps/server/.env` to your database, then run `bun run setup` again to push the schema.
 
-`docker-compose.yml` is the full self-hosted deployment (web, server and Postgres). Its Postgres isn't published to the host, so only the server can reach it.
+To run track0 on a server, use the [one-command install](#one-command) instead. `docker-compose.yml` builds the whole stack (web, server, Postgres and zero-cache) from this repository; its Postgres isn't published to the host, so only the server can reach it.
 
 ## Running the apps
 
@@ -491,7 +491,37 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ## Deployment
 
-### Docker Compose
+### One command
+
+On a Linux server with ports 80 and 443 open, and a domain pointing at it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Itxsahil/track0/main/install.sh | sudo bash
+```
+
+It installs Docker if it's missing, then asks for:
+
+- **your domain**, such as `track.example.com`. Caddy gets its HTTPS certificate from Let's Encrypt and renews it. Type `localhost` to try track0 on your own machine.
+- **a way to sign in**, at least one of: email codes through [Resend](https://resend.com) (the sender's domain must be verified there), Google, or GitHub. It prints the callback URL to give Google or GitHub.
+- **a bucket for attachments**, optionally: Cloudflare R2, AWS S3 or any S3-compatible store. Skip it to leave attachments off.
+
+Then it makes every secret, writes them to `/opt/track0/.env` (readable by root only), and starts track0 from ready-made images (`ghcr.io/itxsahil/track0-web` and `-server`, for x86 and ARM). Everything runs behind Caddy on one address: the app at `/`, the API at `/api`, `/rpc`, `/mcp` and `/ws`, and Zero's sync at `/sync`. Postgres runs with logical replication on, which Zero needs.
+
+Afterwards, the `track0` command manages it:
+
+| Command                                  | What it does                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| `track0 update`                          | Pulls the latest version; database migrations run before the server starts |
+| `track0 backup [file]`                   | Dumps the database to `/opt/track0/backups`                                |
+| `track0 restore <file>`                  | Puts a dump back, replacing the current data                               |
+| `track0 status`, `track0 logs [service]` | What's running, and its logs                                               |
+| `track0 start`, `track0 stop`            | Applies changes to `.env`, or stops everything                             |
+
+For unattended installs, give the answers as environment variables (`TRACK0_DOMAIN`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`…; see the top of `install.sh`) and set `TRACK0_YES=1`. Your own changes to the services go in `/opt/track0/compose.override.yml`, which updates never touch. SMTP works too: set `SMTP_URL` in `.env`.
+
+### Building from source
+
+`docker-compose.yml` builds the images from this repository instead, for working on track0 itself or running your own changes.
 
 - Target: web + server + Postgres + zero-cache, plus a one-shot `migrate` service that applies database migrations before the server starts
 - Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
