@@ -1,0 +1,21 @@
+# Everything on one address: the web app, the API under /api, /rpc, /mcp,
+# /ws and /zero, and Zero's sync under /sync. Caddy gets and renews the
+# HTTPS certificate on its own.
+{$TRACK0_SITE} {
+	encode zstd gzip
+
+	# Zero's client connects to /sync/sync/v…/connect; zero-cache expects
+	# the path without the /sync it's mounted at.
+	handle_path /sync/* {
+		reverse_proxy zero-cache:4848
+	}
+
+	@api path /api/* /rpc/* /mcp /mcp/* /ws /zero/*
+	handle @api {
+		reverse_proxy server:3000
+	}
+
+	handle {
+		reverse_proxy web:3001
+	}
+}

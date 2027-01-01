@@ -1,0 +1,164 @@
+# track0, ready to run: `track0 install` writes .env next to this file and
+# starts it. Upgrading is `track0 update`. Everything is reached through
+# Caddy on ports 80 and 443; nothing else is published.
+name: track0
+
+x-server-env: &server-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?run track0 install}@postgres:5432/track0
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?run track0 install}
+  BETTER_AUTH_URL: ${TRACK0_URL:?run track0 install}
+  CORS_ORIGIN: ${TRACK0_URL}
+  # Caddy sets X-Forwarded-For, so the audit log and rate limits see the
+  # real client address.
+  TRUST_PROXY_HEADERS: "true"
+  AUTH_GOOGLE: ${AUTH_GOOGLE:-false}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  AUTH_GITHUB: ${AUTH_GITHUB:-false}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  SMTP_URL: ${SMTP_URL:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+  GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+  GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
+  GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # A domain gets a certificate from Let's Encrypt; "localhost" gets
+      # one from Caddy's own authority, for trying track0 out.
+      TRACK0_SITE: ${TRACK0_DOMAIN:?run track0 install}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/itxsahil/track0-web:${TRACK0_VERSION:-latest}
+    init: true
+    environment:
+      # Rendering on the server reaches the API directly.
+      SERVER_URL: http://server:3000
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    image: ghcr.io/itxsahil/track0-server:${TRACK0_VERSION:-latest}
+    init: true
+    environment: *server-env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://localhost:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Applies new database migrations, then exits; the server waits for it.
+  migrate:
+    image: ghcr.io/itxsahil/track0-server:${TRACK0_VERSION:-latest}
+    working_dir: /app/packages/db
+    command: [ "bun", "run", "db:migrate:deploy" ]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/track0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Zero's sync server: keeps a copy of each person's issues in their
+  # browser, so lists and boards open at once. It asks the server which
+  # rows each person may see.
+  zero-cache:
+    image: rocicorp/zero:1.13.0
+    init: true
+    environment:
+      ZERO_UPSTREAM_DB: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/track0
+      ZERO_REPLICA_FILE: /data/replica.db
+      ZERO_APP_ID: track0
+      ZERO_APP_PUBLICATIONS: track0_zero
+      ZERO_QUERY_URL: http://server:3000/zero/query
+      ZERO_MUTATE_URL: http://server:3000/zero/mutate
+      ZERO_ADMIN_PASSWORD: ${ZERO_ADMIN_PASSWORD:?run track0 install}
+    volumes:
+      - zero_data:/data
+    stop_grace_period: 2m
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:4848/keepalive" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # The first start copies the database, which can take a while.
+      start_period: 5m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      server:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    # Zero reads changes through logical replication.
+    command: [ "postgres", "-c", "wal_level=logical" ]
+    environment:
+      POSTGRES_DB: track0
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d track0" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  zero_data:

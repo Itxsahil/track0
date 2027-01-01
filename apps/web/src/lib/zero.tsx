@@ -22,8 +22,26 @@ import { getServerUrl } from "@/lib/server-url";
  * one, pages load from the API as before.
  */
 
-// Written out in full so Next.js inlines it into the browser bundle.
-const ZERO_URL = process.env.NEXT_PUBLIC_ZERO_URL || undefined;
+/**
+ * zero-cache's address: NEXT_PUBLIC_ZERO_URL, which is either a full URL
+ * or a path on this page's own address (/sync, behind the same proxy).
+ * Undefined while rendering on the server, and when sync is off.
+ */
+function zeroUrl(): string | undefined {
+  // Written out in full so Next.js inlines it into the browser bundle.
+  const configured = process.env.NEXT_PUBLIC_ZERO_URL;
+  if (!configured) {
+    return;
+  }
+  if (!configured.startsWith("/")) {
+    return configured;
+  }
+  return typeof window === "undefined"
+    ? undefined
+    : new URL(configured, window.location.origin).toString();
+}
+
+const ZERO_URL = zeroUrl();
 
 /** Ask for a new token this long before the old one runs out. */
 const REFRESH_MARGIN_MS = 10 * 60 * 1000;

@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { RealtimeEvent } from "@track0/api/realtime";
 import { useEffect } from "react";
-
+import { getServerUrl } from "@/lib/server-url";
 import { orpc } from "@/utils/orpc";
 
 const MAX_RETRY_DELAY_MS = 30_000;
@@ -28,11 +28,7 @@ export function useRealtime(workspaceId: string) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL;
-    if (!serverUrl) {
-      return;
-    }
-    const url = new URL("/ws", serverUrl);
+    const url = new URL("/ws", getServerUrl());
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("workspaceId", workspaceId);
 
